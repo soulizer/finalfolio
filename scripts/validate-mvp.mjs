@@ -1292,6 +1292,7 @@ try {
     const layoutEditorDialog = await fs.readFile(path.join(rootDir, 'src/routes/editor/LayoutEditorDialog.tsx'), 'utf8');
     const aiArrangeDialog = await fs.readFile(path.join(rootDir, 'src/routes/editor/AiArrangeDialog.tsx'), 'utf8');
     const aiPlans = await fs.readFile(path.join(rootDir, 'src/editor/aiPlans.ts'), 'utf8');
+    const aiCache = await fs.readFile(path.join(rootDir, 'src/editor/aiCache.ts'), 'utf8');
     const adminAiPanel = await fs.readFile(path.join(rootDir, 'src/routes/admin/AdminAiPanel.tsx'), 'utf8');
     const serverAi = await fs.readFile(path.join(rootDir, 'server/ai.js'), 'utf8');
     const preview = await fs.readFile(path.join(rootDir, 'src/components/MagazinePreview.tsx'), 'utf8');
@@ -1750,6 +1751,17 @@ try {
     assert.match(serverAi, /analyzeImages/);
     assert.match(aiArrangeDialog, /fastMode/);
     assert.match(aiArrangeDialog, /analyzeAiPhotos/);
+    // Pre-analysis: uploads are analysed in the background so fast mode can
+    // send profiles instead of pixels, and a stale profile can be re-read.
+    const aiPreAnalysis = await fs.readFile(path.join(rootDir, 'src/editor/aiPreAnalysis.ts'), 'utf8');
+    assert.match(aiPreAnalysis, /enqueueAiPreAnalysis/);
+    assert.match(aiPreAnalysis, /suspendAiPreAnalysis/);
+    assert.match(editorUploadOperations, /enqueueAiPreAnalysis/);
+    assert.match(aiArrangeDialog, /handleReanalyseSelected/);
+    assert.match(aiCache, /deleteCachedProfile/);
+    // The heavy AI dialog loads on first use instead of with the editor shell.
+    assert.match(editorPage, /const AiArrangeDialog = lazy\(/);
+    assert.match(serverApp, /AI_ANALYZE_RATE_LIMIT/);
     assert.match(serverAi, /标签与图片交替出现/);
     assert.match(serverAi, /AI_PAGE_CAPACITY/);
     assert.match(serverAi, /did not reference any selected photo/);

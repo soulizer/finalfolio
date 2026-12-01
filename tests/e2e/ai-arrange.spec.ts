@@ -418,3 +418,41 @@ test('fast mode analyses a photo once and sends the profile instead of the thumb
   expect(sentImages[0].dataUrl).toBe('');
   expect(sentImages[0].profile?.description).toContain('Mock local photo profile');
 });
+
+test('re-analysing selected photos clears the cached profile and reads them again', async ({ page }) => {
+  let analyzeCalls = 0;
+  await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
+  await page.route('**/api/ai/analyze', (route) => {
+    analyzeCalls += 1;
+    void route.fulfill({
+      json: {
+        profiles: [
+          {
+            index: 0,
+            description: 'Fresh read of the photo.',
+            tags: ['场景:室内', '风格:纪实', '颜色:暖', '画幅:方'],
+            subject: { x: 20, y: 20, width: 60, height: 60 },
+            aspect: 1,
+            orientation: 'square',
+          },
+        ],
+      },
+    });
+  });
+  await page.route('**/api/ai/plans', (route) => route.fulfill({ json: bundle }));
+  await signIn(page, '/editor');
+  await page.getByRole('button', { name: 'Lay out with AI' }).click();
+  const dialog = page.locator('.ai-dialog');
+  await dialog.getByRole('button', { name: 'Upload from device' }).click();
+  await dialog.locator('input[type="file"]').setInputFiles('public/icon-192.png');
+
+  // The pre-analysis pass reads the photo once before any plan is requested.
+  await expect.poll(() => analyzeCalls, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+  const before = analyzeCalls;
+
+  await dialog.getByRole('button', { name: 'Re-analyse selected photos' }).click();
+  await expect.poll(() => analyzeCalls, { timeout: 10_000 }).toBeGreaterThan(before);
+
+  await page.getByRole('button', { name: 'Generate plans' }).click();
+  await expect(page.locator('.ai-plan-card')).toHaveCount(3);
+});

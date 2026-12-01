@@ -130,6 +130,27 @@ function writeStore(storeName: string, value: unknown): Promise<void> {
   );
 }
 
+function deleteStore(storeName: string, key: string): Promise<void> {
+  return openDatabase().then(
+    (database) =>
+      new Promise<void>((resolve) => {
+        if (!database) {
+          resolve();
+          return;
+        }
+        try {
+          const transaction = database.transaction(storeName, 'readwrite');
+          transaction.objectStore(storeName).delete(key);
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => resolve();
+          transaction.onabort = () => resolve();
+        } catch {
+          resolve();
+        }
+      }),
+  );
+}
+
 function pruneStore(storeName: string, limit: number) {
   void openDatabase().then((database) => {
     if (!database) {
@@ -221,6 +242,16 @@ export function writeCachedProfile(key: string, profile: AiPhotoProfile) {
     updatedAt: Date.now(),
   };
   void writeStore(PROFILE_STORE, row).then(() => pruneStore(PROFILE_STORE, MAX_PROFILES));
+}
+
+/** Drop a stale profile so the next pass re-reads the pixels. */
+export function deleteCachedProfile(key: string) {
+  void deleteStore(PROFILE_STORE, key);
+}
+
+/** Drop plan-derived copy when the user asks for a fresh read of a photo. */
+export function deleteCachedAnalysis(key: string) {
+  void deleteStore(ANALYSIS_STORE, key);
 }
 
 export function writeCachedAnalysis(key: string, analysis: AssetAnalysis) {

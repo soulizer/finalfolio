@@ -103,6 +103,11 @@ Entry points are marked **Experimental / 实验功能**.
   reuses it. The first run analyses in small batches with progress; later runs
   send the cached profile instead of re-sending the pixels. If analysis fails,
   that photo falls back to its thumbnail.
+- New uploads are analysed in the background (one batch at a time, only while
+  the tab is visible, stopped when the server says the account may not), so the
+  first layout of a fresh upload already has profiles. "Re-analyse selected
+  photos" clears the cached read of the current selection and analyses it
+  again when a photo looks wrong.
 - Without a profile, small JPEG thumbnails are sent as visual ground truth.
   Existing analysis (for example UnAlbum imports) is auxiliary context only,
   because it can be incomplete or belong to a different photo.
@@ -140,7 +145,11 @@ Entry points are marked **Experimental / 实验功能**.
 - API keys are stored server-side in `data/ai/config.json` (`0600`); admin
   responses expose only `hasApiKey` and a masked hint.
 - New uploads go directly to object storage when configured; stored uploads
-  prefer remote variants. The AI cache stores only local thumbnails/profiles,
+  prefer remote variants. Every historical upload is mirrored (254/254).
+- Analysis has its own rate budget separate from layout requests, so a
+  background pre-analysis pass can never spend the quota a generation needs.
+- Fingerprinted assets under `/assets/` are cached for 30 days; Caddy gzips
+  responses and Cloudflare serves them from edge cache. The AI cache stores only local thumbnails/profiles,
   never the original files.
 - CJK fonts are served whole; they are not subset, because subsetting dropped
   glyphs such as 「橘」. Every stack includes CJK fallbacks, and the selected

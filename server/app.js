@@ -143,6 +143,15 @@ const AI_PLAN_RATE_LIMIT = {
   windowMs: 10 * 60 * 1000,
   message: 'Too many AI arrangement requests. Try again later.',
 };
+// Analysis is cheaper than layout and runs in small background batches, so it
+// gets its own budget: a pre-analysis pass must never spend the quota that the
+// actual arrangement request needs.
+const AI_ANALYZE_RATE_LIMIT = {
+  scope: 'ai-analyze-user',
+  limit: 40,
+  windowMs: 10 * 60 * 1000,
+  message: 'Too many AI photo analysis requests. Try again later.',
+};
 const PUBLIC_ORIGIN_FALLBACK = 'https://finalfolio.com';
 const PUBLIC_HOST_ALLOWLIST = new Set(['finalfolio.com', 'www.finalfolio.com']);
 
@@ -3432,7 +3441,7 @@ export function createApp({
   app.post('/api/ai/analyze', async (request, response, next) => {
     try {
       const user = requireAuthenticated(request);
-      await securityStore.consumeRateLimit({ ...AI_PLAN_RATE_LIMIT, key: user.id });
+      await securityStore.consumeRateLimit({ ...AI_ANALYZE_RATE_LIMIT, key: user.id });
       const result = await aiStore.analyzeImages({ images: request.body?.images });
       response.json(result);
     } catch (error) {
@@ -5236,6 +5245,13 @@ export function createApp({
           filePath.endsWith('app-icon.svg')
         ) {
           response.setHeader('Cache-Control', 'no-cache');
+          return;
+        }
+
+        // Vite fingerprints everything under /assets/, so those URLs can be
+        // cached for a month; other copied files keep the shorter window.
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          response.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
           return;
         }
 

@@ -1,5 +1,5 @@
 import { countLabel, useT } from '../i18n';
-import { CSSProperties, Fragment, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, Fragment, lazy, Suspense, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { MagazinePreview } from '../components/MagazinePreview';
@@ -57,7 +57,14 @@ import { EditorContentSidebar } from './editor/EditorContentSidebar';
 import { EditorExportCenter } from './editor/EditorExportCenter';
 import { EditorOperationsSidebar } from './editor/EditorOperationsSidebar';
 import { EditorLoadingState, EditorLockedState, EditorUnavailableState } from './editor/EditorShellStates';
-import { AiArrangeDialog, type AiPhoto } from './editor/AiArrangeDialog';
+import type { AiPhoto } from './editor/AiArrangeDialog';
+
+// The AI dialog is heavy and most edits never open it; load its chunk on first
+// use and keep the mounted instance afterwards so generated plans survive a
+// close/reopen cycle.
+const AiArrangeDialog = lazy(() =>
+  import('./editor/AiArrangeDialog').then((module) => ({ default: module.AiArrangeDialog })),
+);
 import { useUnalbumStatus } from '../editor/useUnalbumStatus';
 import { unalbumPhotoToAsset, useUnalbumPhotos } from '../editor/useUnalbumPhotos';
 import { LayoutEditorDialog } from './editor/LayoutEditorDialog';
@@ -287,6 +294,7 @@ export function EditorPage() {
   const [shareCopyState, setShareCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [aiDialogMounted, setAiDialogMounted] = useState(false);
   const unalbumStatus = useUnalbumStatus(session?.id);
   const unalbumPhotos = useUnalbumPhotos(unalbumStatus?.configured === true && unalbumStatus?.bound === true);
   const unalbumImportPromisesRef = useRef(new Map<string, Promise<Asset | null>>());
@@ -1030,6 +1038,7 @@ export function EditorPage() {
       return;
     }
 
+    setAiDialogMounted(true);
     setAiDialogOpen(true);
   }, [aiPhotoCapacity, navigate, session, setMessage, t]);
 
@@ -2290,23 +2299,27 @@ export function EditorPage() {
           )
         : null}
 
-      <AiArrangeDialog
-        open={aiDialogOpen}
-        maxPhotos={Math.min(50, aiPhotoCapacity)}
-        onApply={handleApplyAiPlan}
-        onClose={() => setAiDialogOpen(false)}
-        onImportUrl={handleImportUrlForAi}
-        onUploadPhotos={handleUploadFiles}
-        uploadCompleted={uploadState.completedFiles}
-        uploadTotal={uploadState.totalFiles}
-        uploadProgressPercent={uploadProgressPercent}
-        availableAssets={libraryAssets}
-        unalbumPhotos={remoteUnalbumPhotos}
-        unalbumLoading={unalbumPhotos.loading}
-        unalbumHasMore={Boolean(unalbumPhotos.nextCursor)}
-        onLoadMoreUnalbum={unalbumPhotos.loadMore}
-        onImportUnalbumPhoto={importUnalbumPhoto}
-      />
+      {aiDialogMounted ? (
+        <Suspense fallback={null}>
+          <AiArrangeDialog
+            open={aiDialogOpen}
+            maxPhotos={Math.min(50, aiPhotoCapacity)}
+            onApply={handleApplyAiPlan}
+            onClose={() => setAiDialogOpen(false)}
+            onImportUrl={handleImportUrlForAi}
+            onUploadPhotos={handleUploadFiles}
+            uploadCompleted={uploadState.completedFiles}
+            uploadTotal={uploadState.totalFiles}
+            uploadProgressPercent={uploadProgressPercent}
+            availableAssets={libraryAssets}
+            unalbumPhotos={remoteUnalbumPhotos}
+            unalbumLoading={unalbumPhotos.loading}
+            unalbumHasMore={Boolean(unalbumPhotos.nextCursor)}
+            onLoadMoreUnalbum={unalbumPhotos.loadMore}
+            onImportUnalbumPhoto={importUnalbumPhoto}
+          />
+        </Suspense>
+      ) : null}
 
 
       {layoutEditor ? (

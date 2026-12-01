@@ -118,6 +118,13 @@ parts, so the model must accept image input.
 - Fast mode calls `/api/ai/analyze` in batches of eight and caches profiles in
   the IndexedDB `profiles` store. The layout request may then omit `dataUrl`
   and send `profile` instead; the server accepts either.
+- `src/editor/aiPreAnalysis.ts` runs the same analysis in the background right
+  after an upload (queue, one batch at a time, suspends on 401/403/429).
+  `/api/ai/analyze` uses `AI_ANALYZE_RATE_LIMIT`, a separate bucket from
+  `AI_PLAN_RATE_LIMIT`, so background work cannot starve a generation.
+- Shared thumbnail helpers live in `src/editor/thumbnails.ts`; the AI dialog is
+  lazy-loaded from `EditorPage` (chunk split) and stays mounted after first
+  open so generated plans survive a close/reopen.
 - Do not subset the bundled CJK fonts. Missing glyphs such as 「橘」 rely on the
   fallback stacks in `src/editor/fonts.ts`; `preloadProjectFonts` warms the
   selected faces without blocking paint.

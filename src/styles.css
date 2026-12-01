@@ -10606,6 +10606,17 @@ html[lang='zh-CN'] body {
   color: rgba(17, 17, 17, 0.62);
 }
 
+.ai-reanalyse-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ai-reanalyse-row .panel-note {
+  margin: 0;
+}
+
 .ai-fast-mode {
   display: flex;
   align-items: flex-start;

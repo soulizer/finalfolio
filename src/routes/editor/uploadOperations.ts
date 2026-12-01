@@ -18,6 +18,7 @@ import {
   writePersistedDraftUpload,
 } from '../../editor/storage';
 import type { Asset, ProjectState } from '../../editor/types';
+import { enqueueAiPreAnalysis } from '../../editor/aiPreAnalysis';
 import { buildTermsPath } from '../../legal/terms';
 import { hydrateOwnedUploadAsset } from './projectPersistence';
 import { createIdleUploadState, updateUploadQueueItem, type UploadState } from './uploadState';
@@ -351,6 +352,7 @@ export async function promoteGuestDraftUploads({
 
       setProject((current) => replaceProjectAsset(current, guestAsset.id, hydratedUpload));
       await removePersistedDraftUpload(guestAsset.id).catch(() => null);
+      enqueueAiPreAnalysis([hydratedUpload]);
 
       completedFiles += 1;
       setUploadState((current) => ({
@@ -606,6 +608,9 @@ export async function uploadFilesIntoProject({
         ...current,
         assets: [hydratedUpload, ...current.assets],
       }));
+      // Analyse in the background so the first AI layout of a fresh upload
+      // already has local profiles instead of waiting on the pixels.
+      enqueueAiPreAnalysis([hydratedUpload]);
       completedFiles += 1;
       setUploadState((current) => ({
         ...current,

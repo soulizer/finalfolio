@@ -18,12 +18,16 @@ import {
   readCachedAnalysis,
   readCachedProfile,
   readCachedThumbnail,
+  deleteCachedAnalysis,
+  deleteCachedProfile,
   writeCachedAnalysis,
   writeCachedProfile,
   writeCachedThumbnail,
   type AiPhotoProfile,
 } from '../../editor/aiCache';
 import { getPageSlotOrder } from '../../editor/demoData';
+import { createThumbnail, loadImageElement } from '../../editor/thumbnails';
+import { enqueueAiPreAnalysis } from '../../editor/aiPreAnalysis';
 import { ExperimentalBadge } from '../../ui/ExperimentalBadge';
 import { useModalFocus } from '../../ui/useModalFocus';
 import {
@@ -71,11 +75,6 @@ type AiArrangeDialogProps = {
 
 type Phase = 'select' | 'generating' | 'results' | 'applying';
 
-// Smaller thumbnails keep the vision request fast and cheap; layout planning
-// does not need print resolution.
-const MAX_THUMBNAIL_SIZE = 256;
-const THUMBNAIL_QUALITY = 0.6;
-
 const AI_STYLE_PRESETS = [
   {
     id: 'editorial',
@@ -105,37 +104,6 @@ const AI_STYLE_PRESETS = [
 
 function createPhotoId(file: File) {
   return `${file.name}:${file.size}:${file.lastModified}:${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function loadImageElement(url: string, crossOrigin = false) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    if (crossOrigin) {
-      image.crossOrigin = 'anonymous';
-    }
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Unable to read this image.'));
-    image.src = url;
-  });
-}
-
-function createThumbnail(image: HTMLImageElement) {
-  const width = image.naturalWidth || image.width;
-  const height = image.naturalHeight || image.height;
-  const scale = Math.min(1, MAX_THUMBNAIL_SIZE / Math.max(width, height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new Error('Unable to prepare this image.');
-  }
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return {
-    width,
-    height,
-    thumbnail: canvas.toDataURL('image/jpeg', THUMBNAIL_QUALITY),
-  };
 }
 
 async function readPhoto(file: File): Promise<AiPhoto> {
@@ -614,6 +582,15 @@ export function AiArrangeDialog({
     [],
   );
 
+  // Library photos that were never analysed get queued in the background as
+  // soon as the dialog opens, so generating a plan does not wait for them.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    enqueueAiPreAnalysis(allAssets);
+  }, [open, allAssets]);
+
   useEffect(() => {
     if (!open) {
       return undefined;
@@ -915,6 +892,107 @@ export function AiArrangeDialog({
     await handleGenerate(nextStyleId);
   }
 
+  /** Analyse the given photos in batches of eight and cache their profiles. */
+  async function analysePhotos(
+    targets: Array<{ photo: AiPhoto; index: number }>,
+    signal: AbortSignal,
+  ) {
+    const profilesByIndex = new Map<number, AiPhotoProfile>();
+    if (!targets.length) {
+      return profilesByIndex;
+    }
+    setAnalysisProgress({ done: 0, total: targets.length });
+    let done = 0;
+    for (let offset = 0; offset < targets.length; offset += 8) {
+      if (signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      const batch = targets.slice(offset, offset + 8);
+      try {
+        const analysis = await analyzeAiPhotos(
+          batch.map(({ photo }) => ({
+            name: photo.name,
+            width: photo.width,
+            height: photo.height,
+            dataUrl: photo.thumbnail,
+          })),
+          signal,
+        );
+        analysis.profiles.forEach((profile) => {
+          const target = batch[profile.index];
+          if (!target) {
+            return;
+          }
+          const nextProfile: AiPhotoProfile = {
+            description: profile.description,
+            tags: profile.tags,
+            ...(profile.subject ? { subject: profile.subject } : {}),
+            ...(typeof profile.aspect === 'number' ? { aspect: profile.aspect } : {}),
+            ...(profile.orientation ? { orientation: profile.orientation } : {}),
+            source: 'ai-analysis',
+            analyzedAt: new Date().toISOString(),
+          };
+          profilesByIndex.set(target.index, nextProfile);
+          const key = photoCacheKey(target.photo);
+          if (key) {
+            writeCachedProfile(key, nextProfile);
+          }
+        });
+      } catch (analysisError) {
+        if (signal.aborted) {
+          throw analysisError;
+        }
+        // Keep going with thumbnails for this batch.
+      }
+      done += batch.length;
+      setAnalysisProgress({ done, total: targets.length });
+    }
+    if (profilesByIndex.size) {
+      setPhotos((current) =>
+        current.map((photo, index) =>
+          profilesByIndex.has(index) ? { ...photo, profile: profilesByIndex.get(index) } : photo,
+        ),
+      );
+    }
+    return profilesByIndex;
+  }
+
+  /** Forget the cached read of the selected photos and analyse them again. */
+  async function handleReanalyseSelected() {
+    if (!photos.length || phase !== 'select') {
+      return;
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setError(null);
+    try {
+      photos.forEach((photo) => {
+        const key = photoCacheKey(photo);
+        if (key) {
+          deleteCachedProfile(key);
+          deleteCachedAnalysis(key);
+        }
+      });
+      setPhotos((current) =>
+        current.map((photo) => {
+          const { profile: _profile, analysis: _analysis, ...rest } = photo;
+          return rest;
+        }),
+      );
+      await analysePhotos(
+        photos.map((photo, index) => ({ photo, index })),
+        controller.signal,
+      );
+    } catch (reanalyseError) {
+      if (!controller.signal.aborted) {
+        setError(rawErrorMessage(reanalyseError) || t('Unable to analyse these photos.'));
+      }
+    } finally {
+      setAnalysisProgress(null);
+      abortRef.current = null;
+    }
+  }
+
   async function handleGenerate(styleOverride?: (typeof AI_STYLE_PRESETS)[number]['id']) {
     if (!photos.length || !status?.enabled || quotaExhausted || phase === 'generating') {
       return;
@@ -940,66 +1018,14 @@ export function AiArrangeDialog({
       // Fast mode analyses each photo once and reuses the cached profile. If a
       // batch fails, those photos fall back to their thumbnails; analysis never
       // blocks the layout.
-      const profilesByIndex = new Map<number, AiPhotoProfile>();
+      let profilesByIndex = new Map<number, AiPhotoProfile>();
       if (fastMode) {
-        const missing = photos
-          .map((photo, index) => ({ photo, index }))
-          .filter(({ photo }) => !photo.profile && !photo.analysis);
-        if (missing.length) {
-          setAnalysisProgress({ done: 0, total: missing.length });
-          let done = 0;
-          for (let offset = 0; offset < missing.length; offset += 8) {
-            if (controller.signal.aborted) {
-              throw new DOMException('Aborted', 'AbortError');
-            }
-            const batch = missing.slice(offset, offset + 8);
-            try {
-              const analysis = await analyzeAiPhotos(
-                batch.map(({ photo }) => ({
-                  name: photo.name,
-                  width: photo.width,
-                  height: photo.height,
-                  dataUrl: photo.thumbnail,
-                })),
-                controller.signal,
-              );
-              analysis.profiles.forEach((profile) => {
-                const target = batch[profile.index];
-                if (!target) {
-                  return;
-                }
-                const nextProfile: AiPhotoProfile = {
-                  description: profile.description,
-                  tags: profile.tags,
-                  ...(profile.subject ? { subject: profile.subject } : {}),
-                  ...(typeof profile.aspect === 'number' ? { aspect: profile.aspect } : {}),
-                  ...(profile.orientation ? { orientation: profile.orientation } : {}),
-                  source: 'ai-analysis',
-                  analyzedAt: new Date().toISOString(),
-                };
-                profilesByIndex.set(target.index, nextProfile);
-                const key = photoCacheKey(target.photo);
-                if (key) {
-                  writeCachedProfile(key, nextProfile);
-                }
-              });
-            } catch (analysisError) {
-              if (controller.signal.aborted) {
-                throw analysisError;
-              }
-              // Keep going with thumbnails for this batch.
-            }
-            done += batch.length;
-            setAnalysisProgress({ done, total: missing.length });
-          }
-          if (profilesByIndex.size) {
-            setPhotos((current) =>
-              current.map((photo, index) =>
-                profilesByIndex.has(index) ? { ...photo, profile: profilesByIndex.get(index) } : photo,
-              ),
-            );
-          }
-        }
+        profilesByIndex = await analysePhotos(
+          photos
+            .map((photo, index) => ({ photo, index }))
+            .filter(({ photo }) => !photo.profile && !photo.analysis),
+          controller.signal,
+        );
       }
 
       const requestPlans = () =>
@@ -1435,6 +1461,23 @@ export function AiArrangeDialog({
                       .replace('%s', String(analyzedSelectedCount))}
                   </p>
                 ) : null}
+                <div className="ai-reanalyse-row">
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    disabled={!photos.length || Boolean(analysisProgress)}
+                    onClick={() => void handleReanalyseSelected()}
+                  >
+                    {analysisProgress
+                      ? t('Analysing photos %s/%s')
+                          .replace('%s', String(analysisProgress.done))
+                          .replace('%s', String(analysisProgress.total))
+                      : t('Re-analyse selected photos')}
+                  </button>
+                  <span className="panel-note">
+                    {t('Clears the cached read of the selected photos and analyses them again.')}
+                  </span>
+                </div>
                 <label className="ai-fast-mode">
                   <input
                     type="checkbox"

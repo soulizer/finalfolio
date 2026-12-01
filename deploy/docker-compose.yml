@@ -33,6 +33,7 @@ services:
     labels:
       caddy_0: https://finalfolio.com
       caddy_0.reverse_proxy: "{{upstreams 3000}}"
+      caddy_0.encode: gzip
       caddy_0.header.Strict-Transport-Security: "`max-age=31536000; includeSubDomains`"
       caddy_0.header.X-Content-Type-Options: "nosniff"
       caddy_0.header.Referrer-Policy: "strict-origin-when-cross-origin"

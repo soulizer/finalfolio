@@ -1,0 +1,170 @@
+import { analyzeAiPhotos } from './api';
+import { assetCacheKey, readCachedProfile, writeCachedProfile, type AiPhotoProfile } from './aiCache';
+import { getAssetSource } from './assetResources';
+import { createThumbnail, loadImageElement } from './thumbnails';
+import type { Asset } from './types';
+
+/**
+ * Background pre-analysis queue.
+ *
+ * Every newly uploaded photo is analysed once, in small batches, and the
+ * profile (description, scene/style/colour tags, subject box, aspect) is kept
+ * in IndexedDB. Fast mode then sends the profile instead of the pixels, so the
+ * first arrangement of a fresh upload does not wait for analysis.
+ *
+ * The queue is deliberately conservative: one batch at a time, only while the
+ * tab is visible, and it stops for the session as soon as the server says the
+ * account cannot analyse (signed out, AI disabled, rate limited).
+ */
+
+const BATCH_SIZE = 8;
+const IDLE_DELAY_MS = 400;
+
+const queue = new Map<string, Asset>();
+const inFlight = new Set<string>();
+let running = false;
+let suspended = false;
+let startedAt = 0;
+
+function fastModeEnabled() {
+  try {
+    return window.localStorage.getItem('finalfolio-ai-fast-mode') !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+
+/** Queue assets for background analysis; duplicates and cached ones are skipped. */
+export function enqueueAiPreAnalysis(assets: Asset[]) {
+  if (suspended || !fastModeEnabled() || typeof window === 'undefined') {
+    return;
+  }
+  let queued = 0;
+  assets.forEach((asset) => {
+    if (!asset?.id) {
+      return;
+    }
+    const key = assetCacheKey(asset);
+    if (queue.has(key) || inFlight.has(key)) {
+      return;
+    }
+    queue.set(key, asset);
+    queued += 1;
+  });
+  if (queued) {
+    startedAt = startedAt || Date.now();
+    void drain();
+  }
+}
+
+/** Stop analysing for this session (called on auth loss or AI being off). */
+export function suspendAiPreAnalysis() {
+  suspended = true;
+  queue.clear();
+}
+
+async function buildProfileInput(asset: Asset) {
+  const key = assetCacheKey(asset);
+  const cached = await readCachedProfile(key);
+  if (cached) {
+    return null;
+  }
+  const source = getAssetSource(asset, 'thumb') || getAssetSource(asset, 'preview') || asset.src;
+  if (!source) {
+    return null;
+  }
+  // Same-origin uploads and the S3 bucket both send CORS headers, so the
+  // canvas stays readable and the thumbnail can be re-encoded locally.
+  let image: HTMLImageElement;
+  try {
+    image = await loadImageElement(source, true);
+  } catch {
+    image = await loadImageElement(source);
+  }
+  const thumbnail = createThumbnail(image);
+  return { key, name: asset.name, ...thumbnail };
+}
+
+async function analyseBatch(batch: Array<{ key: string; name: string; width: number; height: number; thumbnail: string }>) {
+  const result = await analyzeAiPhotos(
+    batch.map((item) => ({
+      name: item.name,
+      width: item.width,
+      height: item.height,
+      dataUrl: item.thumbnail,
+    })),
+  );
+  result.profiles.forEach((profile) => {
+    const target = batch[profile.index];
+    if (!target) {
+      return;
+    }
+    const nextProfile: AiPhotoProfile = {
+      description: profile.description,
+      tags: profile.tags,
+      ...(profile.subject ? { subject: profile.subject } : {}),
+      ...(typeof profile.aspect === 'number' ? { aspect: profile.aspect } : {}),
+      ...(profile.orientation ? { orientation: profile.orientation } : {}),
+      source: 'ai-analysis',
+      analyzedAt: new Date().toISOString(),
+    };
+    writeCachedProfile(target.key, nextProfile);
+  });
+}
+
+async function drain() {
+  if (running || suspended) {
+    return;
+  }
+  running = true;
+  try {
+    while (queue.size && !suspended) {
+      // One slow analysis must never compete with the layout request itself.
+      if (document.visibilityState === 'hidden') {
+        await delay(2_000);
+        continue;
+      }
+      if (Date.now() - startedAt > 10 * 60_000) {
+        queue.clear();
+        break;
+      }
+      const entries = Array.from(queue.entries()).slice(0, BATCH_SIZE);
+      entries.forEach(([key]) => {
+        queue.delete(key);
+        inFlight.add(key);
+      });
+      try {
+        const inputs = [];
+        for (const [key, asset] of entries) {
+          const input = await buildProfileInput(asset);
+          if (input) {
+            inputs.push(input);
+          }
+        }
+        if (inputs.length) {
+          await analyseBatch(inputs);
+        }
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        // Signed out, AI disabled or over the analysis budget: stop cleanly
+        // instead of hammering the endpoint for the rest of the session.
+        if (status === 401 || status === 403 || status === 429) {
+          suspendAiPreAnalysis();
+        }
+        // Other failures (network blips) simply drop this batch; the dialog
+        // still analyses on demand when the user generates a plan.
+      } finally {
+        entries.forEach(([key]) => inFlight.delete(key));
+      }
+      if (queue.size) {
+        await delay(IDLE_DELAY_MS);
+      }
+    }
+  } finally {
+    running = false;
+  }
+}
