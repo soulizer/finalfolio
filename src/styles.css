@@ -10409,6 +10409,38 @@ html[lang='zh-CN'] body {
   overflow: hidden;
 }
 
+/* An UnAlbum photo is copied into the library before it can join the plan, so
+   the tile keeps a clear importing state instead of turning into a plain
+   selection with no explanation. */
+.ai-library-item__importing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(17, 17, 17, 0.46);
+  color: #ffffff;
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+.ai-library-item__spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  border-top-color: #ffffff;
+  animation: ai-spin 900ms linear infinite;
+}
+
+.ai-library-item.is-importing .ai-library-item__check {
+  z-index: 3;
+}
+
 .ai-upload-progress {
   display: grid;
   gap: 5px;

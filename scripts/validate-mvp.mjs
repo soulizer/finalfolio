@@ -1826,6 +1826,12 @@ try {
     assert.match(aiPreAnalysis, /suspendAiPreAnalysis/);
     assert.match(editorUploadOperations, /enqueueAiPreAnalysis/);
     assert.match(aiArrangeDialog, /handleReanalyseSelected/);
+    // UnAlbum tiles are copied into the library first: they show an importing
+    // state and take part in Shift/Ctrl/rubber-band selection like any photo.
+    assert.match(aiArrangeDialog, /ai-library-item__importing/);
+    assert.match(aiArrangeDialog, /selectRemotePhoto/);
+    assert.match(aiArrangeDialog, /unalbum:\$\{photo\.id\}/);
+    assert.match(styles, /\.ai-library-item__importing/);
     assert.match(aiCache, /deleteCachedProfile/);
     // The heavy AI dialog loads on first use instead of with the editor shell.
     assert.match(editorPage, /const AiArrangeDialog = lazy\(/);

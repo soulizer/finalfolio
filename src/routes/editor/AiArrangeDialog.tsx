@@ -512,13 +512,18 @@ export function AiArrangeDialog({
   const [dragging, setDragging] = useState(false);
   const [sourcePanel, setSourcePanel] = useState<'none' | 'upload' | 'url'>('none');
   const [importingUnalbumIds, setImportingUnalbumIds] = useState<Set<string>>(new Set());
+  // UnAlbum photos that were picked but are still being copied into the
+  // library. They stay selected while the copy runs so a range or a rubber band
+  // behaves exactly like it does for photos that are already stored.
+  const [selectedRemoteIds, setSelectedRemoteIds] = useState<Set<string>>(new Set());
   const [importUrlValue, setImportUrlValue] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const readingAssetRef = useRef<string | null>(null);
-  const anchorAssetIdRef = useRef<string | null>(null);
+  const anchorTileKeyRef = useRef<string | null>(null);
+  const selectedRemoteRef = useRef<Set<string>>(new Set());
   const photosRef = useRef<AiPhoto[]>([]);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useModalFocus(dialogRef, { active: open });
@@ -548,6 +553,20 @@ export function AiArrangeDialog({
     return Array.from(merged.values());
   }, [availableAssets, uploadedAssets]);
   const localPhotos = useMemo(() => photos.filter((photo) => photo.kind === 'local'), [photos]);
+  // One ordered list of every tile in the grid: library assets first, then the
+  // UnAlbum photos rendered after them. Shift ranges and the rubber band walk
+  // this order, so remote photos are selectable like any other photo.
+  const tileOrder = useMemo(
+    () => [
+      ...allAssets.map((asset) => ({ key: `asset:${asset.id}`, asset, photo: null as UnalbumPhoto | null })),
+      ...unalbumPhotos.map(({ photo, asset }) => ({ key: `unalbum:${photo.id}`, asset, photo })),
+    ],
+    [allAssets, unalbumPhotos],
+  );
+  const pendingRemoteImports = useMemo(
+    () => Array.from(selectedRemoteIds).filter((photoId) => importingUnalbumIds.has(photoId)).length,
+    [selectedRemoteIds, importingUnalbumIds],
+  );
   const analyzedSelectedCount = useMemo(
     () => photos.filter((photo) => photo.profile || photo.analysis).length,
     [photos],
@@ -796,30 +815,136 @@ export function AiArrangeDialog({
     removePhoto(`asset:${assetId}`);
   }
 
+  function setRemoteSelected(photoId: string, selected: boolean) {
+    const next = new Set(selectedRemoteRef.current);
+    if (selected) {
+      next.add(photoId);
+    } else {
+      next.delete(photoId);
+    }
+    selectedRemoteRef.current = next;
+    setSelectedRemoteIds(next);
+  }
+
+  function atPhotoLimit() {
+    return photosRef.current.length + selectedRemoteRef.current.size >= maxPhotos;
+  }
+
   /**
-   * Shift-click adds every photo between the last plain click and this one.
-   * It never removes: the working set may already hold photos the user picked
-   * on purpose, and a range gesture must not silently drop them.
+   * Copies one UnAlbum photo into the library. The tile is marked as importing
+   * until the copy lands, then the photo joins the arrangement as a normal
+   * selected asset, so a click never looks like it silently became a selection.
    */
-  function addAssetRange(asset: Asset) {
-    const anchorId = anchorAssetIdRef.current;
-    const anchorIndex = anchorId ? allAssets.findIndex((entry) => entry.id === anchorId) : -1;
-    const targetIndex = allAssets.findIndex((entry) => entry.id === asset.id);
-    if (anchorIndex < 0 || targetIndex < 0) {
-      anchorAssetIdRef.current = asset.id;
-      void addAssetPhotos([asset]);
+  async function importRemotePhoto(photo: UnalbumPhoto) {
+    setImportingUnalbumIds((current) => new Set(current).add(photo.id));
+    try {
+      const imported = await onImportUnalbumPhoto(photo);
+      if (!imported) {
+        setError(t('Unable to import this photo from UnAlbum.'));
+        return;
+      }
+      // The user may have unselected the tile while the copy was running.
+      if (!selectedRemoteRef.current.has(photo.id)) {
+        return;
+      }
+      setRemoteSelected(photo.id, false);
+      await addAssetPhotos([imported]);
+    } catch (importFailure) {
+      setError(
+        importFailure instanceof Error
+          ? localizeAiError(importFailure.message, t)
+          : t('Unable to import this photo from UnAlbum.'),
+      );
+    } finally {
+      setRemoteSelected(photo.id, false);
+      setImportingUnalbumIds((current) => {
+        const next = new Set(current);
+        next.delete(photo.id);
+        return next;
+      });
+    }
+  }
+
+  function selectRemotePhoto(photo: UnalbumPhoto) {
+    if (selectedRemoteRef.current.has(photo.id)) {
       return;
     }
-    const [from, to] = anchorIndex <= targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
-    void addAssetPhotos(allAssets.slice(from, to + 1));
+    if (atPhotoLimit()) {
+      setError(t('You can select up to %s photos.').replace('%s', String(maxPhotos)));
+      return;
+    }
+    setRemoteSelected(photo.id, true);
+    // A tile that is still copying must not start a second copy.
+    if (!importingUnalbumIds.has(photo.id)) {
+      void importRemotePhoto(photo);
+    }
+  }
+
+  function toggleRemotePhoto(photo: UnalbumPhoto) {
+    if (selectedRemoteRef.current.has(photo.id)) {
+      setRemoteSelected(photo.id, false);
+      return;
+    }
+    selectRemotePhoto(photo);
+  }
+
+  function handleRemoteTileClick(
+    photo: UnalbumPhoto,
+    event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
+  ) {
+    const key = `unalbum:${photo.id}`;
+    if (event.shiftKey) {
+      selectTileRange(key);
+      return;
+    }
+    anchorTileKeyRef.current = key;
+    toggleRemotePhoto(photo);
+  }
+
+  /**
+   * Shift-click adds every tile between the last plain click and this one. It
+   * never removes: the working set may already hold photos the user picked on
+   * purpose, and a range gesture must not silently drop them.
+   */
+  function selectTileRange(targetKey: string) {
+    const anchorKey = anchorTileKeyRef.current;
+    if (!anchorKey) {
+      anchorTileKeyRef.current = targetKey;
+      return;
+    }
+    const from = tileOrder.findIndex((entry) => entry.key === anchorKey);
+    const to = tileOrder.findIndex((entry) => entry.key === targetKey);
+    if (from < 0 || to < 0) {
+      anchorTileKeyRef.current = targetKey;
+      return;
+    }
+
+    const [start, end] = from <= to ? [from, to] : [to, from];
+    const assets: Asset[] = [];
+    const remotes: UnalbumPhoto[] = [];
+    for (const entry of tileOrder.slice(start, end + 1)) {
+      if (entry.photo) {
+        if (!selectedRemoteRef.current.has(entry.photo.id)) {
+          remotes.push(entry.photo);
+        }
+      } else if (!selectedAssetIds.has(entry.asset.id)) {
+        assets.push(entry.asset);
+      }
+    }
+
+    if (assets.length) {
+      void addAssetPhotos(assets);
+    }
+    remotes.forEach((photo) => selectRemotePhoto(photo));
   }
 
   function handleAssetTileClick(asset: Asset, event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
+    const key = `asset:${asset.id}`;
     if (event.shiftKey) {
-      addAssetRange(asset);
+      selectTileRange(key);
       return;
     }
-    anchorAssetIdRef.current = asset.id;
+    anchorTileKeyRef.current = key;
     if (selectedAssetIds.has(asset.id)) {
       removeAssetFromPhotos(asset.id);
       return;
@@ -832,10 +957,22 @@ export function AiArrangeDialog({
       return;
     }
     const candidates = ids
+      .filter((id) => !id.startsWith('unalbum:'))
       .map((id) => allAssets.find((asset) => asset.id === id))
       .filter((asset): asset is Asset => asset !== undefined && !selectedAssetIds.has(asset.id));
     if (candidates.length) {
       void addAssetPhotos(candidates);
+    }
+
+    for (const rawId of ids) {
+      if (!rawId.startsWith('unalbum:')) {
+        continue;
+      }
+      const photoId = rawId.slice('unalbum:'.length);
+      const entry = unalbumPhotos.find(({ photo }) => photo.id === photoId);
+      if (entry && !selectedRemoteRef.current.has(photoId)) {
+        selectRemotePhoto(entry.photo);
+      }
     }
   }
 
@@ -871,6 +1008,7 @@ export function AiArrangeDialog({
 
   function clearAllPhotos() {
     photos.forEach((photo) => removePhoto(photo.id));
+    Array.from(selectedRemoteRef.current).forEach((photoId) => setRemoteSelected(photoId, false));
   }
 
   async function regenerateWithStyle(nextStyleId: (typeof AI_STYLE_PRESETS)[number]['id']) {
@@ -994,7 +1132,7 @@ export function AiArrangeDialog({
   }
 
   async function handleGenerate(styleOverride?: (typeof AI_STYLE_PRESETS)[number]['id']) {
-    if (!photos.length || !status?.enabled || quotaExhausted || phase === 'generating') {
+    if (!photos.length || !status?.enabled || quotaExhausted || phase === 'generating' || pendingRemoteImports > 0) {
       return;
     }
 
@@ -1338,7 +1476,7 @@ export function AiArrangeDialog({
                   </div>
                   <div className="ai-photo-actions">
                     <span className="panel-tag">
-                      {photos.length}/{maxPhotos}
+                      {photos.length + selectedRemoteIds.size}/{maxPhotos}
                     </span>
                     <button
                       type="button"
@@ -1351,7 +1489,7 @@ export function AiArrangeDialog({
                     <button
                       type="button"
                       className="button button--ghost button--small"
-                      disabled={photos.length === 0}
+                      disabled={photos.length === 0 && selectedRemoteIds.size === 0}
                       onClick={clearAllPhotos}
                     >
                       {t('Clear')}
@@ -1401,37 +1539,28 @@ export function AiArrangeDialog({
                     ))}
                     {unalbumPhotos.map(({ photo, asset }) => {
                       const importing = importingUnalbumIds.has(photo.id);
+                      const selected = selectedRemoteIds.has(photo.id);
                       return (
                         <button
                           key={asset.id}
                           type="button"
-                          className="ai-library-item ai-library-item--remote"
+                          data-marquee-id={`unalbum:${photo.id}`}
+                          className={`ai-library-item ai-library-item--remote${selected ? ' is-selected' : ''}${
+                            importing ? ' is-importing' : ''
+                          }`}
                           title={photo.analysis?.description || asset.name}
-                          disabled={importing}
-                          onClick={async () => {
-                            if (importing) {
-                              return;
-                            }
-                            setImportingUnalbumIds((current) => new Set(current).add(photo.id));
-                            try {
-                              const imported = await onImportUnalbumPhoto(photo);
-                              if (imported) {
-                                void addAssetPhotos([imported]);
-                              } else {
-                                setError(t('Unable to import this photo from UnAlbum.'));
-                              }
-                            } finally {
-                              setImportingUnalbumIds((current) => {
-                                const next = new Set(current);
-                                next.delete(photo.id);
-                                return next;
-                              });
-                            }
-                          }}
+                          aria-pressed={selected}
+                          onClick={(event) => handleRemoteTileClick(photo, event)}
                         >
                           <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} placeholder={asset.placeholder} />
                           <span className="ai-library-item__name">{asset.name}</span>
-                          {importing ? <span className="ai-library-item__status">{t('Importing…')}</span> : null}
+                          {importing ? (
+                            <span className="ai-library-item__importing" role="status">
+                              <span className="ai-library-item__spinner" aria-hidden="true" />
+                              {t('Importing…')}
+                            </span>
+                          ) : null}
+                          {selected ? <span className="ai-library-item__check" aria-hidden="true">✓</span> : null}
                         </button>
                       );
                     })}
@@ -1692,10 +1821,17 @@ export function AiArrangeDialog({
                 <button
                   type="button"
                   className="button button--primary button--small"
-                  disabled={!photos.length || !status?.enabled || quotaExhausted || readingFiles || uploadingFiles}
+                  disabled={
+                    !photos.length ||
+                    !status?.enabled ||
+                    quotaExhausted ||
+                    readingFiles ||
+                    uploadingFiles ||
+                    pendingRemoteImports > 0
+                  }
                   onClick={() => void handleGenerate()}
                 >
-                  {t('Generate plans')}
+                  {pendingRemoteImports > 0 ? t('Importing…') : t('Generate plans')}
                 </button>
               </div>
             </footer>

@@ -153,6 +153,61 @@ test('AI arrangement lists UnAlbum photos inline and imports on selection', asyn
   await expect(remote).toHaveCount(1);
 });
 
+test('UnAlbum photos in the AI picker show an importing state and batch-select', async ({ page }) => {
+  await page.route('**/api/ai/status', (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        prompt: 'Mock prompt.',
+        maxImages: 50,
+        userTotalLimit: 5,
+        dailyLimit: 2,
+        usage: { total: 0, daily: 0, day: '2026-11-20' },
+        remaining: { total: 5, daily: 2 },
+      },
+    }),
+  );
+  await mockUnalbumPage(page);
+  // Hold the copy long enough to observe the importing state.
+  await page.route('**/api/unalbum/import', async (route) => {
+    const body = route.request().postDataJSON() as { ids: string[] };
+    const id = body.ids[0];
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.fulfill({ json: { assets: [importedAsset(id, id === 'ua-0' ? '山间-0' : '山间-1')] } });
+  });
+
+  await signIn(page, '/editor');
+  await page.locator('.editor-project-action--ai').click();
+  const dialog = page.locator('.ai-dialog');
+  await expect(dialog).toBeVisible();
+
+  const remote = dialog.locator('.ai-library-item--remote');
+  await expect(remote).toHaveCount(2);
+  const first = remote.filter({ hasText: '山间-0' });
+  const second = remote.filter({ hasText: '山间-1' });
+  const generate = dialog.locator('.ai-dialog__footer .button--primary');
+
+  // Clicking copies the photo into the library and says so, instead of
+  // silently turning the tile into a selection.
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(first.locator('.ai-library-item__importing')).toBeVisible();
+  await expect(first.locator('.ai-library-item__importing')).toContainText('Importing');
+  await expect(generate).toHaveText('Importing…');
+  await expect(generate).toBeDisabled();
+
+  // Unimported photos take part in a batch selection like any other tile.
+  await second.click({ modifiers: ['Control'] });
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(second.locator('.ai-library-item__importing')).toBeVisible();
+
+  // Both land as selected photos and the button becomes usable again.
+  await expect(dialog.locator('.ai-library-item.is-selected')).toHaveCount(2, { timeout: 20_000 });
+  await expect(dialog.locator('.ai-library-item--remote')).toHaveCount(0);
+  await expect(generate).toHaveText('Generate plans');
+  await expect(generate).toBeEnabled();
+});
+
 test('auth page offers UnAlbum sign-in only when configured', async ({ page }) => {
   await page.route('**/api/unalbum/status', (route) =>
     route.fulfill({ json: { configured: true, bound: false, account: null } }),
