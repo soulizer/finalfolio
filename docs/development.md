@@ -174,7 +174,10 @@ parts, so the model must accept image input.
   ```bash
   npm run uploads:manage -- list --data-root /data
   npm run uploads:manage -- prune --older-than-hours 168 --delete --data-root /data
+  npm run uploads:backfill-thumbhashes -- --data-root /data
   ```
+  The ThumbHash backfill only touches mirrored uploads that have no preview
+  hash yet; it is safe to re-run and never re-uploads an object.
 - Rotate the SMTP password if it was ever exposed; tighten data permissions
   after upgrading from older deployments (`chown -R 1000:1000 data`,
   `chmod -R go-rwx data`).

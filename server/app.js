@@ -1421,6 +1421,7 @@ export function createProjectStore({
         preview: resources.preview,
         thumb: resources.thumb,
       },
+      ...(typeof resources.placeholder === 'string' && resources.placeholder ? { placeholder: resources.placeholder } : {}),
       ...(objectStorageStore
         ? {
             delivery: objectStorageStore.buildDeliveryStatus(syncEntry, {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
+import { thumbhashToDataUrl } from '../editor/thumbhash';
 
 type PhotoThumbProps = {
   src: string;
@@ -8,17 +9,20 @@ type PhotoThumbProps = {
   /** Fill an absolutely positioned parent (AI grid tiles) instead of flowing. */
   fill?: boolean;
   loading?: 'lazy' | 'eager';
+  /** ThumbHash preview of the photo, shown blurred until the real one loads. */
+  placeholder?: string | null;
 };
 
 /**
- * One image tile with an explicit loading/error state. Empty white boxes read
- * as "broken"; a short label plus a soft placeholder tells the user the photo
- * is still coming (large originals, UnAlbum previews, slow networks).
+ * One image tile with an explicit loading/error state. While the file is in
+ * flight a decoded ThumbHash paints a blurred preview, so the tile never reads
+ * as an empty grey box or a broken image.
  */
-export function PhotoThumb({ src, alt, className = '', fill = false, loading = 'lazy' }: PhotoThumbProps) {
+export function PhotoThumb({ src, alt, className = '', fill = false, loading = 'lazy', placeholder }: PhotoThumbProps) {
   const t = useT();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const previewUrl = thumbhashToDataUrl(placeholder);
 
   useEffect(() => {
     setState('loading');
@@ -39,8 +43,11 @@ export function PhotoThumb({ src, alt, className = '', fill = false, loading = '
     return () => window.clearTimeout(timer);
   }, [src]);
 
+  const showPreview = Boolean(previewUrl) && state === 'loading';
+
   return (
     <span className={`photo-thumb ${fill ? 'photo-thumb--fill' : ''} ${className}`.trim()}>
+      {showPreview ? <img className="photo-thumb__preview" src={previewUrl ?? undefined} alt="" aria-hidden="true" /> : null}
       <img
         ref={imageRef}
         src={src}
@@ -51,13 +58,12 @@ export function PhotoThumb({ src, alt, className = '', fill = false, loading = '
         onLoad={() => setState('ready')}
         onError={() => setState('error')}
       />
-      {state !== 'ready' ? (
-        <span
-          className={`photo-thumb__state ${state === 'error' ? 'is-error' : ''}`.trim()}
-          role={state === 'error' ? 'status' : undefined}
-        >
-          {state === 'error' ? t('Image unavailable') : t('Loading…')}
+      {state === 'error' ? (
+        <span className="photo-thumb__state is-error" role="status">
+          {t('Image unavailable')}
         </span>
+      ) : state === 'loading' && !showPreview ? (
+        <span className="photo-thumb__state">{t('Loading…')}</span>
       ) : null}
     </span>
   );

@@ -19,7 +19,22 @@ import {
   cropValueToPixelOffset,
 } from '../editor/imageGeometry';
 import { getAssetSource } from '../editor/assetResources';
+import { thumbhashToDataUrl } from '../editor/thumbhash';
 import { Asset, AssetVariantKind, CropSettings, LayoutArea, PageData } from '../editor/types';
+
+/**
+ * Blurred ThumbHash drawn under a page photo that is still loading. It renders
+ * an image with no text, so the reader/export text comparison never sees
+ * transient UI copy.
+ */
+function FramePlaceholder({ hash }: { hash: string | null | undefined }) {
+  const previewUrl = thumbhashToDataUrl(hash);
+  if (!previewUrl) {
+    return null;
+  }
+
+  return <img className="asset-frame__preview" src={previewUrl} alt="" aria-hidden="true" draggable={false} />;
+}
 
 interface MagazinePreviewProps {
   issue: string;
@@ -439,6 +454,7 @@ function AssetFrame({
   const content = (
     <>
       <div className="asset-frame__media">
+        {asset && imageState === 'loading' ? <FramePlaceholder hash={asset.placeholder} /> : null}
         {asset ? (
           <img
             key={`${page.id}:${slot}:${asset.id}:${
@@ -466,7 +482,7 @@ function AssetFrame({
           <span className="asset-frame__placeholder">{t('Drop a photo here')}</span>
         ) : null}
       </div>
-      {interactive && asset && imageState !== 'ready' ? (
+      {interactive && asset && imageState !== 'ready' && (imageState === 'error' || !asset.placeholder) ? (
         // The label lives in a data attribute and is drawn through CSS content
         // so the reader/export text comparison never sees transient UI copy.
         <span

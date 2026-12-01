@@ -4148,6 +4148,19 @@ button.asset-frame {
   will-change: transform;
 }
 
+/* ThumbHash preview under a loading page photo: a blurry version of the shot
+   instead of an empty frame. Slightly scaled up so the blur has no hard edge. */
+.asset-frame__preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px);
+  transform: scale(1.08);
+  pointer-events: none;
+}
+
 .asset-frame.is-dragging .asset-frame__image {
   transition: none;
 }
@@ -10231,6 +10244,11 @@ html[lang='zh-CN'] body {
 .ai-library-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  /* The grid is its own scroll box (max-height below), so rows must keep their
+     content size. With the default `auto` rows the browser squeezes them to fit
+     the box while each tile still paints at the full column width, which made
+     the tiles overlap once the dialog got narrow. */
+  grid-auto-rows: max-content;
   gap: 10px;
   align-content: start;
   max-height: 320px;
@@ -10258,11 +10276,13 @@ html[lang='zh-CN'] body {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
 }
 
+/* Square tiles. The track is already minmax(96px, 1fr), so aspect-ratio alone
+   gives the height. An explicit `width: 100%` or `min-height` here makes the
+   percentage width cyclic: the row is sized from the fallback contribution and
+   the tile then paints at full column width, overlapping the row below. */
 .ai-library-item {
   position: relative;
   display: block;
-  width: 100%;
-  min-height: 96px;
   aspect-ratio: 1;
   padding: 0;
   border-radius: var(--radius-xs);
@@ -10714,6 +10734,18 @@ html[lang='zh-CN'] body {
 
 .photo-thumb img.is-pending {
   opacity: 0;
+}
+
+/* Decoded ThumbHash shown while the real photo loads. */
+.photo-thumb__preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(14px);
+  transform: scale(1.08);
+  pointer-events: none;
 }
 
 .photo-thumb__state {

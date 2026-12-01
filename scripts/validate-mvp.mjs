@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp, createProjectStore, createSharePath } from '../server/app.js';
+import { createObjectStorageStore } from '../server/objectStorage.js';
 import { createUnalbumStore } from '../server/unalbum.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -762,6 +763,73 @@ try {
       });
       await fs.rm(uploadTempDir, { recursive: true, force: true });
     }
+  });
+
+  await runCheck('mirrored uploads carry a ThumbHash preview for blurred placeholders', async () => {
+    const thumbhashRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'finalfolio-thumbhash-validate-'));
+    const objectStorageStore = createObjectStorageStore({ dataRoot: thumbhashRoot });
+
+    const entry = {
+      status: 'remote',
+      provider: 'Bitiful S3',
+      endpoint: 's3.bitiful.net',
+      region: 'cn-east-1',
+      bucket: 'gallery',
+      publicBaseUrl: 'https://gallery.s3.bitiful.net/finalfolio',
+      queuedAt: '2026-12-01T00:00:00.000Z',
+      lastAttemptAt: '2026-12-01T00:00:00.000Z',
+      syncedAt: '2026-12-01T00:00:00.000Z',
+      attemptCount: 1,
+      lastError: null,
+      thumbhash: 'IRkWLYZ4doh+d4d/h4iIhYmAiAen',
+      original: { key: 'finalfolio/uploads/a.jpg', publicUrl: 'https://cdn.test/a.jpg' },
+      preview: { key: 'finalfolio/uploads/a/preview.webp', publicUrl: 'https://cdn.test/a/preview.webp' },
+      thumb: { key: 'finalfolio/uploads/a/thumb.webp', publicUrl: 'https://cdn.test/a/thumb.webp' },
+    };
+
+    await fs.mkdir(path.join(thumbhashRoot, 'site'), { recursive: true });
+    await fs.writeFile(
+      path.join(thumbhashRoot, 'site', 'object-storage-sync.json'),
+      JSON.stringify({ version: 2, uploads: { 'a.jpg': entry } }),
+      'utf8',
+    );
+
+    const localResources = {
+      original: { src: '/uploads/a.jpg', bytes: 1200 },
+      preview: { src: '/uploads/variants/a.jpg/preview.webp' },
+      thumb: { src: '/uploads/variants/a.jpg/thumb.webp' },
+    };
+    const remote = objectStorageStore.buildRemoteResources(entry, localResources);
+    assert.equal(remote.placeholder, entry.thumbhash);
+    assert.equal(remote.thumb.src, 'https://cdn.test/a/thumb.webp');
+    assert.equal(objectStorageStore.buildRemoteResources({ ...entry, thumbhash: null }, localResources).placeholder, undefined);
+
+    // Decoded in the browser, so the hash itself must round-trip through disk.
+    const sanitizedEntry = await objectStorageStore.readSyncEntry('a.jpg');
+    assert.equal(sanitizedEntry?.thumbhash, entry.thumbhash);
+
+    // A missing hash asks Bitiful once and stores what it gets back.
+    const originalFetch = globalThis.fetch;
+    const requested = [];
+    globalThis.fetch = async (url) => {
+      requested.push(String(url));
+      return new Response('DggCDoAIYlyPh3eEiHiImHeFeHBslvc=', { status: 200 });
+    };
+    try {
+      const stored = await objectStorageStore.refreshThumbhash('a.jpg');
+      assert.equal(stored, 'DggCDoAIYlyPh3eEiHiImHeFeHBslvc=');
+      assert.match(requested[0], /^https:\/\/cdn\.test\/a\/thumb\.webp\?fmt=thumbhash$/);
+      assert.equal((await objectStorageStore.readSyncEntry('a.jpg'))?.thumbhash, stored);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    // The browser-side decoder turns the same string into a PNG data URL.
+    const { thumbHashToDataURL } = await import('thumbhash');
+    const dataUrl = thumbHashToDataURL(Buffer.from(entry.thumbhash, 'base64'));
+    assert.match(dataUrl, /^data:image\/png;base64,/);
+
+    await fs.rm(thumbhashRoot, { recursive: true, force: true });
   });
 
   await runCheck('email verification and password reset tokens gate sign-in correctly', async () => {
@@ -2310,6 +2378,20 @@ try {
     // The UnAlbum id is server-owned: a sign-up body must not be able to claim it.
     assert.match(serverAuth, /options\.unalbumId/);
     assert.doesNotMatch(authPage, /could not create the account/);
+    // Loading placeholders: mirrored uploads carry a ThumbHash that the UI
+    // decodes into a blurred preview instead of an empty grey tile.
+    const serverObjectStorage = await fs.readFile(path.join(rootDir, 'server/objectStorage.js'), 'utf8');
+    const thumbhashSource = await fs.readFile(path.join(rootDir, 'src/editor/thumbhash.ts'), 'utf8');
+    const photoThumbSource = await fs.readFile(path.join(rootDir, 'src/ui/PhotoThumb.tsx'), 'utf8');
+    const magazinePreviewSource = await fs.readFile(path.join(rootDir, 'src/components/MagazinePreview.tsx'), 'utf8');
+    assert.match(serverObjectStorage, /fmt', 'thumbhash'/);
+    assert.match(serverObjectStorage, /thumbhash/);
+    assert.match(serverApp, /resources\.placeholder/);
+    assert.match(thumbhashSource, /thumbHashToDataURL/);
+    assert.match(photoThumbSource, /photo-thumb__preview/);
+    assert.match(magazinePreviewSource, /asset-frame__preview/);
+    assert.match(styles, /\.photo-thumb__preview/);
+    assert.match(styles, /\.asset-frame__preview/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
     assert.match(security, /Captcha answer is incorrect\./);

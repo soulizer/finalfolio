@@ -485,7 +485,7 @@ export function EditorContentSidebar({
                       }
                     }}
                   >
-                    <PhotoThumb className="asset-tile__thumb" alt={asset.name} src={getAssetSource(asset, 'thumb')} />
+                    <PhotoThumb className="asset-tile__thumb" alt={asset.name} src={getAssetSource(asset, 'thumb')} placeholder={asset.placeholder} />
                     <span className="asset-tile__copy">
                       <span className="asset-tile__title-row">
                         <strong>{asset.name}</strong>
@@ -574,7 +574,7 @@ export function EditorContentSidebar({
                   disabled={importing}
                   onClick={() => void handleImportUnalbumPhoto(photo)}
                 >
-                  <PhotoThumb className="asset-tile__thumb" alt={asset.name} src={getAssetSource(asset, 'thumb')} />
+                  <PhotoThumb className="asset-tile__thumb" alt={asset.name} src={getAssetSource(asset, 'thumb')} placeholder={asset.placeholder} />
                   <span className="asset-tile__copy">
                     <span className="asset-tile__title-row">
                       <strong>{asset.name}</strong>

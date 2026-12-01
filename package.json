@@ -12,6 +12,7 @@
     "validate:mvp": "npm run build && node scripts/validate-mvp.mjs",
     "uploads:manage": "node scripts/manage-uploads.mjs",
     "uploads:backfill-variants": "node scripts/backfill-upload-variants.mjs",
+    "uploads:backfill-thumbhashes": "node scripts/backfill-upload-thumbhashes.mjs",
     "uploads:sync-object-storage": "node scripts/sync-uploads-to-object-storage.mjs",
     "uploads:restore-local": "node scripts/restore-object-storage-local.mjs",
     "validate:e2e": "playwright test"
@@ -40,6 +41,7 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-router-dom": "^7.18.5",
+    "thumbhash": "^0.1.1",
     "turn.js": "^1.0.5"
   },
   "overrides": {

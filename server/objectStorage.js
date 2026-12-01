@@ -72,6 +72,61 @@ function normalizePrefix(value) {
     .replace(/\/{2,}/g, '/');
 }
 
+// ThumbHash strings are short base64 payloads returned by Bitiful CoreIX
+// (`?fmt=thumbhash`). They are decoded in the browser into a blurred preview.
+const THUMBHASH_PATTERN = /^[A-Za-z0-9+/_-]{16,128}={0,2}$/;
+const THUMBHASH_FETCH_TIMEOUT_MS = 8000;
+
+function sanitizeThumbhash(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const nextValue = value.trim();
+  return THUMBHASH_PATTERN.test(nextValue) ? nextValue : null;
+}
+
+/**
+ * Asks the public object URL for a ThumbHash preview. This is best effort: a
+ * missing hash only costs the blurred placeholder, never the upload itself.
+ */
+async function fetchThumbhash(publicUrl) {
+  if (typeof publicUrl !== 'string' || !publicUrl) {
+    return null;
+  }
+
+  let url;
+  try {
+    url = new URL(publicUrl);
+  } catch {
+    return null;
+  }
+  url.searchParams.set('fmt', 'thumbhash');
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const response = await fetch(url.toString(), {
+        headers: { accept: 'text/plain' },
+        signal: AbortSignal.timeout(THUMBHASH_FETCH_TIMEOUT_MS),
+      });
+      if (response.ok) {
+        return sanitizeThumbhash(await response.text());
+      }
+      // A freshly written object can 404 on the CDN for a moment; retry once.
+      if (response.status !== 404 || attempt === 2) {
+        return null;
+      }
+    } catch {
+      if (attempt === 2) {
+        return null;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
+  return null;
+}
+
 function normalizePublicBaseUrl(value) {
   const nextValue = normalizeRequiredText(value, 'Object storage public URL', 400);
   try {
@@ -238,6 +293,7 @@ function sanitizeSyncEntry(value) {
       syncedAt: value.syncedAt,
       attemptCount: Math.max(1, normalizeAttemptCount(value.attemptCount) || 1),
       lastError: null,
+      thumbhash: sanitizeThumbhash(value.thumbhash),
       original: oldOriginal,
       preview: value.preview === null ? null : sanitizeRemoteVariantRecord(value.preview),
       thumb: value.thumb === null ? null : sanitizeRemoteVariantRecord(value.thumb),
@@ -274,6 +330,7 @@ function sanitizeSyncEntry(value) {
     syncedAt: sanitizeOptionalTimestamp(value.syncedAt),
     attemptCount: value.status === 'remote' ? Math.max(1, normalizeAttemptCount(value.attemptCount) || 1) : normalizeAttemptCount(value.attemptCount),
     lastError: sanitizeOptionalText(value.lastError),
+    thumbhash: sanitizeThumbhash(value.thumbhash),
     original,
     preview: value.preview === null ? null : sanitizeRemoteVariantRecord(value.preview),
     thumb: value.thumb === null ? null : sanitizeRemoteVariantRecord(value.thumb),
@@ -818,6 +875,7 @@ export function createObjectStorageStore({
         await sendS3Command(client, new HeadObjectCommand({ Bucket: config.bucket, Key: target.key }));
       }
 
+      const thumbhash = remoteTargets.thumb ? await fetchThumbhash(remoteTargets.thumb.publicUrl) : null;
       return await upsertSyncEntry(filename, {
         status: 'remote',
         provider: config.provider,
@@ -830,6 +888,7 @@ export function createObjectStorageStore({
         syncedAt: now(),
         attemptCount,
         lastError: null,
+        thumbhash: thumbhash ?? currentEntry?.thumbhash ?? null,
         original: remoteTargets.original,
         preview: resources.preview ? remoteTargets.preview : null,
         thumb: resources.thumb ? remoteTargets.thumb : null,
@@ -848,6 +907,7 @@ export function createObjectStorageStore({
         syncedAt: currentEntry?.status === 'remote' ? currentEntry.syncedAt : null,
         attemptCount,
         lastError: failureMessage,
+        thumbhash: currentEntry?.thumbhash ?? null,
         original: remoteTargets.original,
         preview: resources.preview ? remoteTargets.preview : null,
         thumb: resources.thumb ? remoteTargets.thumb : null,
@@ -959,6 +1019,9 @@ export function createObjectStorageStore({
     }
 
     return {
+      // A BlurHash-style preview of the thumbnail, decoded in the browser while
+      // the real image is still in flight.
+      ...(syncEntry.thumbhash ? { placeholder: syncEntry.thumbhash } : {}),
       original: {
         ...localResources.original,
         src: syncEntry.original.publicUrl,
@@ -978,6 +1041,25 @@ export function createObjectStorageStore({
             }
           : localResources.thumb,
     };
+  }
+
+  /**
+   * Re-reads the BlurHash-style preview for an already mirrored upload. Used by
+   * the backfill script and whenever an entry predates placeholder support.
+   */
+  async function refreshThumbhash(filename) {
+    const entry = await readSyncEntry(filename);
+    if (!entry || entry.status !== 'remote' || !entry.thumb?.publicUrl) {
+      return null;
+    }
+
+    const thumbhash = await fetchThumbhash(entry.thumb.publicUrl);
+    if (!thumbhash) {
+      return null;
+    }
+
+    await upsertSyncEntry(filename, { ...entry, thumbhash });
+    return thumbhash;
   }
 
   async function countMirroredUploads() {
@@ -1043,6 +1125,7 @@ export function createObjectStorageStore({
     readSyncIndex,
     readSyncEntry,
     countMirroredUploads,
+    refreshThumbhash,
     markUploadPending,
     syncLocalUpload,
     clearSyncEntry,

@@ -84,6 +84,16 @@ Upload validation: JPEG/PNG/WebP/AVIF/GIF magic bytes, size limits, generated
 preview/thumb variants. URL import additionally re-checks redirects and blocks
 private origins.
 
+### Loading placeholders
+
+Every mirrored upload carries a **ThumbHash** of its thumbnail, fetched from
+Bitiful CoreIX (`<public thumb url>?fmt=thumbhash`) while the mirror is written
+and stored in the sync index. The browser decodes it to a tiny PNG with no
+network round trip and paints it blurred behind the real photo, so tiles and
+page frames never flash an empty grey box or a broken image while a file loads.
+`npm run uploads:backfill-thumbhashes` fills hashes for uploads mirrored before
+this existed; a missing hash only loses the preview, never the upload.
+
 ## 6. AI arrangement (experimental)
 
 Entry points are marked **Experimental / 实验功能**.

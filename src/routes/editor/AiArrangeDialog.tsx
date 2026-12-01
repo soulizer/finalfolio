@@ -1374,7 +1374,7 @@ export function AiArrangeDialog({
                           disabled={disabled}
                           onClick={(event) => handleAssetTileClick(asset, event)}
                         >
-                          <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} />
+                          <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} placeholder={asset.placeholder} />
                           <span className="ai-library-item__name">{asset.name}</span>
                           {hasUsableAnalysis(asset.analysis) ? (
                             <span className="ai-library-item__tag">{t('Analyzed')}</span>
@@ -1429,7 +1429,7 @@ export function AiArrangeDialog({
                             }
                           }}
                         >
-                          <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} />
+                          <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} placeholder={asset.placeholder} />
                           <span className="ai-library-item__name">{asset.name}</span>
                           {importing ? <span className="ai-library-item__status">{t('Importing…')}</span> : null}
                         </button>

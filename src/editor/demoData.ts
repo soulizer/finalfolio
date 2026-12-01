@@ -694,6 +694,9 @@ function normalizeAssetRecord(value: unknown): Asset | null {
     builtIn: asset.builtIn === true,
     ...(typeof asset.bytes === 'number' && Number.isFinite(asset.bytes) && asset.bytes >= 0 ? { bytes: Math.round(asset.bytes) } : {}),
     ...(typeof asset.mimeType === 'string' && asset.mimeType.trim() ? { mimeType: asset.mimeType.trim() } : {}),
+    ...(typeof asset.placeholder === 'string' && asset.placeholder.trim()
+      ? { placeholder: asset.placeholder.trim() }
+      : {}),
     ...(asset.variants && typeof asset.variants === 'object'
       ? {
           variants: {
