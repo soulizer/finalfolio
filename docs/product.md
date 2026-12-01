@@ -179,6 +179,15 @@ Published UnAlbum photos appear inline in the media library; one click imports
 the photo, keeps upstream AI analysis and (when a frame is selected) places it
 immediately. Imports are de-duplicated by `unalbumId`.
 
+Sign-in resolves the account by UnAlbum's account id first, then by email, and
+only then creates one. The address is optional: when UnAlbum shares no email,
+FinalFolio still creates a verified account with a random local password, using
+the UnAlbum username as its primary identity when one is shared. Account and admin views show
+"No email address" instead of an empty value, and password reset or email
+verification never apply to those accounts — they sign in through UnAlbum.
+Binding an existing account records the UnAlbum id too, so a later sign-in
+still finds it if UnAlbum stops sharing the address it was created with.
+
 Configuration:
 
 ```env

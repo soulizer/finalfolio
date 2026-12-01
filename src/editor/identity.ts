@@ -18,7 +18,12 @@ export function getUserPrimaryIdentity(user: UserIdentityLike, fallback = 'Unkno
 }
 
 export function getUserSecondaryIdentity(user: UserIdentityLike) {
-  return readUsername(user) ? user?.email ?? null : null;
+  if (!readUsername(user)) {
+    return null;
+  }
+
+  const email = typeof user?.email === 'string' ? user.email.trim() : '';
+  return email || null;
 }
 
 export function getUserIdentitySummary(user: UserIdentityLike, fallback = 'Unknown account') {

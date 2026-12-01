@@ -157,6 +157,7 @@ const zh: Record<string, string> = {
   'Email or username': '邮箱或用户名',
   Username: '用户名',
   Email: '邮箱',
+  'No email address': '未设置邮箱',
   Password: '密码',
   '3-40 letters, numbers, hyphen, underscore': '3–40 个字符，可用字母、数字、连字符或下划线',
   'letters, numbers, hyphen, underscore': '字母、数字、连字符或下划线',
@@ -2018,8 +2019,6 @@ const zh: Record<string, string> = {
   'or': '或',
   'Authorise FinalFolio on UnAlbum. Your UnAlbum photos and AI tags can then be imported directly.':
     '在 UnAlbum 上授权 FinalFolio，之后就能直接导入你的照片和 AI 标签。',
-  'UnAlbum did not share an email address, so FinalFolio could not create the account.':
-    'UnAlbum 没有返回邮箱地址，FinalFolio 无法据此创建账户。',
   'UnAlbum sign-in did not finish. Please try again.': 'UnAlbum 登录没有完成，请重试。',
   'The UnAlbum sign-in link expired. Please start again.': 'UnAlbum 登录链接已过期，请重新开始。',
   'You cancelled the UnAlbum authorization.': '你取消了 UnAlbum 授权。',

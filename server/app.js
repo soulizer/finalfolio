@@ -3097,24 +3097,37 @@ export function createApp({
       };
 
       if (record.intent === 'login') {
-        const email = profileResult.profile.email;
-        if (!email) {
-          response.redirect(302, `${origin}/auth?unalbum=error&reason=no-email`);
-          return;
+        const profile = profileResult.profile;
+        // UnAlbum's account id is the identity anchor: it resolves a returning
+        // user even when no email address was shared, and it keeps working if
+        // UnAlbum later stops (or starts) returning one.
+        let user = await authStore.findUserByUnalbumId(profile.id);
+        if (!user && profile.email) {
+          // First sign-in from an address that already has an account: link
+          // the UnAlbum identity to it instead of creating a second account.
+          user = await authStore.findUserByEmail(profile.email);
         }
-
-        let user = await authStore.findUserByEmail(email);
+        if (user) {
+          user = await authStore.linkUnalbumAccount(user.id, {
+            unalbumId: profile.id,
+            email: profile.email,
+          });
+        }
         if (!user) {
           // OAuth accounts get a random local password they never need to know;
-          // sign-in keeps working through UnAlbum.
+          // sign-in keeps working through UnAlbum. The address is optional —
+          // UnAlbum is allowed to share only a profile.
           const randomPassword = crypto.randomBytes(24).toString('base64url');
           try {
             user = await authStore.createUser(
-              { email, password: randomPassword, username: profileResult.profile.username },
-              { role: 'user', markEmailVerified: true },
+              { email: profile.email, password: randomPassword, username: profile.username },
+              { role: 'user', markEmailVerified: true, allowMissingEmail: true, unalbumId: profile.id },
             );
           } catch {
-            user = await authStore.createUser({ email, password: randomPassword }, { role: 'user', markEmailVerified: true });
+            user = await authStore.createUser(
+              { email: profile.email, password: randomPassword },
+              { role: 'user', markEmailVerified: true, allowMissingEmail: true, unalbumId: profile.id },
+            );
           }
         }
         if (user.status !== 'active') {
@@ -3141,6 +3154,13 @@ export function createApp({
         return;
       }
       await unalbumStore.writeBinding(record.userId, binding);
+      // Remember the UnAlbum identity on the account itself: a later "sign in
+      // with UnAlbum" must still find this user even if UnAlbum stops sharing
+      // the email address the account was created with.
+      await authStore.linkUnalbumAccount(record.userId, {
+        unalbumId: binding.account?.id,
+        email: binding.account?.email,
+      });
       await opsStore.recordEvent({
         type: 'unalbum',
         status: 'ok',

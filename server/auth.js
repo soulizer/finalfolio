@@ -29,17 +29,34 @@ function hashBearerToken(value) {
 
 
 
+function isValidEmail(value) {
+  return typeof value === 'string' && value.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 function normalizeEmail(email) {
   if (typeof email !== 'string') {
     throw createBadRequest('Email is required.');
   }
 
   const nextEmail = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail) || nextEmail.length > 160) {
+  if (!isValidEmail(nextEmail)) {
     throw createBadRequest('Email is invalid.');
   }
 
   return nextEmail;
+}
+
+/**
+ * UnAlbum sign-in may not share an address, and those accounts are still fully
+ * usable, so an optional address normalises to an empty string instead of
+ * throwing. Password sign-up keeps the strict path and always requires one.
+ */
+function normalizeOptionalEmail(email) {
+  if (typeof email !== 'string' || !email.trim()) {
+    return '';
+  }
+
+  return normalizeEmail(email);
 }
 
 function validatePassword(password) {
@@ -84,7 +101,7 @@ function sanitizeUserRecord(record) {
     throw createBadRequest('User record is invalid.');
   }
 
-  const normalizedEmail = normalizeEmail(record.email);
+  const normalizedEmail = normalizeOptionalEmail(record.email);
   const status = sanitizeUserStatus(record.status);
   const role = USER_ROLE_VALUES.has(record.role) ? record.role : 'user';
 
@@ -102,6 +119,9 @@ function sanitizeUserRecord(record) {
     id: record.id,
     email: normalizedEmail,
     username: normalizeUsername(record.username, { allowEmpty: true }),
+    // UnAlbum's account id is the stable identity behind an OAuth sign-in; it
+    // is what resolves a returning user when no email address was shared.
+    unalbumId: typeof record.unalbumId === 'string' ? record.unalbumId.trim().slice(0, 120) : '',
     passwordHash: record.passwordHash,
     passwordSalt: record.passwordSalt,
     role,
@@ -270,10 +290,33 @@ export function createAuthStore({
     }
   }
 
+  /**
+   * Email is optional, so an address that is missing or malformed simply has
+   * no match rather than failing the caller: an account created through
+   * UnAlbum without an address must not break lookups for everyone else.
+   */
   async function findUserByEmail(email) {
-    const normalizedEmail = normalizeEmail(email);
+    if (typeof email !== 'string') {
+      return null;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidEmail(normalizedEmail)) {
+      return null;
+    }
+
     const users = await listUsers();
     return users.find((user) => user.email === normalizedEmail) ?? null;
+  }
+
+  async function findUserByUnalbumId(unalbumId) {
+    const value = typeof unalbumId === 'string' ? unalbumId.trim().slice(0, 120) : '';
+    if (!value) {
+      return null;
+    }
+
+    const users = await listUsers();
+    return users.find((user) => user.unalbumId === value) ?? null;
   }
 
   async function findUserByUsername(username) {
@@ -319,12 +362,23 @@ export function createAuthStore({
   }
 
   async function createUser({ email, password, username }, options = {}) {
-    const normalizedEmail = normalizeEmail(email);
+    const normalizedEmail = options.allowMissingEmail ? normalizeOptionalEmail(email) : normalizeEmail(email);
     const nextPassword = validatePassword(password);
     const nextUsername = normalizeUsername(username ?? options.username, { allowEmpty: options.requireUsername !== true });
-    const existingUser = await findUserByEmail(normalizedEmail);
+    // Only ever supplied by server-side flows: the OAuth callback owns the
+    // UnAlbum identity, so a signed-up request body must not be able to claim
+    // someone else's account id.
+    const nextUnalbumId = typeof options.unalbumId === 'string' ? options.unalbumId.trim().slice(0, 120) : '';
+    const existingUser = normalizedEmail ? await findUserByEmail(normalizedEmail) : null;
     if (existingUser) {
       throw createBadRequest('Email is already registered.');
+    }
+
+    if (nextUnalbumId) {
+      const existingUnalbumUser = await findUserByUnalbumId(nextUnalbumId);
+      if (existingUnalbumUser) {
+        throw createBadRequest('This UnAlbum account already has a FinalFolio account.');
+      }
     }
 
     if (nextUsername) {
@@ -348,6 +402,7 @@ export function createAuthStore({
       id: `user-${createId(USER_ID_BYTES)}`,
       email: normalizedEmail,
       username: nextUsername,
+      unalbumId: nextUnalbumId,
       ...hashPassword(nextPassword),
       role,
       status,
@@ -587,6 +642,33 @@ export function createAuthStore({
     }));
   }
 
+  /**
+   * Records the UnAlbum identity on an existing account. It is the only writer
+   * of `unalbumId`, so a sign-up request body can never claim an account id.
+   * An address is attached only when the account has none and nobody else owns
+   * it, which keeps email-based accounts from being duplicated or hijacked.
+   */
+  async function linkUnalbumAccount(userId, { unalbumId, email } = {}) {
+    const nextUnalbumId = typeof unalbumId === 'string' ? unalbumId.trim().slice(0, 120) : '';
+    const nextEmail = normalizeOptionalEmail(email);
+    const user = await readUser(userId);
+    const patch = {};
+    if (nextUnalbumId && user.unalbumId !== nextUnalbumId) {
+      patch.unalbumId = nextUnalbumId;
+    }
+    if (nextEmail && !user.email) {
+      const owner = await findUserByEmail(nextEmail);
+      if (!owner || owner.id === user.id) {
+        patch.email = nextEmail;
+      }
+    }
+    if (Object.keys(patch).length === 0) {
+      return user;
+    }
+
+    return await updateUser(userId, () => patch);
+  }
+
   async function acceptTerms(userId, { language } = {}) {
     const acceptedLanguage = normalizeTermsLanguage(language);
     return await updateUser(userId, () => ({
@@ -733,6 +815,7 @@ export function createAuthStore({
     listUsers,
     readUser,
     findUserByEmail,
+    findUserByUnalbumId,
     findUserByUsername,
     createUser,
     createManagedUser,
@@ -746,6 +829,7 @@ export function createAuthStore({
     touchSessionUser,
     updateUserStatus,
     updateUserProfile,
+    linkUnalbumAccount,
     acceptTerms,
     changePassword,
     issueVerificationToken,

@@ -59,7 +59,11 @@ export function AccountSettingsPanel({
               />
             </AccountInlineField>
             <AccountInlineField label={t('Email')}>
-              <input type="email" value={session.email} readOnly />
+              <input
+                type="email"
+                value={session.email || t('No email address')}
+                readOnly
+              />
             </AccountInlineField>
             <AccountInlineField label={t('Verification')}>
               <input value={session.emailVerifiedAt ? t('Verified') : t('Pending')} readOnly />

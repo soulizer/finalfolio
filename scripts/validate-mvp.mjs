@@ -2298,6 +2298,18 @@ try {
     assert.match(serverApp, /\/api\/auth\/bootstrap-status/);
     assert.match(serverApp, /\/api\/admin\/summary/);
     assert.match(serverApp, /\/api\/exports/);
+    // UnAlbum sign-in must not depend on an address: the callback resolves the
+    // account by UnAlbum id, may create one with no email at all, and nothing
+    // in the app still rejects that case.
+    const serverAuth = await fs.readFile(path.join(rootDir, 'server/auth.js'), 'utf8');
+    assert.match(serverApp, /findUserByUnalbumId/);
+    assert.match(serverApp, /allowMissingEmail: true/);
+    assert.doesNotMatch(serverApp, /reason=no-email/);
+    assert.match(serverAuth, /normalizeOptionalEmail/);
+    assert.match(serverAuth, /findUserByUnalbumId/);
+    // The UnAlbum id is server-owned: a sign-up body must not be able to claim it.
+    assert.match(serverAuth, /options\.unalbumId/);
+    assert.doesNotMatch(authPage, /could not create the account/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
     assert.match(security, /Captcha answer is incorrect\./);
@@ -2558,6 +2570,124 @@ try {
       await new Promise((resolve) => server.close(resolve));
       await new Promise((resolve) => fake.close(resolve));
       await fs.rm(importRoot, { recursive: true, force: true });
+      for (const [key, value] of [
+        ['FINALFOLIO_UNALBUM_BASE_URL', previousEnv.baseUrl],
+        ['FINALFOLIO_UNALBUM_CLIENT_ID', previousEnv.clientId],
+        ['FINALFOLIO_UNALBUM_CLIENT_SECRET', previousEnv.clientSecret],
+        ['FINALFOLIO_UNALBUM_STORAGE_ORIGINS', previousEnv.storage],
+      ]) {
+        if (value === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = value;
+        }
+      }
+    }
+  });
+
+  await runCheck('UnAlbum sign-in creates an account even without an email address', async () => {
+    const previousEnv = {
+      baseUrl: process.env.FINALFOLIO_UNALBUM_BASE_URL,
+      clientId: process.env.FINALFOLIO_UNALBUM_CLIENT_ID,
+      clientSecret: process.env.FINALFOLIO_UNALBUM_CLIENT_SECRET,
+      storage: process.env.FINALFOLIO_UNALBUM_STORAGE_ORIGINS,
+    };
+
+    // UnAlbum may share only a profile: the `email` scope can still yield no
+    // address, and that must not block sign-in.
+    const profile = { id: 'ua-quiet', username: 'quiet', displayName: 'Quiet Studio' };
+    const fake = http.createServer((request, response) => {
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      const json = (payload) => {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(payload));
+      };
+      if (url.pathname === '/oauth/token') {
+        return json({
+          access_token: 'access-token',
+          refresh_token: 'refresh-token',
+          expires_in: 3600,
+          scope: 'profile email photos.read',
+          token_type: 'Bearer',
+        });
+      }
+      if (url.pathname === '/api/v1/me') {
+        return json({ user: profile });
+      }
+      response.writeHead(404, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: { code: 'not_found' } }));
+    });
+    await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
+    const fakePort = fake.address().port;
+
+    process.env.FINALFOLIO_UNALBUM_BASE_URL = `http://127.0.0.1:${fakePort}`;
+    process.env.FINALFOLIO_UNALBUM_CLIENT_ID = 'finalfolio';
+    delete process.env.FINALFOLIO_UNALBUM_CLIENT_SECRET;
+    delete process.env.FINALFOLIO_UNALBUM_STORAGE_ORIGINS;
+
+    const noEmailRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'finalfolio-unalbum-noemail-'));
+    const apiApp = createApp({ dataRoot: noEmailRoot, distDir: path.join(rootDir, 'dist'), port: 0 });
+    const server = await apiApp.start();
+    try {
+      const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+      const signInWithUnalbum = async () => {
+        const { state } = await apiApp.unalbumStore.startAuthorization({
+          intent: 'login',
+          publicOrigin: baseUrl,
+          returnTo: '/editor',
+        });
+        const response = await fetch(
+          `${baseUrl}/api/unalbum/callback?state=${encodeURIComponent(state)}&code=test-code`,
+          { redirect: 'manual' },
+        );
+        assert.equal(response.status, 302);
+        return response;
+      };
+
+      const first = await signInWithUnalbum();
+      assert.match(first.headers.get('location') ?? '', /\/editor$/);
+      assert.match(first.headers.get('set-cookie') ?? '', /finalfolio_session=/);
+
+      const created = (await apiApp.authStore.listUsers())[0];
+      assert.ok(created, 'the callback created an account');
+      assert.equal(created.email, '');
+      assert.equal(created.unalbumId, 'ua-quiet');
+      assert.equal(created.username, 'quiet');
+      assert.equal(created.status, 'active');
+      assert.ok(created.emailVerifiedAt, 'OAuth accounts are created already verified');
+
+      // The same UnAlbum identity must resolve to the same FinalFolio account.
+      await signInWithUnalbum();
+      const afterRepeat = await apiApp.authStore.listUsers();
+      assert.equal(afterRepeat.length, 1);
+      assert.equal(afterRepeat[0].id, created.id);
+
+      // Address lookups treat a missing or malformed value as "no match"
+      // rather than an error, so an email-less account never breaks them.
+      assert.equal(await apiApp.authStore.findUserByEmail(''), null);
+      assert.equal(await apiApp.authStore.findUserByEmail('not-an-address'), null);
+      assert.equal((await apiApp.authStore.findUserByUnalbumId('ua-quiet'))?.id, created.id);
+
+      // An address that already belongs to a password account keeps winning:
+      // linking UnAlbum must not create a second copy of the same person.
+      const owner = await apiApp.authStore.createUser(
+        { email: 'shared@example.com', password: 'Password123!' },
+        { acceptCurrentTerms: true, termsAcceptedLanguage: 'en' },
+      );
+      profile.id = 'ua-shared';
+      profile.email = 'shared@example.com';
+      await signInWithUnalbum();
+      const afterLink = await apiApp.authStore.listUsers();
+      assert.equal(afterLink.length, 2);
+      const linkedOwner = afterLink.find((user) => user.id === owner.id);
+      assert.ok(linkedOwner);
+      assert.equal(linkedOwner.email, 'shared@example.com');
+      assert.equal(linkedOwner.unalbumId, 'ua-shared');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => fake.close(resolve));
+      await fs.rm(noEmailRoot, { recursive: true, force: true });
       for (const [key, value] of [
         ['FINALFOLIO_UNALBUM_BASE_URL', previousEnv.baseUrl],
         ['FINALFOLIO_UNALBUM_CLIENT_ID', previousEnv.clientId],

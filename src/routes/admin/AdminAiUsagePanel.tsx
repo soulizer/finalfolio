@@ -143,7 +143,7 @@ export function AdminAiUsagePanel() {
           return (
             <article className="admin-ai-usage__row" key={user.userId}>
               <div className="admin-ai-usage__identity">
-                <strong>{user.email}</strong>
+                <strong>{user.email || t('No email address')}</strong>
                 <span>
                   {user.username ? `@${user.username}` : user.userId} · {t(user.role)} · {t(user.status)}
                 </span>

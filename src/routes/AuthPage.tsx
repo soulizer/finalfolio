@@ -63,9 +63,7 @@ export function AuthPage() {
     }
     const reason = searchParams.get('reason');
     setMessage(
-      reason === 'no-email'
-        ? t('UnAlbum did not share an email address, so FinalFolio could not create the account.')
-        : reason === 'disabled'
+      reason === 'disabled'
           ? t('This account is disabled.')
           : reason === 'state'
             ? t('The UnAlbum sign-in link expired. Please start again.')

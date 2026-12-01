@@ -42,6 +42,10 @@ relevant; completed work lives in git history and the regression suites below.
   side is complete and idempotent.
 - Imported photos keep upstream analysis; upstream errors/limits are reported
   through the normal error surface.
+- An account created through UnAlbum without a shared email address has no
+  password reset path: it signs in through UnAlbum only, and the account
+  panel's Change password form cannot succeed for it (the local password is
+  random and unknown).
 
 ### Platform / code quality
 

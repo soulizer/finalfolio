@@ -117,6 +117,16 @@ function normalizeTokenPayload(payload) {
   };
 }
 
+function sanitizeEmail(value) {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const email = value.trim().toLowerCase().slice(0, 160);
+  // Anything that is not a usable address is treated as "not shared" so a
+  // malformed value can never fail an otherwise valid sign-in.
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
+}
+
 function sanitizeProfile(payload) {
   if (!payload || typeof payload !== 'object') {
     throw new Error('UnAlbum returned an invalid profile.');
@@ -134,7 +144,7 @@ function sanitizeProfile(payload) {
         : typeof payload.name === 'string'
           ? payload.name.slice(0, 120)
           : '',
-    email: typeof payload.email === 'string' ? payload.email.slice(0, 200) : '',
+    email: sanitizeEmail(payload.email),
     avatarUrl: typeof payload.avatarUrl === 'string' ? payload.avatarUrl.slice(0, 2048) : '',
   };
 }

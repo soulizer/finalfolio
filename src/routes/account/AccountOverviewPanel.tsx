@@ -159,7 +159,7 @@ export function AccountOverviewPanel({
             </article>
             <article>
               <span>{t('Email')}</span>
-              <strong>{session.email}</strong>
+              <strong>{session.email || t('No email address')}</strong>
             </article>
             <article>
               <span>{t('Created')}</span>
