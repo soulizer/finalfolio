@@ -387,7 +387,7 @@ function AssetFrame({
     const delta = event.deltaY < 0 ? cropScaleStep : -cropScaleStep;
     onUpdateCrop(slot, (crop) => ({
       ...crop,
-      scale: clamp(crop.scale + delta, 1, 2.2),
+      scale: clamp(crop.scale + delta, 1, 4),
     }));
   }
 
@@ -418,7 +418,7 @@ function AssetFrame({
         event.preventDefault();
         onUpdateCrop(slot, (crop) => ({
           ...crop,
-          scale: clamp(crop.scale + cropScaleStep, 1, 2.2),
+          scale: clamp(crop.scale + cropScaleStep, 1, 4),
         }));
         return;
       case '-':
@@ -426,7 +426,7 @@ function AssetFrame({
         event.preventDefault();
         onUpdateCrop(slot, (crop) => ({
           ...crop,
-          scale: clamp(crop.scale - cropScaleStep, 1, 2.2),
+          scale: clamp(crop.scale - cropScaleStep, 1, 4),
         }));
         return;
       default:

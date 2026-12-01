@@ -108,6 +108,13 @@ parts, so the model must accept image input.
 
 ## AI cache and typography
 
+- `server/ai.js` owns `AI_TEMPLATE_BLUEPRINT`: measured frame aspect ratios
+  and per-field character capacities. Plans return `frames` with per-slot
+  `{ x, y, scale }` crops; the server rejects landscape photos in very tall
+  frames and portrait photos in panorama frames. `crop.scale` is clamped to
+  1-4.
+- AI typography is restricted to the bundled font ids and applied through
+  `normalizeAiPlanBundle`/`applyAiPlanToProject`.
 - `src/editor/aiCache.ts` keeps prepared 256px thumbnails and plan-derived
   photo descriptions in IndexedDB, keyed by asset id plus size. Reopening the
   dialog or retrying a generation reuses them. Thumbnails are still sent to

@@ -10,7 +10,8 @@ import {
   PROJECT_FRAME_RADIUS_MIN,
   PROJECT_PAGE_LIMIT,
 } from './limits';
-import type { Asset, PageThemeId, ProjectState, TemplateId } from './types';
+import type { Asset, CropSettings, PageThemeId, ProjectFonts, ProjectState, TemplateId } from './types';
+import { FONT_OPTIONS, normalizeProjectFonts } from './fonts';
 
 export const AI_PAGE_TEMPLATES: TemplateId[] = [
   'cover',
@@ -45,6 +46,10 @@ export type AiPlanPage = {
   body: string;
   caption: string;
   assetIndexes: number[];
+  /** Per-slot crop chosen by the plan. Missing slots use the default crop. */
+  crops?: Record<string, CropSettings>;
+  /** Raw model output shape; normalized into assetIndexes/crops above. */
+  frames?: Array<{ slot?: string; assetIndex?: number | string; crop?: Partial<CropSettings> }>;
 };
 
 export type AiPlan = {
@@ -69,6 +74,8 @@ export type AiPlanBundle = {
   frameRadius: number;
   plans: AiPlan[];
   prompt: string;
+  /** Optional typography chosen by the AI from the bundled font ids. */
+  fonts?: Partial<ProjectFonts>;
   providerName?: string;
 };
 
@@ -182,6 +189,19 @@ function sanitizeString(value: unknown, fallback = '') {
   return typeof value === 'string' ? value.trim() : fallback;
 }
 
+function normalizeAiCrop(value: unknown): CropSettings {
+  const crop = value && typeof value === 'object' ? (value as Partial<CropSettings>) : {};
+  return {
+    x: typeof crop.x === 'number' && Number.isFinite(crop.x) ? Math.min(100, Math.max(0, crop.x)) : 50,
+    y: typeof crop.y === 'number' && Number.isFinite(crop.y) ? Math.min(100, Math.max(0, crop.y)) : 50,
+    scale:
+      typeof crop.scale === 'number' && Number.isFinite(crop.scale)
+        ? Math.min(4, Math.max(1, crop.scale))
+        : 1,
+    fit: 'cover',
+  };
+}
+
 function normalizePage(value: unknown, imageCount: number, baseTitle = ''): AiPlanPage | null {
   if (!value || typeof value !== 'object') {
     return null;
@@ -195,20 +215,56 @@ function normalizePage(value: unknown, imageCount: number, baseTitle = ''): AiPl
 
   const rawTheme = typeof page.theme === 'string' ? page.theme.toLowerCase() : '';
   const theme = AI_PAGE_THEMES.includes(rawTheme as PageThemeId) ? (rawTheme as PageThemeId) : 'warm-beige';
-  const assetIndexes = Array.isArray(page.assetIndexes)
-    ? page.assetIndexes
-        .map((index) => {
-          if (typeof index === 'number' && Number.isInteger(index)) {
-            return index;
-          }
-          if (typeof index === 'string' && /^\d+$/.test(index)) {
-            return Number(index);
-          }
-          return null;
-        })
-        .filter((index): index is number => index !== null && index >= 0 && index < imageCount)
-        .slice(0, 8)
-    : [];
+  const slotOrder = getPageSlotOrder({ template: template as TemplateId, customTemplate: null });
+  const frames = Array.isArray(page.frames) ? page.frames : null;
+
+  let assetIndexes: number[] = [];
+  let crops: Record<string, CropSettings> | undefined;
+
+  if (frames?.length) {
+    const bySlot = new Map<string, { assetIndex: number; crop: CropSettings }>();
+    frames.forEach((frame) => {
+      if (!frame || typeof frame !== 'object') {
+        return;
+      }
+      const entry = frame as { slot?: unknown; assetIndex?: unknown; crop?: unknown };
+      const slot = typeof entry.slot === 'string' ? entry.slot.trim() : '';
+      if (!slotOrder.includes(slot) || bySlot.has(slot)) {
+        return;
+      }
+      const assetIndex =
+        typeof entry.assetIndex === 'number' && Number.isInteger(entry.assetIndex)
+          ? entry.assetIndex
+          : typeof entry.assetIndex === 'string' && /^\d+$/.test(entry.assetIndex)
+            ? Number(entry.assetIndex)
+            : -1;
+      if (assetIndex < 0 || assetIndex >= imageCount) {
+        return;
+      }
+      bySlot.set(slot, { assetIndex, crop: normalizeAiCrop(entry.crop) });
+    });
+    if (bySlot.size) {
+      assetIndexes = slotOrder.map((slot) => bySlot.get(slot)?.assetIndex ?? -1);
+      crops = Object.fromEntries(slotOrder.map((slot) => [slot, bySlot.get(slot)?.crop ?? normalizeAiCrop(null)]));
+    }
+  }
+
+  if (!assetIndexes.length) {
+    assetIndexes = Array.isArray(page.assetIndexes)
+      ? page.assetIndexes
+          .map((index) => {
+            if (typeof index === 'number' && Number.isInteger(index)) {
+              return index;
+            }
+            if (typeof index === 'string' && /^\d+$/.test(index)) {
+              return Number(index);
+            }
+            return null;
+          })
+          .filter((index): index is number => index !== null && index >= 0 && index < imageCount)
+          .slice(0, 8)
+      : [];
+  }
 
   return {
     template: template as TemplateId,
@@ -219,7 +275,23 @@ function normalizePage(value: unknown, imageCount: number, baseTitle = ''): AiPl
     body: sanitizeString(page.body),
     caption: sanitizeString(page.caption),
     assetIndexes,
+    ...(crops ? { crops } : {}),
   };
+}
+
+function normalizeAiFonts(value: unknown): Partial<ProjectFonts> | undefined {
+  if (!value || typeof value !== 'object') {
+    return undefined;
+  }
+  const source = value as Partial<Record<keyof ProjectFonts, unknown>>;
+  const next: Partial<ProjectFonts> = {};
+  (['title', 'deck', 'caption', 'body'] as const).forEach((role) => {
+    const id = source[role];
+    if (typeof id === 'string' && FONT_OPTIONS.some((font) => font.id === id)) {
+      next[role] = id;
+    }
+  });
+  return Object.keys(next).length ? next : undefined;
 }
 
 export function normalizeAiPlanBundle(value: unknown, prompt: string, imageCount = Number.POSITIVE_INFINITY): AiPlanBundle {
@@ -260,7 +332,13 @@ export function normalizeAiPlanBundle(value: unknown, prompt: string, imageCount
       }
 
       const usedIndexes = new Set<number>();
-      filledPages.forEach((page) => page.assetIndexes.forEach((index) => usedIndexes.add(index)));
+      filledPages.forEach((page) =>
+        page.assetIndexes.forEach((index) => {
+          if (index >= 0) {
+            usedIndexes.add(index);
+          }
+        }),
+      );
 
       return {
         id: sanitizeString(plan.id, `plan-${planIndex + 1}`),
@@ -290,6 +368,7 @@ export function normalizeAiPlanBundle(value: unknown, prompt: string, imageCount
     frameRadius: clampFrameRadius(payload.frameRadius),
     plans,
     prompt,
+    ...(normalizeAiFonts(payload.fonts) ? { fonts: normalizeAiFonts(payload.fonts) } : {}),
     providerName: sanitizeString(payload.providerName) || undefined,
   };
 }
@@ -324,6 +403,7 @@ export function applyAiPlanToProject({
       body: page.body,
       caption: page.caption,
       slots,
+      ...(page.crops ? { crops: page.crops } : {}),
     });
   });
 
@@ -335,6 +415,7 @@ export function applyAiPlanToProject({
     subtitle: plan.folioSubtitle || bundle.folioSubtitle || project.subtitle,
     issue: plan.issue || bundle.issue || project.issue,
     frameRadius: clampFrameRadius(plan.frameRadius ?? bundle.frameRadius),
+    fonts: { ...normalizeProjectFonts(project.fonts), ...(bundle.fonts ?? {}) },
     pages: pages.length ? pages : project.pages,
   };
 }

@@ -78,19 +78,73 @@ function normalizePlanTheme(value) {
 
 function buildPageBudgetInstruction(imageCount) {
   const count = Number.isFinite(imageCount) ? imageCount : 0;
-  let min = 4;
-  let max = 6;
-  if (count > 36) {
-    min = 14;
-    max = 20;
-  } else if (count > 24) {
-    min = 10;
-    max = 14;
-  } else if (count > 12) {
-    min = 6;
-    max = 10;
-  }
-  return `【本次页数】本次共 ${count} 张照片。每套方案请输出 ${min}-${max} 页（必须是偶数），这是本次最高优先级的页数要求，覆盖前面任何固定页数说明。请让每张照片尽量进入正式页面，同一张最多重复 2 次；系统会补齐仍未使用的照片，但不要依赖补页。`;
+  return `【本次照片】本次共 ${count} 张照片。页数、章节和风格由你根据照片内容决定，不设固定页数；建议使用偶数页，开篇、收尾和每个章节的开头要有明确的轻重节奏。照片较多时请适当增加页数以容纳叙事，但不要为了凑页数重复照片；系统会补齐仍未使用的照片，请不要依赖补页。`;
+}
+
+// Measured from the rendered editor at the standard sheet size. `aspect` is
+// frame width / height; `text` is the maximum Chinese character count for each
+// field. The model must place photos whose orientation and subject survive the
+// frame shape, and may crop/scale inside it.
+const AI_TEMPLATE_BLUEPRINT = {
+  cover: {
+    frames: [{ slot: 'hero', aspect: 0.82 }],
+    text: { title: 12, deck: 34, caption: 26, kicker: 0, body: 0 },
+  },
+  essay: {
+    frames: [{ slot: 'hero', aspect: 0.38 }],
+    text: { kicker: 12, title: 16, deck: 46, body: 150, caption: 30 },
+  },
+  folio: {
+    frames: [{ slot: 'hero', aspect: 0.88 }],
+    text: { kicker: 12, title: 16, deck: 40, caption: 28, body: 0 },
+  },
+  grid: {
+    frames: [
+      { slot: 'a', aspect: 0.87 },
+      { slot: 'b', aspect: 0.87 },
+      { slot: 'c', aspect: 0.87 },
+      { slot: 'd', aspect: 0.87 },
+    ],
+    text: { kicker: 10, title: 14, body: 90, caption: 22, deck: 0 },
+  },
+  diptych: {
+    frames: [
+      { slot: 'left', aspect: 0.42 },
+      { slot: 'right', aspect: 0.42 },
+    ],
+    text: { kicker: 12, title: 16, deck: 40, body: 80, caption: 22 },
+  },
+  panorama: {
+    frames: [
+      { slot: 'top', aspect: 1.8 },
+      { slot: 'bottom', aspect: 1.8 },
+    ],
+    text: { kicker: 12, title: 16, deck: 40, caption: 22, body: 0 },
+  },
+  mosaic: {
+    frames: [
+      { slot: 'lead', aspect: 0.48 },
+      { slot: 'top', aspect: 0.83 },
+      { slot: 'bottom', aspect: 0.83 },
+    ],
+    text: { kicker: 10, title: 14, deck: 34, body: 70, caption: 22 },
+  },
+  triptych: {
+    frames: [
+      { slot: 'a', aspect: 0.27 },
+      { slot: 'b', aspect: 0.27 },
+      { slot: 'c', aspect: 0.27 },
+    ],
+    text: { kicker: 10, title: 16, deck: 40, body: 80, caption: 22 },
+  },
+};
+
+function normalizeAiCrop(value) {
+  const crop = value && typeof value === 'object' ? value : {};
+  const x = Number.isFinite(crop.x) ? Math.min(100, Math.max(0, Math.round(crop.x))) : 50;
+  const y = Number.isFinite(crop.y) ? Math.min(100, Math.max(0, Math.round(crop.y))) : 50;
+  const scale = Number.isFinite(crop.scale) ? Math.min(4, Math.max(1, Number(crop.scale.toFixed(2)))) : 1;
+  return { x, y, scale, fit: 'cover' };
 }
 
 const AI_PAGE_THEMES = new Set([
@@ -106,6 +160,12 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
   "folioSubtitle": "一句副标题",
   "issue": "作品集标识：4-10字，取自作品主题或系列名，例如「山影 · 春」「夜行笔记」；不要用 AI 01 这类编号",
   "frameRadius": 14,
+  "fonts": {
+    "title": "serif-cn",
+    "deck": "serif-cn",
+    "caption": "sans-cn",
+    "body": "sans-cn"
+  },
   "plans": [
     {
       "id": "editorial",
@@ -125,7 +185,10 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
           "deck": "导语",
           "body": "正文",
           "caption": "图注",
-          "assetIndexes": [0, 3, 5]
+          "frames": [
+            { "slot": "left", "assetIndex": 3, "crop": { "x": 50, "y": 42, "scale": 1.2 } },
+            { "slot": "right", "assetIndex": 7, "crop": { "x": 44, "y": 55, "scale": 1 } }
+          ]
         }
       ]
     }
@@ -138,13 +201,14 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
 3. 页数必须是偶数，方便双页翻页；不要输出奇数页方案。
 4. 每个页面只使用上面列出的 template。每个 template 的图片数量必须匹配：
    cover=1, essay=1, folio=1, grid=4, diptych=2, panorama=2, mosaic=3, triptych=3。
-5. assetIndexes 使用上传顺序的编号，不能越界；尽量让每张照片至少出现一次，但不要为了用完而重复堆砌。
+5. 每页必须用 frames 数组覆盖该模板的全部画框；slot 必须来自模板蓝图，assetIndex 使用上传顺序的编号，不能越界。尽量让每张照片至少出现一次，但不要为了用完而重复堆砌。
 6. 主图放在 cover、folio、mosaic 的 lead 或大幅页面；次图、细节图放在 grid、diptych、triptych、panorama。
 7. 每页只填写该版式需要的文字；没有导语或正文时用空字符串。文字使用中文，简洁、有编辑感，不要空泛营销语。每一页的 title 必须是针对该页照片、版式和叙事位置写的具体短标题，不能为空，也不能复用模板默认句（例如「构建内页节奏」「给一张图整页」）。
 8. theme 必须从列表中选择，同一套方案可以有 1-3 个主色，不要每页都换色。
 9. frameRadius 为 0-24 的整数，整套方案统一。
 10. 每套方案都要给出自己的 folioTitle、folioSubtitle、issue、frameRadius，三者要互相契合；切换方案时作品集标识也应随之变化。
-11. 不要输出任何 JSON 之外的字符。`;
+11. fonts 只能从这些内置字体 id 中选择：default、serif-cn、sans-cn、wenkai、mashanzheng、zhimangxing、longcang、smileysans。正文和说明优先用 serif-cn/sans-cn/default 保证可读；毛笔、行书、龙藏、得意黑只适合标题或短引题。四套字体必须覆盖中文字符，不要编造字体名。
+12. 不要输出任何 JSON 之外的字符。`;
 
 /**
  * Structural knowledge appended to every generation prompt in code, so a saved
@@ -182,6 +246,23 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 【作品集标识】每套方案必须自带 folioTitle、folioSubtitle、issue、frameRadius；如果顶层也提供了同名键，以方案内的为准。
 - issue 是作品集标识，必须来自作品内容（主题词、系列名、地点或时间），4-10 个字，例如「山影 · 春」「夜行笔记」「城南 · 2024」。
 - 严禁输出「AI 01」「AI 02」「方案一」这类与作品无关的编号。三套方案的标识都应不同且各自贴合其内容。
+
+【模板蓝图与裁切】
+以下蓝图由实际页面测量得出，aspect 是画框宽/高，text 是各文字字段最多可放的中文字数（英文按 1.6 倍估算）：
+${JSON.stringify(AI_TEMPLATE_BLUEPRINT)}
+
+- 每页必须返回 frames 数组，按该模板的全部 slot 逐一给出对象：{"slot":"...","assetIndex":0,"crop":{"x":50,"y":50,"scale":1}}。不要再用 assetIndexes。
+- 细长画框：essay≈0.38、diptych≈0.42、triptych≈0.27、mosaic lead≈0.48。不要把横向主体硬塞进去；如果必须使用，请选择主体本身竖向、或主体可被完整容纳的照片，并用 crop 把主体放在可见区域。
+- 横向画框：panorama≈1.8。不要把竖向主体硬塞进去，除非主体在横向裁切后仍完整、可读。
+- 近方形/竖向画框：cover≈0.82、folio≈0.88、grid≈0.87、mosaic support≈0.83，适合大多数照片。
+- crop.x / crop.y 是裁剪中心在原图中的百分比（0 最左/最上，50 居中，100 最右/最下）；crop.scale 是相对 cover 基准的放大倍数，通常 1–2，任何时候不得超过 4。根据缩略图中主体的位置设置 x/y，让主体完整留在画框内。
+- 每页文字必须能放进对应模板的 text 容量；宁可短，不要顶满。没有该字段时输出空字符串。
+
+【节奏】
+- 开篇必须隆重：cover 或 folio，建立主题与第一视觉重心。
+- 收尾必须安静、完整：folio 或 diptych，不引入新论点。
+- 如果照片被分成多个章节，每个章节的第一页也要有一个明确的“章节开场”（更大的图、更少的字、更强的标题），后续页面再进入细节和对比。
+- 同一模板不要连续超过两页；用版式、留白和图片大小制造呼吸感。
 
 【全局职责】
 1. 你负责整本作品集，而不只是照片顺序：同时决定 folioTitle、folioSubtitle、issue、frameRadius，以及每页版式、纸色、文字与图片分配。
@@ -369,7 +450,9 @@ function extractJson(text) {
  * Returns null when valid, otherwise { reason, detail } where `reason` is the
  * user-facing (localizable) English text and `detail` is what the model sees.
  */
-function validatePlanBundle(parsed, imageCount = 0) {
+function validatePlanBundle(parsed, images = []) {
+  const imageList = Array.isArray(images) ? images : [];
+  const imageCount = Array.isArray(images) ? images.length : Number(images) || 0;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { reason: 'The AI provider did not return valid JSON.', detail: '回复不是 JSON 对象。' };
   }
@@ -393,6 +476,69 @@ function validatePlanBundle(parsed, imageCount = 0) {
         throw new PlanValidationError(
           `Plan ${planIndex + 1} used an unknown page template: ${String(page?.template ?? '').slice(0, 20)}.`,
           `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 template「${String(page?.template ?? '').slice(0, 20)}」不在允许列表 cover|essay|folio|grid|diptych|panorama|mosaic|triptych 内。`,
+        );
+      }
+      const blueprint = AI_TEMPLATE_BLUEPRINT[template];
+      if (Array.isArray(page?.frames)) {
+        if (page.frames.length !== blueprint.frames.length) {
+          throw new PlanValidationError(
+            'The AI plan placed the wrong number of photos on a page.',
+            `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页是 ${template}，需要 ${blueprint.frames.length} 个画框，现在给了 ${page.frames.length} 个。`,
+          );
+        }
+        const bySlot = new Map();
+        page.frames.forEach((frame) => {
+          const slot = typeof frame?.slot === 'string' ? frame.slot.trim() : '';
+          if (!blueprint.frames.some((entry) => entry.slot === slot) || bySlot.has(slot)) {
+            throw new PlanValidationError(
+              `Plan ${planIndex + 1} used an unknown frame slot.`,
+              `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 slot「${slot}」不在 ${template} 的画框列表内。`,
+            );
+          }
+          const assetIndex = frame?.assetIndex;
+          if (
+            !Number.isInteger(assetIndex) ||
+            assetIndex < 0 ||
+            (Number.isFinite(imageCount) && imageCount > 0 && assetIndex >= imageCount)
+          ) {
+            throw new PlanValidationError(
+              'The AI plan referenced a photo that is not selected.',
+              `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页引用了不存在的照片编号。`,
+            );
+          }
+          const image = imageList[assetIndex];
+          const frameAspect = blueprint.frames.find((entry) => entry.slot === slot)?.aspect ?? 1;
+          if (image?.width && image?.height) {
+            const imageAspect = image.width / image.height;
+            // With `cover`, a landscape photo in a very tall frame can only show
+            // a narrow strip; scaling up makes it worse. The model must pick a
+            // compatible photo or template instead of cropping the subject out.
+            if (frameAspect < 0.55 && imageAspect > 1.35) {
+              throw new PlanValidationError(
+                'The AI plan put a landscape photo in a very tall frame.',
+                `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 ${slot} 画框很窄很高，却放了横向照片（比例 ${imageAspect.toFixed(2)}）。请换一张竖向照片，或改用 cover/folio/grid 等横向友好的版式。`,
+              );
+            }
+            if (frameAspect > 1.4 && imageAspect < 0.8) {
+              throw new PlanValidationError(
+                'The AI plan put a portrait photo in a very wide frame.',
+                `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 ${slot} 画框很宽很扁，却放了竖向照片（比例 ${imageAspect.toFixed(2)}）。请换一张横向照片，或改用 diptych/folio 等竖向友好的版式。`,
+              );
+            }
+          }
+          bySlot.set(slot, { assetIndex, crop: normalizeAiCrop(frame.crop) });
+        });
+        for (const entry of blueprint.frames) {
+          if (!bySlot.has(entry.slot)) {
+            throw new PlanValidationError(
+              `Plan ${planIndex + 1} left a frame empty.`,
+              `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页缺少 ${entry.slot} 画框。`,
+            );
+          }
+        }
+        page.assetIndexes = blueprint.frames.map((entry) => bySlot.get(entry.slot).assetIndex);
+        page.crops = Object.fromEntries(
+          blueprint.frames.map((entry) => [entry.slot, bySlot.get(entry.slot).crop]),
         );
       }
       const title = typeof page?.title === 'string' ? page.title.trim() : '';
@@ -1118,7 +1264,7 @@ function recoverChatContent(raw) {
         };
       }
       if (!invalid) {
-        invalid = validatePlanBundle(parsed, normalizedImages.length);
+        invalid = validatePlanBundle(parsed, normalizedImages);
       }
       let corrected = false;
       if (invalid) {
@@ -1144,7 +1290,7 @@ function recoverChatContent(raw) {
           },
         );
         parsed = extractJson(fixed.content);
-        const stillInvalid = validatePlanBundle(parsed, normalizedImages.length);
+        const stillInvalid = validatePlanBundle(parsed, normalizedImages);
         if (stillInvalid) {
           throw new Error(stillInvalid.reason);
         }

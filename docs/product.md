@@ -103,16 +103,27 @@ Entry points are marked **Experimental / 实验功能**.
   can be incomplete or belong to a different photo.
 - Each image is labelled immediately before its thumbnail (index, name,
   dimensions, orientation) so page copy can be tied to the right photo.
-- The prompt includes frame-shape guidance per template and requires each
-  page's title/copy to describe only the photos assigned to that page, including
-  how multiple photos on one page relate. A plan that misses any selected photo
-  is rejected and sent back for correction.
+- The prompt includes a measured template blueprint: each frame's slot, aspect
+  ratio and each text field's character capacity. Each page must return a
+  `frames` array with `{ slot, assetIndex, crop: { x, y, scale } }`.
+- The model chooses crop position and zoom so the subject survives the frame.
+  Wide photos are rejected in very tall frames (essay, diptych, triptych,
+  mosaic lead); portrait photos are rejected in panorama frames. Crop scale is
+  normally 1-2 and never above 4.
+- Page count is not fixed: the model decides the rhythm from the photos and is
+  only asked to prefer an even count. Openings, closings and chapter openings
+  must carry more weight than the pages between them.
+- The model may choose the typography from the bundled CJK font ids; body and
+  caption text should stay on readable serif/sans/default faces.
+- Each page's title/copy must describe only the photos assigned to that page,
+  including how multiple photos on one page relate. Unused selected photos are
+  appended as dedicated filler pages by the client instead of failing the plan.
 - The client never injects leftover photos into pages the model already wrote
   copy for; missing photos get dedicated filler pages instead, so existing copy
   stays matched to its images.
 - Plans are validated against built-in templates/themes and clamped to the
-  selected assets. Every page must carry a page-specific title; missing titles
-  are sent back to the provider for one correction.
+  selected assets. A plan with no page titles is rejected; a single missing
+  title is filled with a contextual fallback instead of burning a retry.
 - Generated plans stay in the dialog session when it is closed, including after
   a plan has been applied. Reopening **Lay out with AI** shows the same plans so
   the user can choose another one; a new generation starts only when the user

@@ -319,3 +319,64 @@ test('a blank page title saved in an old draft is healed before saving', async (
   await page.getByRole('button', { name: 'Save folio' }).click();
   await expect(page).toHaveURL(/\/editor\/[a-z0-9_-]+$/, { timeout: 20_000 });
 });
+
+test('AI frames apply the chosen crop and keep it after saving', async ({ page }) => {
+  const framesBundle = {
+    ...bundle,
+    fonts: { title: 'serif-cn', deck: 'serif-cn', caption: 'sans-cn', body: 'sans-cn' },
+    plans: [
+      {
+        id: 'plan-crop',
+        name: 'Crop test',
+        style: 'Subject-aware crops',
+        summary: 'A diptych that protects the subject in both frames.',
+        pageCount: 1,
+        photoCount: 1,
+        pages: [
+          {
+            template: 'diptych',
+            theme: 'warm-beige',
+            kicker: '',
+            title: 'Crop test page',
+            deck: '',
+            body: '',
+            caption: '',
+            frames: [
+              { slot: 'left', assetIndex: 0, crop: { x: 20, y: 30, scale: 1.6 } },
+              { slot: 'right', assetIndex: 0, crop: { x: 80, y: 70, scale: 2 } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
+  await page.route('**/api/ai/plans', (route) => route.fulfill({ json: framesBundle }));
+  await signIn(page, '/editor');
+
+  await page.getByRole('button', { name: 'Lay out with AI' }).click();
+  const dialog = page.locator('.ai-dialog');
+  await dialog.getByRole('button', { name: 'Upload from device' }).click();
+  await dialog.locator('input[type="file"]').setInputFiles('public/icon-192.png');
+  await expect(dialog.locator('.ai-library-item.is-selected')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Generate plans' }).click();
+  await expect(page.locator('.ai-plan-card')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Apply this plan' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Save folio' }).click();
+  await expect(page).toHaveURL(/\/editor\/[a-z0-9_-]+$/);
+  const projectId = page.url().split('/editor/')[1];
+  const record = await page.request.get(`/api/projects/${projectId}`);
+  expect(record.ok()).toBe(true);
+  const payload = await record.json();
+  const crops = payload.project.pages[0].crops;
+  expect(crops.left).toMatchObject({ x: 20, y: 30, scale: 1.6, fit: 'cover' });
+  expect(crops.right).toMatchObject({ x: 80, y: 70, scale: 2, fit: 'cover' });
+  expect(payload.project.fonts).toMatchObject({
+    title: 'serif-cn',
+    deck: 'serif-cn',
+    caption: 'sans-cn',
+    body: 'sans-cn',
+  });
+});

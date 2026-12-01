@@ -895,7 +895,7 @@ export function normalizeCropSettings(value: unknown): CropSettings {
   return createDefaultCrop({
     x: typeof crop.x === 'number' ? Math.min(100, Math.max(0, crop.x)) : 50,
     y: typeof crop.y === 'number' ? Math.min(100, Math.max(0, crop.y)) : 50,
-    scale: typeof crop.scale === 'number' ? Math.min(2.2, Math.max(minimumScale, crop.scale)) : minimumScale,
+    scale: typeof crop.scale === 'number' ? Math.min(4, Math.max(minimumScale, crop.scale)) : minimumScale,
     fit,
   });
 }
