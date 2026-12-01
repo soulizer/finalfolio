@@ -18,43 +18,43 @@ export const FONT_OPTIONS: FontOption[] = [
   {
     id: 'serif-cn',
     label: '思源宋体',
-    stack: '"FF Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, serif',
+    stack: '"FF Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, "Noto Sans CJK SC", serif',
     chinese: true,
   },
   {
     id: 'sans-cn',
     label: '思源黑体',
-    stack: '"FF Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif',
+    stack: '"FF Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "Noto Serif CJK SC", sans-serif',
     chinese: true,
   },
   {
     id: 'wenkai',
     label: '霞鹜文楷',
-    stack: '"LXGW WenKai Display", "Kaiti SC", serif',
+    stack: '"LXGW WenKai Display", "Kaiti SC", "Noto Serif CJK SC", "Songti SC", serif',
     chinese: true,
   },
   {
     id: 'mashanzheng',
     label: '马善政毛笔楷书',
-    stack: '"FF Ma Shan Zheng", "Ma Shan Zheng", cursive',
+    stack: '"FF Ma Shan Zheng", "Ma Shan Zheng", "Noto Serif CJK SC", "Songti SC", "Noto Sans CJK SC", cursive, serif',
     chinese: true,
   },
   {
     id: 'zhimangxing',
     label: '志莽行书',
-    stack: '"FF Zhi Mang Xing", "Zhi Mang Xing", cursive',
+    stack: '"FF Zhi Mang Xing", "Zhi Mang Xing", "Noto Serif CJK SC", "Songti SC", "Noto Sans CJK SC", cursive, serif',
     chinese: true,
   },
   {
     id: 'longcang',
     label: '龙藏体',
-    stack: '"FF Long Cang", "Long Cang", cursive',
+    stack: '"FF Long Cang", "Long Cang", "Noto Serif CJK SC", "Songti SC", "Noto Sans CJK SC", cursive, serif',
     chinese: true,
   },
   {
     id: 'smileysans',
     label: '得意黑',
-    stack: '"FF Smiley Sans", "Smiley Sans", "PingFang SC", sans-serif',
+    stack: '"FF Smiley Sans", "Smiley Sans", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif',
     chinese: true,
   },
 ];
@@ -91,6 +91,31 @@ export function normalizeProjectFonts(fonts: Partial<ProjectFonts> | null | unde
     caption: pick(fonts?.caption, DEFAULT_PROJECT_FONTS.caption),
     body: pick(fonts?.body, DEFAULT_PROJECT_FONTS.body),
   };
+}
+
+/**
+ * Warm the selected project fonts without blocking rendering. The browser
+ * swaps the real face in when it arrives; the full CJK fallback stack keeps
+ * every glyph visible in the meantime.
+ */
+export function preloadProjectFonts(fonts: Partial<ProjectFonts> | null | undefined) {
+  if (typeof document === 'undefined' || !('fonts' in document)) {
+    return;
+  }
+  const normalized = normalizeProjectFonts(fonts);
+  const seen = new Set<string>();
+  (['title', 'deck', 'caption', 'body'] as const).forEach((role) => {
+    const id = normalized[role];
+    if (seen.has(id)) {
+      return;
+    }
+    seen.add(id);
+    const family = getFontOption(id).stack.split(',')[0]?.trim();
+    if (!family || family.startsWith('var(')) {
+      return;
+    }
+    void document.fonts.load(`16px ${family}`).catch(() => {});
+  });
 }
 
 /** CSS custom properties consumed by the magazine page styles. */

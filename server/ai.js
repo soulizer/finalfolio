@@ -240,7 +240,7 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 【页面文字必须贴合本页图片】
 1. 每一页的 title、deck、body、caption 只能描述该页 assetIndexes 指向的照片，不能把别的照片的物种、人物、地点或情节写进来。
 2. 同一页有多张图片时，文字要说明它们之间的关系（同一主体、同一场景、前后景、对比、细节、序列），不要逐张罗列互不相关的描述。
-3. 缩略图是唯一视觉事实来源。清单中的既有分析可能不准确或来自其他照片；不得直接照抄其中的物种/人物/物体名称，只有缩略图里清楚可见时才能写。
+3. 缩略图或本地分析档案是视觉事实来源。档案里的主体框、画幅和描述来自真实图片；既有外部分析可能不准确或来自其他照片，不得直接照抄其中的物种/人物/物体名称。
 4. 写完后逐页自检：这一页放了哪些编号？标题和正文是否与这些编号的画面一致？不确定就用克制的视觉语言，不要编造具体物种或事件。
 
 【作品集标识】每套方案必须自带 folioTitle、folioSubtitle、issue、frameRadius；如果顶层也提供了同名键，以方案内的为准。
@@ -255,7 +255,7 @@ ${JSON.stringify(AI_TEMPLATE_BLUEPRINT)}
 - 细长画框：essay≈0.38、diptych≈0.42、triptych≈0.27、mosaic lead≈0.48。不要把横向主体硬塞进去；如果必须使用，请选择主体本身竖向、或主体可被完整容纳的照片，并用 crop 把主体放在可见区域。
 - 横向画框：panorama≈1.8。不要把竖向主体硬塞进去，除非主体在横向裁切后仍完整、可读。
 - 近方形/竖向画框：cover≈0.82、folio≈0.88、grid≈0.87、mosaic support≈0.83，适合大多数照片。
-- crop.x / crop.y 是裁剪中心在原图中的百分比（0 最左/最上，50 居中，100 最右/最下）；crop.scale 是相对 cover 基准的放大倍数，通常 1–2，任何时候不得超过 4。根据缩略图中主体的位置设置 x/y，让主体完整留在画框内。
+- crop.x / crop.y 是裁剪中心在原图中的百分比（0 最左/最上，50 居中，100 最右/最下）；crop.scale 是相对 cover 基准的放大倍数，通常 1–2，任何时候不得超过 4。根据缩略图或档案中的主体框位置设置 x/y，让主体完整留在画框内。
 - 每页文字必须能放进对应模板的 text 容量；宁可短，不要顶满。没有该字段时输出空字符串。
 
 【节奏】
@@ -325,6 +325,42 @@ function sanitizeImageAnalysis(value) {
     tagsLimit: IMAGE_ANALYSIS_TAGS_LIMIT,
     tagLength: 40,
   });
+}
+
+function sanitizeImageProfile(value) {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const description =
+    typeof value.description === 'string' ? value.description.replace(/\s+/g, ' ').trim().slice(0, 800) : '';
+  const tags = Array.isArray(value.tags)
+    ? value.tags
+        .filter((tag) => typeof tag === 'string')
+        .map((tag) => tag.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
+  if (!description && !tags.length) {
+    return null;
+  }
+  const subject =
+    value.subject && typeof value.subject === 'object'
+      ? {
+          x: Math.min(100, Math.max(0, Number(value.subject.x) || 0)),
+          y: Math.min(100, Math.max(0, Number(value.subject.y) || 0)),
+          width: Math.min(100, Math.max(1, Number(value.subject.width) || 100)),
+          height: Math.min(100, Math.max(1, Number(value.subject.height) || 100)),
+        }
+      : undefined;
+  return {
+    description,
+    tags,
+    ...(subject ? { subject } : {}),
+    ...(Number.isFinite(value.aspect) ? { aspect: Number(value.aspect) } : {}),
+    ...(value.orientation === 'landscape' || value.orientation === 'portrait' || value.orientation === 'square'
+      ? { orientation: value.orientation }
+      : {}),
+  };
 }
 
 function sanitizeLimit(value, fallback, max) {
@@ -1144,6 +1180,129 @@ function recoverChatContent(raw) {
     }
   }
 
+  async function analyzeImages({ images }) {
+    const config = await readConfig();
+    if (!config.enabled) {
+      throw createAiError('AI arrangement is currently disabled.', 403, 'ai_disabled');
+    }
+    if (!Array.isArray(images) || !images.length) {
+      throw createBadRequest('Select at least one photo to analyse.');
+    }
+    if (images.length > 8) {
+      throw createBadRequest('Analyse at most 8 photos at a time.');
+    }
+
+    let totalChars = 0;
+    const normalized = images.map((image, index) => {
+      const dataUrl = typeof image?.dataUrl === 'string' ? image.dataUrl : '';
+      if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(dataUrl)) {
+        throw createBadRequest('Every analysed photo must include a JPEG, PNG, or WebP thumbnail.');
+      }
+      if (dataUrl.length > MAX_THUMBNAIL_CHARS) {
+        throw createBadRequest('An AI thumbnail is too large.');
+      }
+      totalChars += dataUrl.length;
+      const width = Number.isFinite(image?.width) ? Math.round(image.width) : null;
+      const height = Number.isFinite(image?.height) ? Math.round(image.height) : null;
+      const name = typeof image?.name === 'string' ? image.name.slice(0, 120) : `Photo ${index + 1}`;
+      return { index, name, width, height, dataUrl };
+    });
+    if (totalChars > 2_000_000) {
+      throw createBadRequest('The selected photo thumbnails are too large for one analysis request.');
+    }
+
+    const prompt = `你是摄影画册编辑。请逐张查看照片，为每张输出可用于排版的分析。
+只输出严格 JSON，不要 Markdown，不要解释：
+{"profiles":[{"index":0,"description":"40-100字，具体描述主体、环境、光线和可用的叙事角度","tags":["场景:...","风格:...","颜色:...","画幅:竖"],"subject":{"x":50,"y":42,"width":34,"height":48},"aspect":0.75,"orientation":"portrait"}]}
+- index 是照片编号，必须与输入一致。
+- subject 是画面主体在缩略图中的包围盒，x/y 是左上角百分比，width/height 是宽高百分比，范围 0-100。
+- aspect 是原图宽/高；orientation 只能是 landscape、portrait、square。
+- tags 用 3-6 个短标签，覆盖场景、风格、颜色、画幅。
+- 不要编造照片里没有的物种、人物或地点。`;
+
+    const messages = [
+      { role: 'system', content: prompt },
+      {
+        role: 'user',
+        content: normalized.flatMap((image) => [
+          {
+            type: 'text',
+            text: `图片 ${image.index}｜${image.name}${image.width && image.height ? `｜${image.width}×${image.height}` : ''}`,
+          },
+          { type: 'image_url', image_url: { url: image.dataUrl } },
+        ]),
+      },
+    ];
+
+    const providers = await selectProviders(config);
+    if (!providers.length) {
+      throw createAiError('No AI provider is configured yet.', 503, 'ai_not_configured');
+    }
+
+    const failures = [];
+    for (const { provider } of providers) {
+      try {
+        const result = await callProvider(provider, messages, {
+          timeoutMs: 90_000,
+          maxTokens: 4_000,
+        });
+        const parsed = extractJson(result.content);
+        const rawProfiles = Array.isArray(parsed?.profiles) ? parsed.profiles : [];
+        const profiles = [];
+        rawProfiles.forEach((profile) => {
+          const index = profile?.index;
+          if (!Number.isInteger(index) || index < 0 || index >= normalized.length) {
+            return;
+          }
+          const description =
+            typeof profile.description === 'string' ? profile.description.trim().slice(0, 800) : '';
+          const tags = Array.isArray(profile.tags)
+            ? profile.tags
+                .filter((tag) => typeof tag === 'string')
+                .map((tag) => tag.trim().slice(0, 40))
+                .filter(Boolean)
+                .slice(0, 8)
+            : [];
+          if (!description && !tags.length) {
+            return;
+          }
+          const subject = profile.subject && typeof profile.subject === 'object'
+            ? {
+                x: Math.min(100, Math.max(0, Number(profile.subject.x) || 0)),
+                y: Math.min(100, Math.max(0, Number(profile.subject.y) || 0)),
+                width: Math.min(100, Math.max(1, Number(profile.subject.width) || 100)),
+                height: Math.min(100, Math.max(1, Number(profile.subject.height) || 100)),
+              }
+            : undefined;
+          profiles.push({
+            index,
+            description,
+            tags,
+            ...(subject ? { subject } : {}),
+            ...(Number.isFinite(profile.aspect) ? { aspect: Number(profile.aspect) } : {}),
+            ...(profile.orientation === 'landscape' || profile.orientation === 'portrait' || profile.orientation === 'square'
+              ? { orientation: profile.orientation }
+              : {}),
+          });
+        });
+        if (!profiles.length) {
+          throw new Error('The AI provider did not return usable photo profiles.');
+        }
+        await recordProviderStat(provider.id, { latencyMs: result.latencyMs, ok: true }).catch(() => null);
+        return { profiles, providerName: provider.name };
+      } catch (error) {
+        await recordProviderStat(provider.id, { ok: false }).catch(() => null);
+        failures.push(`${provider.name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+    }
+
+    throw createAiError(
+      `All AI providers failed. ${failures.join(' | ').slice(0, 800)}`,
+      502,
+      'ai_all_providers_failed',
+    );
+  }
+
   async function generatePlans({ userId, images, prompt }) {
     const config = await assertQuota(userId);
     if (!Array.isArray(images) || images.length === 0) {
@@ -1159,21 +1318,26 @@ function recoverChatContent(raw) {
       // (often imported from another service) can be wrong or belong to a
       // different photo, so it is auxiliary context only.
       const analysis = sanitizeImageAnalysis(image?.analysis);
+      const profile = sanitizeImageProfile(image?.profile);
       const dataUrl = typeof image?.dataUrl === 'string' ? image.dataUrl : '';
-      if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(dataUrl)) {
-        throw createBadRequest('Every AI image must include a JPEG, PNG, or WebP thumbnail.');
+      const hasDataUrl = /^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(dataUrl);
+      if (!hasDataUrl && !profile && !analysis) {
+        throw createBadRequest('Every AI image needs a thumbnail or a local profile.');
       }
-      if (dataUrl.length > MAX_THUMBNAIL_CHARS) {
-        throw createBadRequest('An AI thumbnail is too large.');
+      if (hasDataUrl) {
+        if (dataUrl.length > MAX_THUMBNAIL_CHARS) {
+          throw createBadRequest('An AI thumbnail is too large.');
+        }
+        totalChars += dataUrl.length;
       }
-      totalChars += dataUrl.length;
       return {
         index,
         name: typeof image?.name === 'string' ? image.name.slice(0, 120) : `Photo ${index + 1}`,
         width: Number.isFinite(image?.width) ? Math.round(image.width) : null,
         height: Number.isFinite(image?.height) ? Math.round(image.height) : null,
-        dataUrl,
+        dataUrl: hasDataUrl ? dataUrl : '',
         analysis,
+        profile,
       };
     });
     if (totalChars > MAX_TOTAL_THUMBNAIL_CHARS) {
@@ -1193,19 +1357,34 @@ function recoverChatContent(raw) {
       const dimensions =
         image.width && image.height ? `｜${image.width}×${image.height}${orientation ? `｜${orientation}` : ''}` : '';
       const analysisParts = [];
+      if (image.profile?.description) {
+        analysisParts.push(`本地分析：${image.profile.description}`);
+      }
+      if (image.profile?.tags.length) {
+        analysisParts.push(`标签：${image.profile.tags.join('、')}`);
+      }
+      if (image.profile?.subject) {
+        const subject = image.profile.subject;
+        analysisParts.push(
+          `主体框：x=${Math.round(subject.x)}% y=${Math.round(subject.y)}% w=${Math.round(subject.width)}% h=${Math.round(subject.height)}%`,
+        );
+      }
       if (image.analysis?.description) {
-        analysisParts.push(`参考描述（可能不准确，以缩略图为准）：${image.analysis.description}`);
+        analysisParts.push(`参考描述（可能不准确）：${image.analysis.description}`);
       }
       if (image.analysis?.tags.length) {
         analysisParts.push(`参考标签（可能不准确）：${image.analysis.tags.join('、')}`);
       }
-      const label = `图片 ${image.index}｜${image.name}${dimensions}${analysisParts.length ? `｜${analysisParts.join('；')}` : ''}`;
+      const label = `图片 ${image.index}｜${image.name}${dimensions}${image.dataUrl ? '' : '｜无缩略图，使用本地档案'}${analysisParts.length ? `｜${analysisParts.join('；')}` : ''}`;
       return {
         label,
         dataUrl: image.dataUrl,
       };
     });
-    const listIntro = `请逐张查看以下 ${normalizedImages.length} 张照片。标签与图片交替出现，标签中的编号就是 assetIndexes 使用的编号。缩略图是唯一视觉事实来源；既有分析可能不准确或来自别的照片，只能参考，不能直接照抄其中的物种、人物或物体名称。`;
+    const profilesOnly = labeledImages.every((image) => !image.dataUrl);
+    const listIntro = profilesOnly
+      ? `请根据以下 ${normalizedImages.length} 张照片的本地分析档案设计排版。标签中的编号就是 assetIndexes 使用的编号。档案来自此前的视觉分析，包含主体框和画幅；请据此安排画框、裁切和文字，不要编造档案里没有的物种、人物或地点。`
+      : `请逐张查看以下 ${normalizedImages.length} 张照片。标签与图片交替出现，标签中的编号就是 assetIndexes 使用的编号。缩略图是视觉事实来源；本地档案和既有分析只作为辅助，不能直接照抄其中的物种、人物或物体名称。`;
     const messages = [
       { role: 'system', content: `${userPrompt}\n\n${AI_LAYOUT_GUIDE}\n\n${buildPageBudgetInstruction(normalizedImages.length)}` },
       {
@@ -1214,7 +1393,7 @@ function recoverChatContent(raw) {
           { type: 'text', text: listIntro },
           ...labeledImages.flatMap((image) => [
             { type: 'text', text: image.label },
-            { type: 'image_url', image_url: { url: image.dataUrl } },
+            ...(image.dataUrl ? [{ type: 'image_url', image_url: { url: image.dataUrl } }] : []),
           ]),
         ],
       },
@@ -1389,6 +1568,7 @@ function recoverChatContent(raw) {
   }
 
   return {
+    analyzeImages,
     ensureAiDirectory,
     generatePlans,
     getUserStatus,

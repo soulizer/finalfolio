@@ -1929,7 +1929,7 @@ const zh: Record<string, string> = {
   'UnAlbum is rate limiting requests right now. Try again in a minute.': 'UnAlbum 当前请求过多，请稍后再试。',
   'Some photos are still being analysed by UnAlbum. Refresh later to reuse their tags.':
     '部分照片仍在 UnAlbum 分析中，稍后刷新即可复用它们的标签。',
-  '%s selected photos already have AI tags, so their text is reused and no images are re-uploaded.':
+  '%s 张已选照片已有 AI 标签，将复用文字，不重复上传图片。':
     '已选的 %s 张照片已有 AI 标签，会直接复用文字描述，不再重复上传图片。',
   'Drag across the photos to select a group, Shift-click to select a range, Ctrl/Cmd-click to add or remove one photo.':
     '在照片上按住拖动可框选一批；按住 Shift 点击可选中两者之间的范围；按住 Ctrl（⌘）点击可单选或取消单选。',

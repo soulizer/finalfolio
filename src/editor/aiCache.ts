@@ -13,11 +13,13 @@ import type { Asset, AssetAnalysis } from './types';
  * Cached analysis only replaces the unreliable "imported analysis" context.
  */
 const DB_NAME = 'finalfolio-ai-cache';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const THUMBNAIL_STORE = 'thumbnails';
 const ANALYSIS_STORE = 'analysis';
+const PROFILE_STORE = 'profiles';
 const MAX_THUMBNAILS = 400;
 const MAX_ANALYSES = 800;
+const MAX_PROFILES = 800;
 
 interface CachedThumbnail {
   key: string;
@@ -28,6 +30,26 @@ interface CachedThumbnail {
 }
 
 interface CachedAnalysis extends AssetAnalysis {
+  key: string;
+  updatedAt: number;
+}
+
+/**
+ * Per-photo profile produced by the analysis pass. Unlike the plan-derived
+ * description, this is generated before layout and can be reused without
+ * re-reading the pixels.
+ */
+export interface AiPhotoProfile {
+  description: string;
+  tags: string[];
+  subject?: { x: number; y: number; width: number; height: number };
+  aspect?: number;
+  orientation?: 'landscape' | 'portrait' | 'square';
+  source?: string;
+  analyzedAt?: string;
+}
+
+interface CachedProfile extends AiPhotoProfile {
   key: string;
   updatedAt: number;
 }
@@ -56,6 +78,9 @@ function openDatabase(): Promise<IDBDatabase | null> {
       }
       if (!database.objectStoreNames.contains(ANALYSIS_STORE)) {
         database.createObjectStore(ANALYSIS_STORE, { keyPath: 'key' });
+      }
+      if (!database.objectStoreNames.contains(PROFILE_STORE)) {
+        database.createObjectStore(PROFILE_STORE, { keyPath: 'key' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -173,6 +198,29 @@ export async function readCachedAnalysis(key: string) {
     source: row.source,
     analyzedAt: row.analyzedAt,
   } satisfies AssetAnalysis;
+}
+
+export async function readCachedProfile(key: string) {
+  const row = await readStore<CachedProfile>(PROFILE_STORE, key);
+  if (!row || typeof row.description !== 'string' || !row.description.trim()) {
+    return null;
+  }
+  return row;
+}
+
+export function writeCachedProfile(key: string, profile: AiPhotoProfile) {
+  const row: CachedProfile = {
+    key,
+    description: profile.description.slice(0, 1200),
+    tags: Array.isArray(profile.tags) ? profile.tags.slice(0, 24) : [],
+    ...(profile.subject ? { subject: profile.subject } : {}),
+    ...(typeof profile.aspect === 'number' ? { aspect: profile.aspect } : {}),
+    ...(profile.orientation ? { orientation: profile.orientation } : {}),
+    ...(profile.source ? { source: profile.source } : {}),
+    analyzedAt: profile.analyzedAt ?? new Date().toISOString(),
+    updatedAt: Date.now(),
+  };
+  void writeStore(PROFILE_STORE, row).then(() => pruneStore(PROFILE_STORE, MAX_PROFILES));
 }
 
 export function writeCachedAnalysis(key: string, analysis: AssetAnalysis) {

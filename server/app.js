@@ -3429,6 +3429,17 @@ export function createApp({
     }
   };
 
+  app.post('/api/ai/analyze', async (request, response, next) => {
+    try {
+      const user = requireAuthenticated(request);
+      await securityStore.consumeRateLimit({ ...AI_PLAN_RATE_LIMIT, key: user.id });
+      const result = await aiStore.analyzeImages({ images: request.body?.images });
+      response.json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post('/api/ai/plans', async (request, response, next) => {
     try {
       const user = requireAuthenticated(request);

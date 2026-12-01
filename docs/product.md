@@ -98,9 +98,14 @@ Entry points are marked **Experimental / 实验功能**.
   (default 180 s, hard cap 280 s).
 - Hedged retries move through the enabled pool; invalid output triggers one
   self-correction retry on the same provider.
-- Small JPEG thumbnails are always sent as visual ground truth. Existing
-  analysis (for example UnAlbum imports) is auxiliary context only, because it
-  can be incomplete or belong to a different photo.
+- Fast mode (default) analyses each selected photo once, stores a profile
+  (description, scene/style/colour tags, subject box, aspect) in IndexedDB, and
+  reuses it. The first run analyses in small batches with progress; later runs
+  send the cached profile instead of re-sending the pixels. If analysis fails,
+  that photo falls back to its thumbnail.
+- Without a profile, small JPEG thumbnails are sent as visual ground truth.
+  Existing analysis (for example UnAlbum imports) is auxiliary context only,
+  because it can be incomplete or belong to a different photo.
 - Each image is labelled immediately before its thumbnail (index, name,
   dimensions, orientation) so page copy can be tied to the right photo.
 - The prompt includes a measured template blueprint: each frame's slot, aspect
@@ -134,6 +139,12 @@ Entry points are marked **Experimental / 实验功能**.
 - Nothing changes in the editor until the user applies a plan.
 - API keys are stored server-side in `data/ai/config.json` (`0600`); admin
   responses expose only `hasApiKey` and a masked hint.
+- New uploads go directly to object storage when configured; stored uploads
+  prefer remote variants. The AI cache stores only local thumbnails/profiles,
+  never the original files.
+- CJK fonts are served whole; they are not subset, because subsetting dropped
+  glyphs such as 「橘」. Every stack includes CJK fallbacks, and the selected
+  project fonts are warmed in the background without blocking rendering.
 
 Residual risks: keys are not encrypted at rest yet; output quality still needs a
 human review; quotas have no recharge flow.

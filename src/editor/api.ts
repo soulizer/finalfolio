@@ -978,15 +978,49 @@ function waitForPoll(ms: number, signal?: AbortSignal) {
   });
 }
 
+export async function analyzeAiPhotos(
+  images: Array<{
+    name: string;
+    width: number | null;
+    height: number | null;
+    dataUrl: string;
+    analysis?: { description: string; tags: string[] };
+  }>,
+  signal?: AbortSignal,
+) {
+  return readJson<{
+    profiles: Array<{
+      index: number;
+      description: string;
+      tags: string[];
+      subject?: { x: number; y: number; width: number; height: number };
+      aspect?: number;
+      orientation?: 'landscape' | 'portrait' | 'square';
+    }>;
+  }>('/api/ai/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ images }),
+    signal,
+  });
+}
+
 export async function generateAiPlans(
   payload: {
     images: Array<{
       name: string;
       width: number | null;
       height: number | null;
-      /** Empty when `analysis` is supplied — the server then skips the pixels. */
+      /** Empty when `profile` is supplied — fast mode skips the pixels. */
       dataUrl: string;
       analysis?: { description: string; tags: string[] };
+      profile?: {
+        description: string;
+        tags: string[];
+        subject?: { x: number; y: number; width: number; height: number };
+        aspect?: number;
+        orientation?: 'landscape' | 'portrait' | 'square';
+      };
     }>;
     prompt?: string;
   },

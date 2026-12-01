@@ -1738,7 +1738,7 @@ try {
     assert.match(serverAi, /AI_FIRST_CONTENT_TIMEOUT_MS/);
     assert.match(serverAi, /AI_IDLE_TIMEOUT_MS/);
     assert.match(serverAi, /validatePlanBundle/);
-    assert.match(serverAi, /缩略图是唯一视觉事实来源/);
+    assert.match(serverAi, /缩略图或本地分析档案是视觉事实来源/);
     assert.match(serverAi, /画框形状与选图/);
     assert.match(serverAi, /titledPages/);
     assert.match(serverAi, /可能不准确/);
@@ -1746,7 +1746,10 @@ try {
     assert.match(aiArrangeDialog, /readCachedThumbnail/);
     assert.match(aiArrangeDialog, /cachePlanAnalysis/);
     assert.doesNotMatch(aiArrangeDialog, /thumbnail: '',/);
-    assert.match(serverAi, /Every AI image must include a JPEG, PNG, or WebP thumbnail/);
+    assert.match(serverAi, /Every AI image needs a thumbnail or a local profile/);
+    assert.match(serverAi, /analyzeImages/);
+    assert.match(aiArrangeDialog, /fastMode/);
+    assert.match(aiArrangeDialog, /analyzeAiPhotos/);
     assert.match(serverAi, /标签与图片交替出现/);
     assert.match(serverAi, /AI_PAGE_CAPACITY/);
     assert.match(serverAi, /did not reference any selected photo/);

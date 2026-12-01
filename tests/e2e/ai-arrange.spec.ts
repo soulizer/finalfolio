@@ -72,6 +72,23 @@ const bundle = {
   ],
 };
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/ai/analyze', (route) =>
+    route.fulfill({
+      json: {
+        profiles: Array.from({ length: 8 }, (_, index) => ({
+          index,
+          description: 'Mock local photo profile.',
+          tags: ['scene:studio', 'style:quiet', 'colour:warm', 'format:square'],
+          subject: { x: 30, y: 25, width: 40, height: 50 },
+          aspect: 1,
+          orientation: 'square',
+        })),
+      },
+    }),
+  );
+});
+
 test('AI arrangement previews three plans and applies the chosen one', async ({ page }) => {
   await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
   await page.route('**/api/ai/plans', (route) => route.fulfill({ json: bundle }));
@@ -379,4 +396,25 @@ test('AI frames apply the chosen crop and keep it after saving', async ({ page }
     caption: 'sans-cn',
     body: 'sans-cn',
   });
+});
+
+test('fast mode analyses a photo once and sends the profile instead of the thumbnail', async ({ page }) => {
+  let sentImages: Array<{ dataUrl?: string; profile?: { description?: string } }> = [];
+  await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
+  await page.route('**/api/ai/plans', async (route) => {
+    const body = route.request().postDataJSON() as { images?: Array<{ dataUrl?: string; profile?: { description?: string } }> };
+    sentImages = body.images ?? [];
+    await route.fulfill({ json: bundle });
+  });
+  await signIn(page, '/editor');
+  await page.getByRole('button', { name: 'Lay out with AI' }).click();
+  const dialog = page.locator('.ai-dialog');
+  await dialog.getByRole('button', { name: 'Upload from device' }).click();
+  await dialog.locator('input[type="file"]').setInputFiles('public/icon-192.png');
+  await page.getByRole('button', { name: 'Generate plans' }).click();
+  await expect(page.locator('.ai-plan-card')).toHaveCount(3);
+
+  expect(sentImages).toHaveLength(1);
+  expect(sentImages[0].dataUrl).toBe('');
+  expect(sentImages[0].profile?.description).toContain('Mock local photo profile');
 });

@@ -10606,6 +10606,36 @@ html[lang='zh-CN'] body {
   color: rgba(17, 17, 17, 0.62);
 }
 
+.ai-fast-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--field-border-color);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 253, 249, 0.7);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.ai-fast-mode input {
+  margin-top: 2px;
+  flex: none;
+}
+
+.ai-fast-mode span {
+  display: grid;
+  gap: 2px;
+}
+
+.ai-fast-mode strong {
+  font-weight: 600;
+}
+
+.ai-fast-mode small {
+  color: rgba(17, 17, 17, 0.62);
+}
+
 .asset-frame__state {
   position: absolute;
   inset: 0;

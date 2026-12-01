@@ -115,6 +115,12 @@ parts, so the model must accept image input.
   1-4.
 - AI typography is restricted to the bundled font ids and applied through
   `normalizeAiPlanBundle`/`applyAiPlanToProject`.
+- Fast mode calls `/api/ai/analyze` in batches of eight and caches profiles in
+  the IndexedDB `profiles` store. The layout request may then omit `dataUrl`
+  and send `profile` instead; the server accepts either.
+- Do not subset the bundled CJK fonts. Missing glyphs such as 「橘」 rely on the
+  fallback stacks in `src/editor/fonts.ts`; `preloadProjectFonts` warms the
+  selected faces without blocking paint.
 - `src/editor/aiCache.ts` keeps prepared 256px thumbnails and plan-derived
   photo descriptions in IndexedDB, keyed by asset id plus size. Reopening the
   dialog or retrying a generation reuses them. Thumbnails are still sent to

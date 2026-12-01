@@ -9,7 +9,7 @@ import { AccountUploadListItem, importAssetFromUrl, importUnalbumPhotos, type Un
 import { getConfirmationMessage } from '../editor/confirmations';
 import { formatDateTime } from '../editor/dateFormat';
 import { getAssetSource } from '../editor/assetResources';
-import { buildProjectFontVars } from '../editor/fonts';
+import { buildProjectFontVars, preloadProjectFonts } from '../editor/fonts';
 import { DRAFT_ONLY_MESSAGE } from './editor/projectLifecycle';
 import { customTemplateFromPageElement } from '../editor/layoutFromPage';
 import {
@@ -450,6 +450,10 @@ export function EditorPage() {
     () => project.assets.filter(isServerBackedUploadAsset).map((asset) => asset.id).sort().join('|'),
     [project.assets],
   );
+  useEffect(() => {
+    preloadProjectFonts(project.fonts);
+  }, [project.fonts]);
+
   const previewStyle = useMemo(
     () =>
       ({

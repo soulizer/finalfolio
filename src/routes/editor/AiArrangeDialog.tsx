@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import {
+  analyzeAiPhotos,
   fetchAiStatus,
   generateAiPlans,
   type AiStatus,
@@ -15,10 +16,14 @@ import {
   assetCacheKey,
   fileCacheKey,
   readCachedAnalysis,
+  readCachedProfile,
   readCachedThumbnail,
   writeCachedAnalysis,
+  writeCachedProfile,
   writeCachedThumbnail,
+  type AiPhotoProfile,
 } from '../../editor/aiCache';
+import { getPageSlotOrder } from '../../editor/demoData';
 import { ExperimentalBadge } from '../../ui/ExperimentalBadge';
 import { useModalFocus } from '../../ui/useModalFocus';
 import {
@@ -42,6 +47,8 @@ export type AiPhoto = {
   thumbnail: string;
   /** Existing AI tags/description; when set the request omits the pixels. */
   analysis?: AssetAnalysis;
+  /** Locally cached scene/style/subject profile used by fast mode. */
+  profile?: AiPhotoProfile;
 };
 
 type AiArrangeDialogProps = {
@@ -135,7 +142,10 @@ async function readPhoto(file: File): Promise<AiPhoto> {
   const previewUrl = URL.createObjectURL(file);
   const key = fileCacheKey(file);
   try {
-    const cached = await readCachedThumbnail(key);
+    const [cached, profile] = await Promise.all([
+      readCachedThumbnail(key),
+      readCachedProfile(key),
+    ]);
     if (cached) {
       return {
         id: createPhotoId(file),
@@ -146,6 +156,7 @@ async function readPhoto(file: File): Promise<AiPhoto> {
         thumbnail: cached.thumbnail,
         width: cached.width,
         height: cached.height,
+        ...(profile ? { profile } : {}),
       };
     }
     const image = await loadImageElement(previewUrl);
@@ -158,6 +169,7 @@ async function readPhoto(file: File): Promise<AiPhoto> {
       name: file.name,
       previewUrl,
       ...thumbnail,
+      ...(profile ? { profile } : {}),
     };
   } catch (error) {
     URL.revokeObjectURL(previewUrl);
@@ -172,15 +184,38 @@ function hasUsableAnalysis(analysis: AssetAnalysis | undefined): analysis is Ass
 async function readAssetPhoto(asset: Asset): Promise<AiPhoto> {
   const previewUrl = getAssetSource(asset, 'thumb') || getAssetSource(asset, 'preview') || asset.src;
   const key = assetCacheKey(asset);
-  const [cachedThumbnail, cachedAnalysis] = await Promise.all([
+  const [cachedThumbnail, cachedAnalysis, cachedProfile] = await Promise.all([
     readCachedThumbnail(key),
     readCachedAnalysis(key),
+    readCachedProfile(key),
   ]);
   // Imported analysis wins when present; otherwise reuse what an earlier plan
-  // already learned about this asset. The pixels are still sent below.
+  // already learned about this asset. The pixels are still sent below unless
+  // fast mode already has a profile.
   const analysis = hasUsableAnalysis(asset.analysis)
     ? asset.analysis
     : cachedAnalysis ?? undefined;
+  const profile =
+    cachedProfile ??
+    (analysis
+      ? {
+          description: analysis.description,
+          tags: analysis.tags,
+          ...(asset.width && asset.height ? { aspect: asset.width / asset.height } : {}),
+          ...(asset.width && asset.height
+            ? {
+                orientation:
+                  asset.width > asset.height * 1.15
+                    ? ('landscape' as const)
+                    : asset.height > asset.width * 1.15
+                      ? ('portrait' as const)
+                      : ('square' as const),
+              }
+            : {}),
+          source: analysis.source ?? 'imported',
+          analyzedAt: analysis.analyzedAt,
+        }
+      : undefined);
 
   if (cachedThumbnail) {
     return {
@@ -194,6 +229,7 @@ async function readAssetPhoto(asset: Asset): Promise<AiPhoto> {
       width: cachedThumbnail.width,
       height: cachedThumbnail.height,
       ...(analysis ? { analysis } : {}),
+      ...(profile ? { profile } : {}),
     };
   }
 
@@ -215,19 +251,32 @@ async function readAssetPhoto(asset: Asset): Promise<AiPhoto> {
       previewUrl,
       ...thumbnail,
       ...(analysis ? { analysis } : {}),
+      ...(profile ? { profile } : {}),
     };
   } catch {
     throw new Error('Unable to read this image thumbnail. Upload the file instead.');
   }
 }
 
-/** Reuse the plan copy as a compact, locally cached description next time. */
+function photoCacheKey(photo: AiPhoto) {
+  if (photo.asset) {
+    return assetCacheKey(photo.asset);
+  }
+  return photo.file ? fileCacheKey(photo.file) : null;
+}
+
+/** Reuse the plan copy as a compact, locally cached profile next time. */
 function cachePlanAnalysis(photos: AiPhoto[], bundle: AiPlanBundle) {
   bundle.plans.forEach((plan) => {
     plan.pages.forEach((page) => {
-      page.assetIndexes.forEach((index) => {
+      const slots = getPageSlotOrder({ template: page.template, customTemplate: null });
+      page.assetIndexes.forEach((index, slotIndex) => {
+        if (index < 0) {
+          return;
+        }
         const photo = photos[index];
-        if (!photo?.asset) {
+        const key = photo ? photoCacheKey(photo) : null;
+        if (!photo || !key) {
           return;
         }
         const description = [page.title, page.deck, page.body, page.caption]
@@ -238,9 +287,42 @@ function cachePlanAnalysis(photos: AiPhoto[], bundle: AiPlanBundle) {
         if (!description) {
           return;
         }
-        writeCachedAnalysis(assetCacheKey(photo.asset), {
+        const aspect = photo.width && photo.height ? photo.width / photo.height : undefined;
+        const orientation =
+          aspect === undefined
+            ? undefined
+            : aspect > 1.15
+              ? ('landscape' as const)
+              : aspect < 1 / 1.15
+                ? ('portrait' as const)
+                : ('square' as const);
+        const crop = page.crops?.[slots[slotIndex] ?? ''];
+        const visible = crop ? Math.min(100, 100 / Math.max(1, crop.scale)) : null;
+        const subject =
+          crop && visible
+            ? {
+                x: Math.min(100 - visible, Math.max(0, crop.x - visible / 2)),
+                y: Math.min(100 - visible, Math.max(0, crop.y - visible / 2)),
+                width: visible,
+                height: visible,
+              }
+            : undefined;
+        const tags = [plan.name, page.kicker, orientation ? `画幅:${orientation}` : '']
+          .map((tag) => tag?.trim())
+          .filter((tag): tag is string => Boolean(tag))
+          .slice(0, 4);
+        writeCachedAnalysis(key, {
           description,
-          tags: [plan.name, page.kicker].map((tag) => tag?.trim()).filter(Boolean).slice(0, 4),
+          tags,
+          source: 'ai-plan',
+          analyzedAt: new Date().toISOString(),
+        });
+        writeCachedProfile(key, {
+          description,
+          tags,
+          ...(subject ? { subject } : {}),
+          ...(aspect !== undefined ? { aspect } : {}),
+          ...(orientation ? { orientation } : {}),
           source: 'ai-plan',
           analyzedAt: new Date().toISOString(),
         });
@@ -447,6 +529,14 @@ export function AiArrangeDialog({
   const [stylePresetId, setStylePresetId] = useState<(typeof AI_STYLE_PRESETS)[number]['id']>('editorial');
   const [ideas, setIdeas] = useState('');
   const [phase, setPhase] = useState<Phase>('select');
+  const [fastMode, setFastMode] = useState(() => {
+    try {
+      return window.localStorage.getItem('finalfolio-ai-fast-mode') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [analysisProgress, setAnalysisProgress] = useState<{ done: number; total: number } | null>(null);
   const [bundle, setBundle] = useState<AiPlanBundle | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -490,7 +580,10 @@ export function AiArrangeDialog({
     return Array.from(merged.values());
   }, [availableAssets, uploadedAssets]);
   const localPhotos = useMemo(() => photos.filter((photo) => photo.kind === 'local'), [photos]);
-  const analyzedSelectedCount = useMemo(() => photos.filter((photo) => photo.analysis).length, [photos]);
+  const analyzedSelectedCount = useMemo(
+    () => photos.filter((photo) => photo.profile || photo.analysis).length,
+    [photos],
+  );
   const uploadTotalCount = Math.max(uploadBatchTotal, uploadTotal, 1);
   const uploadDoneCount = Math.min(uploadCompleted, uploadTotalCount);
 
@@ -844,20 +937,98 @@ export function AiArrangeDialog({
       ]
         .filter(Boolean)
         .join('\n\n');
+      // Fast mode analyses each photo once and reuses the cached profile. If a
+      // batch fails, those photos fall back to their thumbnails; analysis never
+      // blocks the layout.
+      const profilesByIndex = new Map<number, AiPhotoProfile>();
+      if (fastMode) {
+        const missing = photos
+          .map((photo, index) => ({ photo, index }))
+          .filter(({ photo }) => !photo.profile && !photo.analysis);
+        if (missing.length) {
+          setAnalysisProgress({ done: 0, total: missing.length });
+          let done = 0;
+          for (let offset = 0; offset < missing.length; offset += 8) {
+            if (controller.signal.aborted) {
+              throw new DOMException('Aborted', 'AbortError');
+            }
+            const batch = missing.slice(offset, offset + 8);
+            try {
+              const analysis = await analyzeAiPhotos(
+                batch.map(({ photo }) => ({
+                  name: photo.name,
+                  width: photo.width,
+                  height: photo.height,
+                  dataUrl: photo.thumbnail,
+                })),
+                controller.signal,
+              );
+              analysis.profiles.forEach((profile) => {
+                const target = batch[profile.index];
+                if (!target) {
+                  return;
+                }
+                const nextProfile: AiPhotoProfile = {
+                  description: profile.description,
+                  tags: profile.tags,
+                  ...(profile.subject ? { subject: profile.subject } : {}),
+                  ...(typeof profile.aspect === 'number' ? { aspect: profile.aspect } : {}),
+                  ...(profile.orientation ? { orientation: profile.orientation } : {}),
+                  source: 'ai-analysis',
+                  analyzedAt: new Date().toISOString(),
+                };
+                profilesByIndex.set(target.index, nextProfile);
+                const key = photoCacheKey(target.photo);
+                if (key) {
+                  writeCachedProfile(key, nextProfile);
+                }
+              });
+            } catch (analysisError) {
+              if (controller.signal.aborted) {
+                throw analysisError;
+              }
+              // Keep going with thumbnails for this batch.
+            }
+            done += batch.length;
+            setAnalysisProgress({ done, total: missing.length });
+          }
+          if (profilesByIndex.size) {
+            setPhotos((current) =>
+              current.map((photo, index) =>
+                profilesByIndex.has(index) ? { ...photo, profile: profilesByIndex.get(index) } : photo,
+              ),
+            );
+          }
+        }
+      }
+
       const requestPlans = () =>
         generateAiPlans(
           {
-            images: photos.map((photo) => ({
-              name: photo.name,
-              width: photo.width,
-              height: photo.height,
-              // Always send the thumbnail: imported analysis can be wrong, and
-              // the model must see what is actually on the page.
-              dataUrl: photo.thumbnail,
-              ...(photo.analysis
-                ? { analysis: { description: photo.analysis.description, tags: photo.analysis.tags } }
-                : {}),
-            })),
+            images: photos.map((photo, index) => {
+              const profile = profilesByIndex.get(index) ?? photo.profile;
+              const profileOnly = fastMode && Boolean(profile);
+              return {
+                name: photo.name,
+                width: photo.width,
+                height: photo.height,
+                dataUrl: profileOnly ? '' : photo.thumbnail,
+                ...(profile
+                  ? {
+                      profile: {
+                        description: profile.description,
+                        tags: profile.tags,
+                        ...(profile.subject ? { subject: profile.subject } : {}),
+                        ...(typeof profile.aspect === 'number' ? { aspect: profile.aspect } : {}),
+                        ...(profile.orientation ? { orientation: profile.orientation } : {}),
+                      },
+                    }
+                  : {}),
+                ...(!profileOnly && photo.analysis
+                  ? { analysis: { description: photo.analysis.description, tags: photo.analysis.tags } }
+                  : {}),
+              };
+            }),
             prompt: composedPrompt,
           },
           controller.signal,
@@ -896,6 +1067,7 @@ export function AiArrangeDialog({
       setError(rawErrorMessage(generateError) || t('AI arrangement failed. Try again.'));
       setPhase('select');
     } finally {
+      setAnalysisProgress(null);
       abortRef.current = null;
     }
   }
@@ -974,9 +1146,17 @@ export function AiArrangeDialog({
           <div className="ai-dialog__body ai-dialog__body--message">
             <div className="ai-waiting" role="status" aria-live="polite">
               <span className="ai-waiting__spinner" aria-hidden="true" />
-              <h3>{t('AI is analysing %s photos').replace('%s', String(photos.length))}</h3>
+              <h3>
+                {analysisProgress
+                  ? t('Analysing photos %s/%s')
+                      .replace('%s', String(analysisProgress.done))
+                      .replace('%s', String(analysisProgress.total))
+                  : t('AI is analysing %s photos').replace('%s', String(photos.length))}
+              </h3>
               <p>
-                {t('The AI is streaming its answer and usually takes 1–3 minutes. The interface pool switches and retries on its own; please keep this window open.')}
+                {analysisProgress
+                  ? t('Building the local photo profiles once. They are cached for the next layout.')
+                  : t('The AI is streaming its answer and usually takes 1–3 minutes. The interface pool switches and retries on its own; please keep this window open.')}
               </p>
               <span className="ai-waiting__elapsed">{t('Elapsed %s').replace('%s', formatElapsed(elapsedSeconds))}</span>
               <button type="button" className="button button--ghost button--small" onClick={handleCancelGeneration}>
@@ -1251,10 +1431,31 @@ export function AiArrangeDialog({
                 </p>
                 {analyzedSelectedCount ? (
                   <p className="panel-note ai-analysis-hint">
-                    {t('%s selected photos already have AI tags, so their text is reused and no images are re-uploaded.')
+                    {t('%s selected photos already have a local profile and can be reused.')
                       .replace('%s', String(analyzedSelectedCount))}
                   </p>
                 ) : null}
+                <label className="ai-fast-mode">
+                  <input
+                    type="checkbox"
+                    checked={fastMode}
+                    onChange={(event) => {
+                      const next = event.target.checked;
+                      setFastMode(next);
+                      try {
+                        window.localStorage.setItem('finalfolio-ai-fast-mode', next ? '1' : '0');
+                      } catch {
+                        // Private mode can block storage; the in-memory choice still applies.
+                      }
+                    }}
+                  />
+                  <span>
+                    <strong>{t('Pre-analyse and reuse')}</strong>
+                    <small>
+                      {t('Analyse each photo once, cache the profile locally, and skip re-sending analysed photos. The first run takes longer; later runs are faster.')}
+                    </small>
+                  </span>
+                </label>
 
                 <div className="ai-source-buttons">
                   <button
