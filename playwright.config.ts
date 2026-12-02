@@ -25,6 +25,10 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4173',
     browserName: 'chromium',
     headless: true,
+    // The editor opens on the photo-first guided studio for a brand-new draft.
+    // Most specs exercise the classic page editor, so they start with the
+    // "template-first" preference already set; guided-flow.spec.ts clears it.
+    storageState: './tests/e2e/classic-entry-state.json',
     launchOptions: {
       // Use the browser managed by Playwright by default; allow CI images that ship a
       // system Chromium to point at it explicitly instead of hardcoding a path.

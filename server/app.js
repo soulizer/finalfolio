@@ -636,6 +636,9 @@ function sanitizePage(page, assetIds, pageIds) {
     id: pageId,
     template,
     theme: sanitizePageTheme(page.theme),
+    ...(typeof page.section === 'string' && page.section.trim()
+      ? { section: sanitizeText(page.section, 'Page section', 60, { trim: true }) }
+      : {}),
     kicker: sanitizeText(page.kicker, 'Page kicker', defaultTextLimits.pageKicker, { trim: true }),
     title: sanitizeText(page.title, 'Page title', defaultTextLimits.pageTitle, { allowEmpty: false, trim: true }),
     deck: sanitizeText(page.deck, 'Page deck', defaultTextLimits.pageDeck, { trim: true }),
@@ -3538,6 +3541,33 @@ export function createApp({
     }
   });
 
+  app.post('/api/ai/copy', async (request, response, next) => {
+    try {
+      const user = requireAuthenticated(request);
+      await securityStore.consumeRateLimit({ ...AI_PLAN_RATE_LIMIT, key: user.id });
+      const result = await aiStore.generatePageCopy({
+        userId: user.id,
+        brief: request.body?.brief,
+        pages: request.body?.pages,
+      });
+      await opsStore
+        .recordEvent({
+          type: 'ai',
+          status: 'ok',
+          userId: user.id,
+          detail: {
+            action: 'generate-page-copy',
+            provider: result.providerName ?? null,
+            pageCount: Array.isArray(result.pages) ? result.pages.length : 0,
+          },
+        })
+        .catch(() => null);
+      response.json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.get('/api/ai/plans/:jobId', async (request, response, next) => {
     try {
       const user = requireAuthenticated(request);
@@ -5410,5 +5440,6 @@ export function createApp({
     objectStorageStore,
     siteStore,
     unalbumStore,
+    aiStore,
   };
 }

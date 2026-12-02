@@ -33,6 +33,7 @@ type EditorOperationsSidebarProps = {
   onArchiveToggle: () => void;
   onCloseTemplateComposer: () => void;
   onOpenAiArrange: () => void;
+  onOpenGuidedStudio: () => void;
   onCopyPublicShareLink: () => void;
   onDisableShare: () => void;
   onDuplicateProject: () => void;
@@ -93,6 +94,7 @@ export function EditorOperationsSidebar({
   onArchiveToggle,
   onCloseTemplateComposer,
   onOpenAiArrange,
+  onOpenGuidedStudio,
   onCopyPublicShareLink,
   onDisableShare,
   onDuplicateProject,
@@ -323,6 +325,17 @@ export function EditorOperationsSidebar({
             </button>
           </div>
         </div>
+
+        <button
+          type="button"
+          className="button button--primary button--small editor-project-action editor-project-action--guided"
+          onClick={onOpenGuidedStudio}
+        >
+          {t('Start from photos')}
+        </button>
+        <p className="panel-note editor-project-action__hint">
+          {t('Pick photos first and build the folio page by page.')}
+        </p>
 
         <button
           type="button"

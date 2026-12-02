@@ -107,6 +107,8 @@ export interface PageData {
   id: string;
   template: TemplateId;
   theme: PageThemeId;
+  /** Optional chapter label set by the guided flow; groups pages in the outline. */
+  section?: string;
   kicker: string;
   title: string;
   deck: string;

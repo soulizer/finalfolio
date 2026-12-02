@@ -32,6 +32,10 @@ npx playwright test tests/e2e/multi-select.spec.ts
 - Login throttles are lifted for the suite via environment variables.
 - Tests must not depend on another spec's uploaded assets; scope searches or
   uploads per test.
+- The editor opens on the guided studio for a brand-new draft. The suite starts
+  with `tests/e2e/classic-entry-state.json` as its storage state
+  (`finalfolio-editor-entry=classic`), so most specs exercise the classic page
+  editor; `guided-flow.spec.ts` clears that key to test the photo-first entry.
 
 ## Production deployment
 

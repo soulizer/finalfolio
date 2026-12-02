@@ -1567,10 +1567,128 @@ function recoverChatContent(raw) {
     );
   }
 
+  const COPY_FIELD_LIMITS = { kicker: 48, title: 120, deck: 220, body: 1200, caption: 220 };
+  const AI_COPY_TIMEOUT_MS = 90_000;
+
+  function validatePageCopy(parsed, pages) {
+    const list = Array.isArray(parsed?.pages) ? parsed.pages : null;
+    if (!list || list.length === 0) {
+      throw new Error('The AI did not return page copy.');
+    }
+
+    return pages.map((page, index) => {
+      const source = list[index] && typeof list[index] === 'object' ? list[index] : {};
+      const row = {};
+      for (const field of page.fields) {
+        const limit = COPY_FIELD_LIMITS[field];
+        const value = typeof source[field] === 'string' ? source[field].trim() : '';
+        row[field] = value.slice(0, limit);
+      }
+      return row;
+    });
+  }
+
+  /**
+   * Writes the copy for pages that are already laid out. Layout is the user's
+   * decision here; the model only fills the text areas the template renders,
+   * inside each field's length budget.
+   */
+  async function generatePageCopy({ userId, brief, pages }) {
+    const config = await assertQuota(userId);
+    if (!Array.isArray(pages) || pages.length === 0) {
+      throw createBadRequest('Select at least one page.');
+    }
+    if (pages.length > 24) {
+      throw createBadRequest('Write copy for at most 24 pages at once.');
+    }
+
+    const normalizedPages = pages.map((page, index) => ({
+      index,
+      label: typeof page?.label === 'string' ? page.label.slice(0, 60) : `Page ${index + 1}`,
+      templateLabel: typeof page?.templateLabel === 'string' ? page.templateLabel.slice(0, 40) : `Page ${index + 1}`,
+      slotCount: Number.isFinite(page?.slotCount) ? Math.max(1, Math.min(4, Math.round(page.slotCount))) : 1,
+      fields: (Array.isArray(page?.fields) ? page.fields : ['title']).filter((field) => field in COPY_FIELD_LIMITS),
+      photos: (Array.isArray(page?.photos) ? page.photos : []).slice(0, 4).map((photo) => ({
+        name: typeof photo?.name === 'string' ? photo.name.slice(0, 80) : '',
+        description: typeof photo?.description === 'string' ? photo.description.slice(0, 300) : '',
+        tags: Array.isArray(photo?.tags) ? photo.tags.slice(0, 8).map((tag) => String(tag).slice(0, 24)) : [],
+      })),
+    }));
+
+    const briefText = sanitizeText(brief, 'Brief', 2000, { allowEmpty: true });
+    const fieldGuide = normalizedPages
+      .map(
+        (page) =>
+          `第 ${page.index + 1} 页（${page.templateLabel}，${page.slotCount} 张图）：` +
+          page.fields.map((field) => `${field} 不超过 ${COPY_FIELD_LIMITS[field]} 字`).join('，'),
+      )
+      .join('\n');
+
+    const messages = [
+      {
+        role: 'system',
+        content:
+          '你是一位中文图片杂志编辑。请为已经排好版的页面撰写文案，让整本读起来像同一个作者写的。\n' +
+          '规则：\n' +
+          '1. 只依据给出的照片名称、描述和标签写作，不要编造照片里没有的人物姓名、地点、事件或年份。\n' +
+          '2. 每页的文字要自洽，但不要与其他页重复同样的句子或标题。\n' +
+          '3. 语气克制、具体、有画面感；避免“震撼”“绝美”“治愈”这类空泛形容词，不要用感叹号堆砌。\n' +
+          '4. 严格遵守每一页的字段和字数上限；字段未列出的，返回空字符串。\n' +
+          '5. 只输出 JSON，不要 Markdown，不要解释。格式：{"pages":[{"kicker":"","title":"","deck":"","body":"","caption":""}]}\n' +
+          '6. pages 数组的长度和顺序必须与输入完全一致。\n\n' +
+          `字段与上限：\n${fieldGuide}`,
+      },
+      {
+        role: 'user',
+        content: JSON.stringify(
+          {
+            brief: briefText || '一本以照片为主的图片杂志。',
+            pages: normalizedPages.map((page) => ({
+              index: page.index,
+              template: page.templateLabel,
+              photos: page.photos,
+            })),
+          },
+          null,
+          0,
+        ),
+      },
+    ];
+
+    const providers = await selectProviders(config);
+    if (!providers.length) {
+      throw createAiError('No AI provider is configured yet.', 503, 'ai_not_configured');
+    }
+
+    const failures = [];
+    for (const { provider } of providers) {
+      try {
+        const result = await callProvider(provider, messages, {
+          timeoutMs: AI_COPY_TIMEOUT_MS,
+          maxTokens: 6000,
+        });
+        const copy = validatePageCopy(extractJson(result.content), normalizedPages);
+        await recordProviderStat(provider.id, { latencyMs: result.latencyMs, ok: true }).catch(() => null);
+        await recordUsage(userId);
+        return { pages: copy, providerName: provider.name };
+      } catch (error) {
+        await recordProviderStat(provider.id, { ok: false }).catch(() => null);
+        failures.push(`${provider.name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+    }
+
+    throw createAiError(
+      `All AI providers failed. ${failures.join(' | ').slice(0, 800)}`,
+      502,
+      'ai_all_providers_failed',
+    );
+  }
+
   return {
     analyzeImages,
     ensureAiDirectory,
     generatePlans,
+    generatePageCopy,
     getUserStatus,
     readAdminConfig,
     readUsageForAdmin,

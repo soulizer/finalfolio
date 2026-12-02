@@ -8623,6 +8623,18 @@ html[lang='zh-CN'] body {
   color: rgba(17, 17, 17, 0.38);
 }
 
+/* Chapter headings set by the guided flow; they only appear in the collapsed
+   sequence list so the visual strip keeps its drag rhythm. */
+.page-strip-titles__group {
+  padding: 8px 2px 2px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  list-style: none;
+}
+
 .page-strip-titles__text {
   min-width: 0;
   overflow: hidden;
@@ -11231,5 +11243,389 @@ html[lang='zh-CN'] body {
   [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* Guided studio: photo-first folio building. It reuses the dialog shell, the
+   photo grid and the layout thumbnails, so it reads as part of the editor. */
+.editor-project-action--ai,
+.editor-project-action--guided {
+  width: 100%;
+  min-height: var(--control-height-sm);
+}
+
+.guided-dialog {
+  width: min(1320px, 96vw);
+  height: min(900px, 92dvh);
+  max-height: none;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.guided-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.guided-steps {
+  padding: 12px 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.segmented-control--steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+.guided-steps .segmented-control button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.guided-step__index {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 0.68rem;
+  line-height: 1;
+}
+
+.guided-steps .segmented-control button.is-active .guided-step__index {
+  background: #111111;
+  border-color: #111111;
+  color: #ffffff;
+}
+
+.guided-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+.guided-column {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guided-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.guided-section-heading h3 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.guided-section-heading .panel-note {
+  margin-top: 3px;
+}
+
+.guided-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.guided-url-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.guided-url-row .field {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.guided-photo-grid {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+
+.guided-photo-cell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+/* The tile is a button with `aspect-ratio` and no explicit width; as a grid
+   child it stretches to the cell, which is what makes it square. */
+.guided-photo-cell > .ai-library-item {
+  width: 100%;
+}
+
+.guided-photo-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.guided-photo-row--compact {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+
+.guided-arrange {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(240px, 0.8fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.guided-page-list {
+  display: grid;
+  gap: 8px;
+}
+
+.guided-page-card {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: var(--field-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.guided-page-card__thumb {
+  width: 58px;
+}
+
+.guided-page-card__thumb .layout-thumb {
+  width: 100%;
+}
+
+.guided-page-card__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+
+.guided-page-card__copy strong {
+  font-size: 0.86rem;
+}
+
+.guided-page-card__copy span {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guided-page-card__copy .panel-tag {
+  justify-self: start;
+}
+
+.guided-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.guided-progress__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgba(17, 17, 17, 0.1);
+}
+
+.guided-progress__bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgba(17, 17, 17, 0.72);
+  transition: width 180ms ease;
+}
+
+.guided-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guided-template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.guided-template {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border: var(--field-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--ink);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.guided-template:hover {
+  border-color: rgba(17, 17, 17, 0.3);
+}
+
+.guided-template .layout-thumb {
+  width: 100%;
+}
+
+.guided-template small {
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.guided-combos {
+  display: grid;
+  gap: 8px;
+}
+
+.guided-combo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: var(--field-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.guided-combo:hover {
+  border-color: rgba(17, 17, 17, 0.3);
+}
+
+.guided-combo__sizes {
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.guided-combo__meta {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.guided-text-list {
+  display: grid;
+  gap: 12px;
+}
+
+.guided-text-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: var(--field-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.guided-text-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guided-text-card__head .guided-page-card__thumb {
+  width: 48px;
+}
+
+.guided-text-card__title {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+
+.guided-text-card__title span {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.guided-text-card__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.guided-text-card__fields .field--wide {
+  grid-column: 1 / -1;
+}
+
+.guided-field-limit {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-style: normal;
+}
+
+.guided-notice {
+  margin-top: 10px;
+}
+
+.layout-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 1100px) {
+  .guided-arrange {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guided-template-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .guided-dialog {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .guided-steps .segmented-control--steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .guided-body {
+    padding-inline: 14px;
+  }
+
+  .guided-text-card__fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

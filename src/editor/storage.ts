@@ -438,9 +438,17 @@ export async function restoreDraftProjectUploads(project: ProjectState): Promise
   };
 }
 
+/** True when this browser already holds a locally saved draft. */
+export function hasStoredDraftProject() {
+  try {
+    return Boolean(localStorage.getItem(DRAFT_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function readDraftProject() {
   const stored = localStorage.getItem(DRAFT_STORAGE_KEY);
-
   if (!stored) {
     return createDefaultProject();
   }

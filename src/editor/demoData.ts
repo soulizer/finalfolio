@@ -4,6 +4,7 @@ import {
   CUSTOM_TEMPLATE_NAME_LIMIT,
   PAGE_BODY_LIMIT,
   PAGE_CAPTION_LIMIT,
+  PAGE_SECTION_LIMIT,
   PAGE_DECK_LIMIT,
   PAGE_KICKER_LIMIT,
   PAGE_TITLE_LIMIT,
@@ -988,11 +989,13 @@ function normalizePageData(page: unknown, index: number): PageData {
 
   const nextPage = page as Partial<PageData>;
   const customTemplate = template === 'custom' ? normalizedCustomTemplate : null;
+  const section = typeof nextPage.section === 'string' ? nextPage.section.trim().slice(0, PAGE_SECTION_LIMIT) : '';
 
   return {
     id: typeof nextPage.id === 'string' && nextPage.id.trim().length ? nextPage.id : starter.id,
     template,
     theme: normalizePageTheme(nextPage.theme),
+    ...(section ? { section } : {}),
     kicker: trimToLimit(typeof nextPage.kicker === 'string' ? nextPage.kicker : starter.kicker, PAGE_KICKER_LIMIT),
     // A blank title is never valid: the server rejects it on save. Heal old
     // drafts and imported plans with the localized starter title instead.
@@ -1018,6 +1021,7 @@ function carryAssetsToTemplate(page: PageData, template: TemplateId, customTempl
     deck: page.deck,
     body: page.body,
     caption: page.caption,
+    section: page.section,
     customTemplate,
   });
   const nextSlots = getPageSlotOrder(nextPage);
@@ -1058,6 +1062,7 @@ export function createPageDraft(template: TemplateId, id: string, overrides: Par
   const customTemplate = template === 'custom' ? cloneCustomTemplateDefinition(overrides.customTemplate) : null;
   const slots = getTemplateSlots(template, customTemplate);
   const starter = pageStarters[template];
+  const section = typeof overrides.section === 'string' ? overrides.section.trim().slice(0, PAGE_SECTION_LIMIT) : '';
 
   const starterCopy = {
     kicker: translate(starter.kicker),
@@ -1071,6 +1076,7 @@ export function createPageDraft(template: TemplateId, id: string, overrides: Par
     id,
     template,
     theme: normalizePageTheme(overrides.theme),
+    ...(section ? { section } : {}),
     kicker: trimToLimit(overrides.kicker ?? starterCopy.kicker, PAGE_KICKER_LIMIT),
     title: trimToLimit(overrides.title ?? starterCopy.title, PAGE_TITLE_LIMIT),
     deck: trimToLimit(overrides.deck ?? starterCopy.deck, PAGE_DECK_LIMIT),

@@ -2073,6 +2073,64 @@ const zh: Record<string, string> = {
   'Link your UnAlbum account to import your photos, together with the AI tags and descriptions UnAlbum already generated. FinalFolio reuses those tags instead of analysing the photos again.':
     '连接 UnAlbum 后，可以直接导入照片，以及 UnAlbum 已经生成的 AI 标签与描述。FinalFolio 会复用这些标签，不再重新分析照片。',
 
+  // Guided studio
+  'Layout': '排版',
+  'Guided folio': '引导制作',
+  'Build a folio from your photos': '从照片开始做一本作品集',
+  'Pick photos first, then lay them out page by page.': '先选照片，再一页一页排好。',
+  'Start from a template': '从模板开始',
+  'Guided steps': '制作步骤',
+  'selected': '已选',
+  'Upload from this device, import a URL, or connect UnAlbum to start.':
+    '从本地上传、粘贴链接，或连接 UnAlbum 开始。',
+  'Choose the cover': '选择封面',
+  'One photo is enough; a second one turns the cover into a wide opener.':
+    '一张就够了；再加一张会变成横向的开篇跨页。',
+  'Ending photo (optional)': '结尾图（可选）',
+  'A quiet closing image. You can also end on the last chapter.':
+    '用一张安静的照片收尾；也可以直接停在最后一个章节。',
+  'No ending photo': '不要结尾图',
+  'Unplaced photos': '待放入的照片',
+  'Select the photos for the next page.': '选中要放进下一页的照片。',
+  'Placed %s of %s': '已放入 %s / %s 张',
+  'Every selected photo is placed. Continue to write the copy.':
+    '选中的照片都排好了，可以继续写文案。',
+  'Chapter name (optional)': '章节名（可选）',
+  'For example: Coastline': '例如：海岸线',
+  'Arrange the rest': '自动排完剩余照片',
+  'Undo last page': '撤销上一页',
+  'The order becomes the reading order.': '这里的顺序就是阅读顺序。',
+  'Ending': '结尾',
+  'Remove page': '删除这一页',
+  'No pages yet. Pick photos and a layout.': '还没有页面，先选照片和版式。',
+  'Recommended layouts': '推荐的版式',
+  'For %s selected photos': '已选 %s 张照片',
+  'Select photos to see matching layouts.': '选中照片后，这里会给出能装下的版式。',
+  'Select 1 to 4 photos to see the layouts that fit them.': '选择 1–4 张照片，就能看到合适的版式。',
+  'Write the copy': '写文案',
+  'The layout is set. Fill the text, or let AI write a first draft from the photos.':
+    '版式已经确定，可以自己写，也可以让 AI 根据照片先写一版。',
+  'Writing…': '正在写…',
+  'Write with AI': '用 AI 写文案',
+  'photos': '照片',
+  'Rewrite': '换一版',
+  'Back': '上一步',
+  'Finish and edit': '完成并进入编辑',
+  'Pick photos to place on this page first.': '先选中要放进这一页的照片。',
+  'Every photo is already placed.': '所有照片都已经排好了。',
+  'Arranged %s photos across %s pages.': '已把 %s 张照片排成 %s 页。',
+  'Copy generated for %s pages.': '已为 %s 页生成文案。',
+  'Unable to write copy right now.': '暂时无法生成文案，请稍后再试。',
+  'Place at least one page before finishing.': '至少排一页再完成。',
+  'Unable to upload these photos.': '这些照片上传失败。',
+  'Start from photos': '从照片开始',
+  'Pick photos first and build the folio page by page.': '先选照片，再逐页搭出作品集。',
+  'Filter layouts by photo count': '按照片张数筛选版式',
+  'All layouts': '全部版式',
+  'Your folio is ready. Fine-tune the copy and publish when you are happy.':
+    '作品集已经成型，接下来可以细调文案，满意后发布。',
+  'No saved layout holds %s photos.': '还没有能放下 %s 张照片的版式。',
+
 };
 
 

@@ -37,7 +37,7 @@ import {
 import { applyAiPlanToProject, type AiPlan, type AiPlanBundle } from '../editor/aiPlans';
 import { customTemplatesEqual, type CustomLayoutRecord } from '../editor/customLayouts';
 import { buildExportAdvisories } from '../editor/export';
-import { readDraftProject } from '../editor/storage';
+import { hasStoredDraftProject, readDraftProject } from '../editor/storage';
 import {
   Asset,
   CustomTemplateDefinition,
@@ -64,6 +64,11 @@ import type { AiPhoto } from './editor/AiArrangeDialog';
 // close/reopen cycle.
 const AiArrangeDialog = lazy(() =>
   import('./editor/AiArrangeDialog').then((module) => ({ default: module.AiArrangeDialog })),
+);
+// The guided studio is the photo-first entry point; it is only needed while it
+// is open, so it stays out of the editor shell's initial bundle.
+const GuidedStudio = lazy(() =>
+  import('./editor/guided/GuidedStudio').then((module) => ({ default: module.GuidedStudio })),
 );
 import { useUnalbumStatus } from '../editor/useUnalbumStatus';
 import { unalbumPhotoToAsset, useUnalbumPhotos } from '../editor/useUnalbumPhotos';
@@ -110,6 +115,40 @@ const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
 };
 function createPageId() {
   return `page-${crypto.randomUUID()}`;
+}
+
+/**
+ * `/editor` opens on the guided studio unless the user explicitly chose the
+ * classic template-first editor on this browser.
+ */
+const EDITOR_ENTRY_STORAGE_KEY = 'finalfolio-editor-entry';
+
+function readEditorEntryPreference(): 'classic' | 'guided' {
+  try {
+    return window.localStorage.getItem(EDITOR_ENTRY_STORAGE_KEY) === 'classic' ? 'classic' : 'guided';
+  } catch {
+    return 'guided';
+  }
+}
+
+function writeEditorEntryPreference(value: 'classic' | 'guided') {
+  try {
+    window.localStorage.setItem(EDITOR_ENTRY_STORAGE_KEY, value);
+  } catch {
+    // Private mode: the choice simply does not persist.
+  }
+}
+
+/** Viewport position for the per-page colour popover, anchored to its dot. */
+function computeColorPickerAnchor(rect: DOMRect) {
+  const width = Math.min(188, window.innerWidth - 24);
+  const left = Math.min(Math.max(12, rect.right - width), window.innerWidth - width - 12);
+  const estimatedHeight = 210;
+  const top =
+    rect.bottom + 6 + estimatedHeight > window.innerHeight
+      ? Math.max(12, rect.top - estimatedHeight - 6)
+      : rect.bottom + 6;
+  return { left, top };
 }
 
 function getInitialSlot(page?: PageData) {
@@ -199,6 +238,8 @@ export function EditorPage() {
     setSaveState,
     setMessage,
   });
+  const [layoutSlotFilter, setLayoutSlotFilter] = useState(0);
+
   const {
     activeCustomLayout,
     activeCustomLayoutId,
@@ -295,6 +336,11 @@ export function EditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [aiDialogMounted, setAiDialogMounted] = useState(false);
+  const [guidedOpen, setGuidedOpen] = useState(false);
+  const [guidedMounted, setGuidedMounted] = useState(false);
+  // A truly new draft (no saved local draft, no project) is what the photo-first
+  // entry is for; returning editors keep the classic flow.
+  const [freshDraft] = useState(() => !projectId && !hasStoredDraftProject());
   const unalbumStatus = useUnalbumStatus(session?.id);
   const unalbumPhotos = useUnalbumPhotos(unalbumStatus?.configured === true && unalbumStatus?.bound === true);
   const unalbumImportPromisesRef = useRef(new Map<string, Promise<Asset | null>>());
@@ -310,6 +356,7 @@ export function EditorPage() {
   } | null>(null);
   const [colorPickerPageId, setColorPickerPageId] = useState<string | null>(null);
   const [colorPickerAnchor, setColorPickerAnchor] = useState<{ left: number; top: number } | null>(null);
+  const colorPickerButtonRef = useRef<HTMLElement | null>(null);
   const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
   const pendingUploadSlotRef = useRef<string | null>(null);
   const quickUploadInputRef = useRef<HTMLInputElement | null>(null);
@@ -487,8 +534,17 @@ export function EditorPage() {
       layout,
       key: `custom:${layout.id}`,
     }));
-    return [...builtIns, ...custom];
-  }, [customLayouts, visibleTemplateIds]);
+    const entries = [...builtIns, ...custom];
+    // Photo count is the one hard constraint on a layout, so the picker can be
+    // narrowed to "fits 2 photos" without reading nine thumbnails.
+    return layoutSlotFilter
+      ? entries.filter((entry) =>
+          entry.kind === 'builtin'
+            ? (templateMeta[entry.templateId]?.slots.length ?? 0) === layoutSlotFilter
+            : entry.layout.template.frames.length === layoutSlotFilter,
+        )
+      : entries;
+  }, [customLayouts, visibleTemplateIds, layoutSlotFilter]);
   const commonLayoutEntries = useMemo(
     () => [
       ...layoutPickerEntries.filter((entry) => entry.kind === 'builtin').slice(0, 4),
@@ -978,17 +1034,37 @@ export function EditorPage() {
         closePicker();
       }
     };
+    // The picker is anchored in viewport coordinates. Opening it focuses the
+    // dot, and that focus can scroll the sidebar a moment later; closing on any
+    // scroll made the popover vanish as soon as it appeared. Follow the anchor
+    // instead, and only close once the dot itself leaves the viewport.
+    const handleScroll = () => {
+      const anchorElement = colorPickerButtonRef.current;
+      if (!anchorElement) {
+        closePicker();
+        return;
+      }
+      const rect = anchorElement.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > window.innerHeight || rect.right < 0 || rect.left > window.innerWidth) {
+        closePicker();
+        return;
+      }
+      const next = computeColorPickerAnchor(rect);
+      setColorPickerAnchor((current) =>
+        current && Math.abs(current.left - next.left) < 0.5 && Math.abs(current.top - next.top) < 0.5
+          ? current
+          : next,
+      );
+    };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('mousedown', handlePointerDown);
-    // The picker is anchored in viewport coordinates, so close it when the
-    // page strip scrolls or the window resizes instead of letting it drift.
-    window.addEventListener('scroll', closePicker, true);
+    window.addEventListener('scroll', handleScroll, true);
     window.addEventListener('resize', closePicker);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('scroll', closePicker, true);
+      window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('resize', closePicker);
     };
   }, [colorPickerPageId]);
@@ -1215,6 +1291,50 @@ export function EditorPage() {
       .filter((photo) => !imported.has(photo.id))
       .map((photo) => ({ photo, asset: unalbumPhotoToAsset(photo) }));
   }, [libraryAssets, unalbumPhotos.photos]);
+
+  const openGuidedStudio = useCallback(() => {
+    setGuidedMounted(true);
+    setGuidedOpen(true);
+  }, []);
+
+  // A brand-new `/editor` draft opens on the photo wall. An existing local
+  // draft, a saved project, or a browser that chose the classic editor goes
+  // straight to the page editor.
+  const guidedIntroShownRef = useRef(false);
+  useEffect(() => {
+    if (guidedIntroShownRef.current || projectId) {
+      return;
+    }
+    if (!freshDraft || readEditorEntryPreference() === 'classic') {
+      return;
+    }
+    guidedIntroShownRef.current = true;
+    setGuidedMounted(true);
+    setGuidedOpen(true);
+  }, [freshDraft, projectId]);
+
+  const handleGuidedApply = useCallback(
+    (pages: PageData[], usedAssets: Asset[]) => {
+      if (!pages.length) {
+        return;
+      }
+      // Photos created or picked inside the studio may not be in this folio yet;
+      // the pages reference them, so they must join the project assets.
+      updateProject((current) => {
+        const byId = new Map(current.assets.map((asset) => [asset.id, asset]));
+        usedAssets.forEach((asset) => {
+          if (!byId.has(asset.id)) {
+            byId.set(asset.id, asset);
+          }
+        });
+        return { ...current, pages, assets: Array.from(byId.values()) };
+      });
+      selectPage(pages[0].id);
+      setGuidedOpen(false);
+      setMessage(t('Your folio is ready. Fine-tune the copy and publish when you are happy.'));
+    },
+    [selectPage, setMessage, t, updateProject],
+  );
 
   const handleApplyAiPlan = useCallback(
     async (bundle: AiPlanBundle, plan: AiPlan, photos: AiPhoto[]) => {
@@ -1583,20 +1703,25 @@ export function EditorPage() {
             </div>
             <ul className="page-strip-titles" aria-label={t('Page titles')}>
               {project.pages.map((page, index) => (
-                <li key={page.id}>
-                  <button
-                    type="button"
-                    className={page.id === selectedPage.id ? 'is-active' : ''}
-                    title={page.title || t('Untitled page')}
-                    onClick={() => {
-                      selectPage(page.id);
-                      setColorPickerPageId(null);
-                    }}
-                  >
-                    <span className="page-strip-titles__index">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="page-strip-titles__text">{page.title || t('Untitled page')}</span>
-                  </button>
-                </li>
+                <Fragment key={page.id}>
+                  {page.section && page.section !== project.pages[index - 1]?.section ? (
+                    <li className="page-strip-titles__group">{page.section}</li>
+                  ) : null}
+                  <li>
+                    <button
+                      type="button"
+                      className={page.id === selectedPage.id ? 'is-active' : ''}
+                      title={page.title || t('Untitled page')}
+                      onClick={() => {
+                        selectPage(page.id);
+                        setColorPickerPageId(null);
+                      }}
+                    >
+                      <span className="page-strip-titles__index">{String(index + 1).padStart(2, '0')}</span>
+                      <span className="page-strip-titles__text">{page.title || t('Untitled page')}</span>
+                    </button>
+                  </li>
+                </Fragment>
               ))}
             </ul>
             {project.pages.length % 2 === 1 ? (
@@ -1730,18 +1855,8 @@ export function EditorPage() {
                               setColorPickerAnchor(null);
                               return;
                             }
-                            const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-                            const width = Math.min(188, window.innerWidth - 24);
-                            const left = Math.min(
-                              Math.max(12, rect.right - width),
-                              window.innerWidth - width - 12,
-                            );
-                            const estimatedHeight = 210;
-                            const top =
-                              rect.bottom + 6 + estimatedHeight > window.innerHeight
-                                ? Math.max(12, rect.top - estimatedHeight - 6)
-                                : rect.bottom + 6;
-                            setColorPickerAnchor({ left, top });
+                            colorPickerButtonRef.current = event.currentTarget as HTMLElement;
+                            setColorPickerAnchor(computeColorPickerAnchor((event.currentTarget as HTMLElement).getBoundingClientRect()));
                             setColorPickerPageId(page.id);
                           }}
                         >
@@ -1819,6 +1934,19 @@ export function EditorPage() {
                         <PanelCollapseToggle />
             </div>
             <>
+                <div className="layout-filter" role="group" aria-label={t('Filter layouts by photo count')}>
+                  {[0, 1, 2, 3, 4].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      className={`ai-style-pill${layoutSlotFilter === count ? ' is-active' : ''}`}
+                      aria-pressed={layoutSlotFilter === count}
+                      onClick={() => setLayoutSlotFilter(count)}
+                    >
+                      {count === 0 ? t('All layouts') : t('%s photos').replace('%s', String(count))}
+                    </button>
+                  ))}
+                </div>
                 <div className="layout-grid">
                   {commonLayoutEntries.map(renderLayoutCard)}
                 </div>
@@ -1826,6 +1954,11 @@ export function EditorPage() {
                   <div className="layout-grid layout-grid--more" id="layout-grid-more">
                     {moreLayoutEntries.map(renderLayoutCard)}
                   </div>
+                ) : null}
+                {!commonLayoutEntries.length && !moreLayoutEntries.length ? (
+                  <p className="panel-note">
+                    {t('No saved layout holds %s photos.').replace('%s', String(layoutSlotFilter))}
+                  </p>
                 ) : null}
                 <div className="layout-picker-footer">
                   <button
@@ -2129,6 +2262,7 @@ export function EditorPage() {
           libraryBusy={libraryBusy}
           onArchiveToggle={() => void handleArchiveToggle(!projectRecord?.archivedAt)}
           onOpenAiArrange={openAiDialog}
+          onOpenGuidedStudio={openGuidedStudio}
           onCloseTemplateComposer={() => setTemplateComposerOpen(false)}
           onCopyPublicShareLink={() => void handleCopyPublicShareLink()}
           onDisableShare={() => void handleDisableProjectShare()}
@@ -2298,6 +2432,32 @@ export function EditorPage() {
             document.body,
           )
         : null}
+
+      {guidedMounted ? (
+        <Suspense fallback={null}>
+          <GuidedStudio
+            open={guidedOpen}
+            assets={libraryAssets}
+            unalbumPhotos={remoteUnalbumPhotos}
+            unalbumLoading={unalbumPhotos.loading}
+            unalbumHasMore={Boolean(unalbumPhotos.nextCursor)}
+            onLoadMoreUnalbum={unalbumPhotos.loadMore}
+            onImportUnalbumPhoto={importUnalbumPhoto}
+            onUploadPhotos={handleUploadFiles}
+            onImportUrl={handleImportUrlForAi}
+            projectTitle={project.title}
+            projectSubtitle={project.subtitle}
+            theme={selectedPage?.theme ?? themeChoice}
+            createPageId={createPageId}
+            onApply={handleGuidedApply}
+            onClose={() => setGuidedOpen(false)}
+            onUseTemplates={() => {
+              writeEditorEntryPreference('classic');
+              setGuidedOpen(false);
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {aiDialogMounted ? (
         <Suspense fallback={null}>

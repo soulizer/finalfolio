@@ -1005,6 +1005,32 @@ export async function analyzeAiPhotos(
   });
 }
 
+export type PageCopyField = 'kicker' | 'title' | 'deck' | 'body' | 'caption';
+
+export type PageCopyRequestPage = {
+  label: string;
+  templateLabel: string;
+  slotCount: number;
+  fields: PageCopyField[];
+  photos: Array<{ name: string; description: string; tags: string[] }>;
+};
+
+export type PageCopyResult = Array<Partial<Record<PageCopyField, string>>>;
+
+/**
+ * Fills the copy of pages that are already laid out. Text generation is short
+ * compared with vision planning, so this answers in one request instead of a
+ * polled job.
+ */
+export function generatePageCopy(brief: string, pages: PageCopyRequestPage[]) {
+  return readJson<{ pages: PageCopyResult; providerName?: string }>('/api/ai/copy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ brief, pages }),
+    signal: AbortSignal.timeout(150_000),
+  });
+}
+
 export async function generateAiPlans(
   payload: {
     images: Array<{

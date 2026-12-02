@@ -54,6 +54,35 @@ Editing rules:
 Limits (server-configurable): 48 pages, 64 assets, 24 files per upload, 25 MB
 per file.
 
+### Guided studio (photo-first entry)
+
+A brand-new `/editor` draft opens on the guided studio instead of the preset
+six-page skeleton. It is a four-step workspace: **Photos → Cover → Layout →
+Copy**, sharing the dialog shell, the photo grid and the layout thumbnails with
+the rest of the editor.
+
+- **Photos**: upload, URL import, UnAlbum, or pick from the library. UnAlbum
+  photos are copied into the library first and show an importing state; they
+  take part in Shift/Ctrl/rubber-band selection like any stored photo.
+- **Cover**: one photo (two turn the cover into a wide opener), plus an optional
+  ending photo.
+- **Layout**: the remaining photos sit in a tray. Selecting N photos surfaces
+  the templates that hold exactly N, because slot counts are the one hard
+  constraint in `templateMeta`. Selections larger than four become page
+  combinations (`6 → 4+2`, `3+3`, `2+2+2`), and "arrange the rest" fills
+  everything at once. Chapters are an optional label stored as `page.section`.
+- **Copy**: every page lists only the fields its template renders, with the
+  field length budget shown. "Write with AI" (or per-page "Rewrite") calls
+  `POST /api/ai/copy`, which grounds the text in the page's photos and the folio
+  brief; the user can edit anything before finishing.
+- Finishing replaces the project pages with the guided ones; "Start from a
+  template" closes the studio and remembers that choice for the browser
+  (`finalfolio-editor-entry=classic`). The project panel keeps a "Start from
+  photos" button for returning to it.
+
+The classic editor also filters layouts by photo count, so the same
+"how many photos does this page hold" logic is available without the studio.
+
 ## 4. Sharing and export
 
 - Share links are read-only and can be enabled/disabled per project.
@@ -100,6 +129,10 @@ Entry points are marked **Experimental / 实验功能**.
 
 - Signed-in users select up to 50 photos (library, device upload, URL import,
   UnAlbum) and receive three folio plans.
+- `POST /api/ai/copy` is the non-experimental companion used by the guided
+  studio: it writes the copy for pages the user already laid out, one request per
+  batch (or per page for "Rewrite"), grounded in each page's photos and the folio
+  brief, and clamped to the template's field limits.
 - Admin owns the provider pool, ordering, connection tests, default prompt,
   global switch, per-user total/daily limits and per-request photo cap.
 - Generation is a background job (`202` + `jobId`, polling) so long requests do

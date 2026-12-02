@@ -2398,6 +2398,22 @@ try {
     assert.match(magazinePreviewSource, /asset-frame__preview/);
     assert.match(styles, /\.photo-thumb__preview/);
     assert.match(styles, /\.asset-frame__preview/);
+    // Guided studio: photo-first entry, count-based layout filter, per-page copy.
+    const guidedStudio = await fs.readFile(path.join(rootDir, 'src/routes/editor/guided/GuidedStudio.tsx'), 'utf8');
+    const guidedModel = await fs.readFile(path.join(rootDir, 'src/routes/editor/guided/guidedModel.ts'), 'utf8');
+    assert.match(guidedModel, /recommendTemplates/);
+    assert.match(guidedModel, /suggestCombinations/);
+    assert.match(guidedModel, /buildGuidedPages/);
+    assert.match(guidedStudio, /guided-dialog/);
+    assert.match(guidedStudio, /Write with AI/);
+    assert.match(guidedStudio, /ai-library-item__importing/);
+    assert.match(editorPage, /GuidedStudio/);
+    assert.match(editorPage, /hasStoredDraftProject/);
+    assert.match(editorPage, /layoutSlotFilter/);
+    assert.match(styles, /\.guided-dialog/);
+    assert.match(styles, /\.layout-filter/);
+    assert.match(serverAi, /generatePageCopy/);
+    assert.match(serverApp, /\/api\/ai\/copy/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
     assert.match(security, /Captcha answer is incorrect\./);
@@ -2788,6 +2804,62 @@ try {
           process.env[key] = value;
         }
       }
+    }
+  });
+
+  await runCheck('AI page copy writes text for pages that are already laid out', async () => {
+    const copyRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'finalfolio-ai-copy-validate-'));
+    const apiApp = createApp({ dataRoot: copyRoot, distDir: path.join(rootDir, 'dist'), port: 0 });
+    const server = await apiApp.start();
+    try {
+      const baseUrl = `http://127.0.0.1:${server.address().port}`;
+      const user = await apiApp.authStore.createUser(
+        { email: 'ai-copy@example.com', password: 'Password123!' },
+        { acceptCurrentTerms: true, termsAcceptedLanguage: 'en' },
+      );
+      const verification = await apiApp.authStore.issueVerificationToken(user.id);
+      await apiApp.authStore.verifyUserWithToken(verification.id);
+      const session = await apiApp.authStore.createSession(user.id);
+      const cookie = `finalfolio_session=${session.id}`;
+
+      let received = null;
+      apiApp.aiStore.generatePageCopy = async ({ pages }) => {
+        received = pages;
+        return {
+          pages: pages.map((_page, index) => ({ title: `Copy ${index + 1}`, deck: 'Deck copy' })),
+          providerName: 'Mock AI',
+        };
+      };
+
+      const body = {
+        brief: '江南梅雨季',
+        pages: [
+          { label: 'Cover', templateLabel: 'Cover', slotCount: 1, fields: ['title', 'deck'], photos: [{ name: 'a.jpg', description: '', tags: [] }] },
+          { label: 'Page 2', templateLabel: 'Diptych', slotCount: 2, fields: ['title', 'body'], photos: [] },
+        ],
+      };
+      const unauthorized = await fetch(`${baseUrl}/api/ai/copy`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      assert.equal(unauthorized.status, 401);
+
+      const response = await fetch(`${baseUrl}/api/ai/copy`, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      assert.equal(response.status, 200);
+      const payload = await response.json();
+      assert.equal(payload.providerName, 'Mock AI');
+      assert.equal(payload.pages.length, 2);
+      assert.equal(payload.pages[0].title, 'Copy 1');
+      assert.equal(received?.length, 2);
+      assert.equal(received?.[1]?.templateLabel, 'Diptych');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await fs.rm(copyRoot, { recursive: true, force: true });
     }
   });
 
