@@ -2,15 +2,19 @@ export type BuiltInTemplateId =
   | 'cover'
   | 'essay'
   | 'folio'
+  | 'bleed'
   | 'grid'
   | 'diptych'
+  | 'contrast'
   | 'panorama'
   | 'mosaic'
   | 'triptych'
+  | 'band'
   | 'plate'
   | 'stack'
   | 'feature'
-  | 'contact';
+  | 'contact'
+  | 'strip';
 export type TemplateId = BuiltInTemplateId | 'custom';
 export type UserTemplateKind = 'page' | 'project';
 export type PageThemeId =

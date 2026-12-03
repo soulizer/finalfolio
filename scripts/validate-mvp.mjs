@@ -2401,6 +2401,7 @@ try {
     // Guided studio: photo-first entry, count-based layout filter, per-page copy.
     const guidedStudio = await fs.readFile(path.join(rootDir, 'src/routes/editor/guided/GuidedStudio.tsx'), 'utf8');
     const guidedModel = await fs.readFile(path.join(rootDir, 'src/routes/editor/guided/guidedModel.ts'), 'utf8');
+    const layoutThumb = await fs.readFile(path.join(rootDir, 'src/components/LayoutThumbnail.tsx'), 'utf8');
     assert.match(guidedModel, /recommendTemplates/);
     assert.match(guidedModel, /function suggestCombinations/);
     assert.match(guidedModel, /templatesForSlotCount/);
@@ -2456,6 +2457,29 @@ try {
     assert.match(serverAi, /plate: \{/);
     assert.match(styles, /\.magazine-plate/);
     assert.match(styles, /\.guided-inline-picker/);
+    // Bleed / Contrast / Band / Strip are wired through every layer too.
+    assert.match(serverApp, /bleed: \['hero'\]/);
+    assert.match(serverApp, /contrast: \['wide', 'lead'\]/);
+    assert.match(serverApp, /band: \['hero', 'left', 'right'\]/);
+    assert.match(serverApp, /strip: \['lead', 'a', 'b', 'c'\]/);
+    assert.match(serverAi, /bleed: \{/);
+    assert.match(serverAi, /strip: \{/);
+    assert.match(styles, /\.magazine-bleed/);
+    assert.match(styles, /\.magazine-contrast/);
+    assert.match(styles, /\.magazine-band/);
+    assert.match(styles, /\.magazine-strip/);
+    assert.match(guidedModel, /bleed:/);
+    assert.match(guidedModel, /strip:/);
+    assert.match(guidedStudio, /GuidedStudio/);
+    // Every frame gap on a page — and every gutter in a layout schematic —
+    // resolves from the same token, so horizontal and vertical spacing match.
+    assert.match(styles, /--thumb-gap-x: 2\.25cqw/);
+    assert.match(styles, /container-type: inline-size/);
+    assert.match(styles, /grid-auto-rows: 1px/);
+    assert.match(styles, /margin-bottom: var\(--guided-gutter\)/);
+    assert.match(guidedStudio, /const row = 1;/);
+    // The four-up schematic must still read as a grid after the stagger work.
+    assert.match(layoutThumb, /layout-thumb__frames--2x2/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
     assert.match(security, /Captcha answer is incorrect\./);

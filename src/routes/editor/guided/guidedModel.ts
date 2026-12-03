@@ -18,10 +18,10 @@ export type GuidedStep = (typeof GUIDED_STEPS)[number];
 
 /** Templates that can be generated from a photo count, in editorial order. */
 const TEMPLATE_PREFERENCE: Record<number, TemplateId[]> = {
-  1: ['folio', 'plate', 'essay'],
-  2: ['diptych', 'panorama', 'stack'],
-  3: ['triptych', 'mosaic', 'feature'],
-  4: ['grid', 'contact'],
+  1: ['folio', 'plate', 'bleed', 'essay'],
+  2: ['diptych', 'contrast', 'panorama', 'stack'],
+  3: ['triptych', 'mosaic', 'feature', 'band'],
+  4: ['grid', 'strip', 'contact'],
 };
 
 /** Cover openers by photo count; a cover is usually one photo, two at most. */
@@ -215,28 +215,41 @@ const TEMPLATE_SLOT_ORIENTATION: Record<TemplateId, PhotoOrientation[]> = {
   essay: ['portrait'],
   folio: ['portrait'],
   plate: ['portrait'],
+  bleed: ['portrait'],
   grid: ['square', 'square', 'square', 'square'],
   diptych: ['portrait', 'portrait'],
+  contrast: ['landscape', 'portrait'],
   panorama: ['landscape', 'landscape'],
   stack: ['landscape', 'landscape'],
   mosaic: ['portrait', 'square', 'square'],
   triptych: ['portrait', 'portrait', 'portrait'],
+  band: ['landscape', 'square', 'square'],
   feature: ['landscape', 'square', 'square'],
-  contact: ['portrait', 'landscape', 'landscape', 'landscape'],
+  contact: ['portrait', 'portrait', 'portrait', 'portrait'],
+  strip: ['landscape', 'portrait', 'portrait', 'portrait'],
   custom: [],
 };
 
+/**
+ * Only a real mismatch should move a layout: a match is worth a little, a
+ * square photo works in any frame, and a landscape shot forced into a portrait
+ * frame (or the reverse) is what actually hurts. Without the negative weights
+ * the ranking shuffled the editorial order even when nothing was wrong.
+ */
 function orientationScore(photo: PhotoOrientation | null, slot: PhotoOrientation): number {
   if (!photo) {
     return 0;
   }
-  if (slot === 'square') {
-    return photo === 'square' ? 2 : 1;
-  }
   if (photo === slot) {
     return 2;
   }
-  return photo === 'square' ? 1 : -1;
+  if (photo === 'square') {
+    return 1;
+  }
+  if (slot === 'square') {
+    return -1;
+  }
+  return -2;
 }
 
 /** Reorders layout candidates so a landscape set is offered landscape frames. */

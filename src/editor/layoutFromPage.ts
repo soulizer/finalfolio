@@ -14,15 +14,19 @@ const textContainerByTemplate: Partial<Record<TemplateId, string>> = {
   cover: '.magazine-cover__copy',
   essay: '.magazine-essay__copy',
   folio: '.magazine-folio__header',
+  bleed: '.magazine-bleed__card',
   grid: '.magazine-grid__copy',
   diptych: '.magazine-diptych__header',
+  contrast: '.magazine-contrast__copy',
   panorama: '.magazine-panorama__header',
   mosaic: '.magazine-mosaic__band',
   triptych: '.magazine-triptych__footer',
+  band: '.magazine-band__headline',
   plate: '.magazine-plate__copy',
   stack: '.magazine-stack__header',
   feature: '.magazine-feature__header',
-  contact: '.magazine-contact__header',
+  contact: '.magazine-contact__title',
+  strip: '.magazine-strip__header',
 };
 
 function areaFromRect(rect: DOMRect, base: DOMRect): LayoutArea {

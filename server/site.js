@@ -85,6 +85,10 @@ const DEFAULT_TEMPLATE_GOVERNANCE = {
     stack: { enabled: true, order: 55, category: 'Rhythm', tag: 'Stack' },
     feature: { enabled: true, order: 75, category: 'Details', tag: 'Lead + pair' },
     contact: { enabled: true, order: 85, category: 'Details', tag: 'Four-up' },
+    strip: { enabled: true, order: 88, category: 'Rhythm', tag: 'Hero + three' },
+    bleed: { enabled: true, order: 46, category: 'Foundations', tag: 'Paper card' },
+    contrast: { enabled: true, order: 65, category: 'Rhythm', tag: 'Wide over tall' },
+    band: { enabled: true, order: 78, category: 'Details', tag: 'Headline band' },
     custom: { enabled: true, order: 90, category: 'Custom', tag: 'User layout' },
   },
   packs: {

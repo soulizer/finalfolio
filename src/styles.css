@@ -3838,15 +3838,19 @@ a:focus-visible {
 .magazine-cover,
 .magazine-essay,
 .magazine-folio,
+.magazine-bleed,
 .magazine-grid,
 .magazine-diptych,
+.magazine-contrast,
 .magazine-panorama,
 .magazine-mosaic,
 .magazine-triptych,
+.magazine-band,
 .magazine-plate,
 .magazine-stack,
 .magazine-feature,
 .magazine-contact,
+.magazine-strip,
 .magazine-custom {
   height: 100%;
   min-height: 0;
@@ -4067,43 +4071,181 @@ a:focus-visible {
   min-height: 0;
 }
 
-/* Stagger: a tall lead, two offset side frames, a wide closing frame, and the
-   title/caption living in the space the offset leaves. Only the right column
-   steps down — the left edge stays flush. */
+/* Stagger: two columns that step past each other. Every frame sits on the same
+   12-track grid, so the gutters stay identical to every other template; the
+   title only fills the notch the step opens at the top right. */
 .magazine-contact__title {
   grid-column: 8 / 13;
-  grid-row: 1 / 3;
-  align-self: start;
+  grid-row: 1 / 4;
+  align-content: start;
+  overflow: hidden;
+}
+
+.magazine-contact__title .magazine-text--title {
+  font-size: clamp(1.15rem, 1.7vw, 1.7rem);
+  line-height: 1.2;
 }
 
 .magazine-contact__lead {
   grid-column: 1 / 8;
-  grid-row: 1 / 9;
+  grid-row: 1 / 7;
   min-height: 0;
 }
 
 .magazine-contact__small--b {
   grid-column: 8 / 13;
-  grid-row: 3 / 6;
+  grid-row: 4 / 9;
   min-height: 0;
 }
 
 .magazine-contact__small--c {
-  grid-column: 8 / 13;
-  grid-row: 6 / 9;
+  grid-column: 1 / 8;
+  grid-row: 7 / 13;
   min-height: 0;
 }
 
 .magazine-contact__wide {
-  grid-column: 1 / 8;
+  grid-column: 8 / 13;
   grid-row: 9 / 13;
   min-height: 0;
 }
 
-.magazine-contact__caption {
-  grid-column: 8 / 13;
-  grid-row: 9 / 13;
-  align-self: center;
+/* Bleed: the photo fills the page and a solid paper card carries the copy, so
+   the type never fights the picture the way a gradient overlay does. */
+.magazine-bleed {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.magazine-bleed__visual {
+  position: absolute;
+  inset: 0;
+}
+
+.magazine-bleed__card {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: min(66%, 82mm);
+  padding: 7mm;
+  background: var(--page-paper);
+  border-top-right-radius: max(var(--page-frame-radius), 5px);
+  overflow: hidden;
+}
+
+.magazine-bleed__deck {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--page-muted);
+}
+
+/* Contrast: one wide frame across the top, then a portrait frame with the
+   copy beside it — both columns start on the same line. */
+.magazine-contrast {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 4fr) minmax(0, 8fr);
+  gap: var(--page-rail-gap);
+  min-height: 0;
+}
+
+.magazine-contrast__wide {
+  grid-column: 1 / 13;
+  grid-row: 1;
+  min-height: 0;
+}
+
+.magazine-contrast__lead {
+  grid-column: 1 / 7;
+  grid-row: 2;
+  min-height: 0;
+}
+
+.magazine-contrast__copy {
+  grid-column: 7 / 13;
+  grid-row: 2;
+  align-content: center;
+  gap: var(--page-copy-gap);
+  overflow: hidden;
+}
+
+.magazine-contrast__deck,
+.magazine-contrast__body {
+  margin: 0;
+}
+
+.magazine-contrast__deck {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--page-muted);
+}
+
+.magazine-contrast__body {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* Band: wide frame, headline, two supporting frames — the headline cuts the
+   photo sequence instead of sitting above it. */
+.magazine-band {
+  display: grid;
+  grid-template-rows: minmax(0, 1.25fr) auto minmax(0, 1fr) auto;
+  gap: var(--page-rail-gap);
+}
+
+.magazine-band__headline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--page-rail-gap);
+}
+
+.magazine-band__deck {
+  margin: 0;
+  max-width: 46mm;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--page-muted);
+  text-align: right;
+}
+
+.magazine-band__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--page-rail-gap);
+  min-height: 0;
+}
+
+/* Strip: the headline leads, one hero frame follows, then three frames run
+   across the page in a single row. */
+.magazine-strip {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  gap: var(--page-rail-gap);
+}
+
+.magazine-strip__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--page-rail-gap);
+}
+
+.magazine-strip__deck {
+  margin: 0;
+  max-width: 58mm;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--page-muted);
+}
+
+.magazine-strip__frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--page-rail-gap);
+  min-height: 0;
 }
 
 .magazine-mosaic,
@@ -4367,10 +4509,17 @@ button.asset-frame {
 .magazine-essay__visual,
 .magazine-folio__visual,
 .magazine-mosaic__lead,
+.magazine-bleed__visual,
 .magazine-grid__frames,
 .magazine-diptych__frames,
+.magazine-contrast__wide,
+.magazine-contrast__lead,
 .magazine-panorama__frames,
 .magazine-triptych__frames,
+.magazine-band__hero,
+.magazine-band__pair,
+.magazine-strip__hero,
+.magazine-strip__frames,
 .magazine-mosaic__support {
   min-height: 0;
 }
@@ -4379,11 +4528,16 @@ button.asset-frame {
 .magazine-essay__visual .asset-frame,
 .magazine-folio__visual .asset-frame,
 .magazine-mosaic__lead .asset-frame,
+.magazine-bleed__visual .asset-frame,
 .magazine-grid__frames .asset-frame,
 .magazine-diptych__frames .asset-frame,
+.magazine-contrast__wide .asset-frame,
+.magazine-contrast__lead .asset-frame,
 .magazine-panorama__frames .asset-frame,
 .magazine-mosaic__support .asset-frame,
 .magazine-triptych__frames .asset-frame,
+.magazine-band__hero .asset-frame,
+.magazine-band__pair .asset-frame,
 .magazine-plate__visual .asset-frame,
 .magazine-stack__hero .asset-frame,
 .magazine-stack__offset .asset-frame,
@@ -4391,7 +4545,9 @@ button.asset-frame {
 .magazine-feature__pair .asset-frame,
 .magazine-contact__lead .asset-frame,
 .magazine-contact__small .asset-frame,
-.magazine-contact__wide .asset-frame {
+.magazine-contact__wide .asset-frame,
+.magazine-strip__hero .asset-frame,
+.magazine-strip__frames .asset-frame {
   height: 100%;
   min-height: 0;
 }
@@ -7951,14 +8107,17 @@ html[lang='zh-CN'] .admin-stat-card strong {
    Layout picker: A4-proportion schematics with the real page margins.
    --------------------------------------------------------------------------- */
 .layout-thumb {
-  --thumb-gap-x: 2.25%;
-  --thumb-gap-y: 1.61%;
+  /* Container units: a nested frame grid keeps the page gutter instead of
+     shrinking it, and the horizontal/vertical gutters are the same number. */
+  --thumb-gap-x: 2.25cqw;
+  --thumb-gap-y: 2.25cqw;
   width: 100%;
   display: grid;
   place-items: center;
 }
 
 .layout-thumb__page {
+  container-type: inline-size;
   width: 100%;
   aspect-ratio: 210 / 297;
   padding: 5.39% 7.62% 6.06%;
@@ -7995,7 +8154,23 @@ html[lang='zh-CN'] .admin-stat-card strong {
 }
 
 .layout-thumb--contact .layout-thumb__inner {
-  grid-template-rows: 1.4fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.layout-thumb--bleed .layout-thumb__inner {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.layout-thumb--contrast .layout-thumb__inner {
+  grid-template-rows: minmax(0, 4fr) minmax(0, 8fr);
+}
+
+.layout-thumb--band .layout-thumb__inner {
+  grid-template-rows: minmax(0, 1.25fr) auto minmax(0, 1fr) auto;
+}
+
+.layout-thumb--strip .layout-thumb__inner {
+  grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr) auto;
 }
 
 .layout-thumb--essay .layout-thumb__inner {
@@ -8054,14 +8229,14 @@ html[lang='zh-CN'] .admin-stat-card strong {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 4px;
+  gap: var(--thumb-gap-y);
   min-height: 0;
   min-width: 0;
   overflow: hidden;
 }
 
 .layout-thumb__stack--tight {
-  gap: 5px;
+  gap: var(--thumb-gap-y);
   justify-content: center;
 }
 
@@ -8135,6 +8310,28 @@ html[lang='zh-CN'] .admin-stat-card strong {
 .layout-thumb__row--split {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   align-items: stretch;
+}
+
+.layout-thumb__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  column-gap: var(--thumb-gap-x);
+  row-gap: var(--thumb-gap-y);
+  min-height: 0;
+  min-width: 0;
+}
+
+.layout-thumb__card {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 66%;
+  display: grid;
+  gap: 3px;
+  padding: 5% 6%;
+  background: #ffffff;
+  border: 1px solid rgba(17, 17, 17, 0.09);
+  border-top-right-radius: 3px;
 }
 
 .layout-thumb__stack > .layout-thumb__frames {
@@ -11472,6 +11669,8 @@ html[lang='zh-CN'] body {
 }
 
 .guided-screen {
+  --guided-gutter: 12px;
+  --guided-cluster: 6px;
   position: fixed;
   inset: 0;
   z-index: 140;
@@ -11926,8 +12125,8 @@ html[lang='zh-CN'] body {
 
 .guided-result-card {
   display: grid;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--guided-gutter);
+  padding: var(--guided-gutter);
   border: var(--field-border);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.72);
@@ -12022,7 +12221,7 @@ html[lang='zh-CN'] body {
 .guided-result-card__media {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--guided-gutter);
 }
 
 .guided-result-card__layout {
@@ -12037,7 +12236,7 @@ html[lang='zh-CN'] body {
 .guided-result-card__photos {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--guided-cluster);
   min-width: 0;
 }
 
@@ -12060,7 +12259,7 @@ html[lang='zh-CN'] body {
 .guided-result-card__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--guided-cluster);
 }
 
 /* Clicking "Swap photos/template" opens its picker; the button reads as
@@ -12188,19 +12387,23 @@ html[lang='zh-CN'] body {
 .guided-masonry {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  grid-auto-rows: 8px;
-  gap: 12px;
+  grid-auto-rows: 1px;
+  column-gap: var(--guided-gutter);
+  row-gap: 0;
   align-items: start;
 }
 
+/* The card carries the row gutter as a bottom margin, so the horizontal and
+   vertical spacing between cards is the same 12px without any row rounding. */
 .guided-masonry > * {
   align-self: start;
+  margin-bottom: var(--guided-gutter);
 }
 
 .guided-text-card {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--guided-gutter);
+  padding: var(--guided-gutter);
   border: var(--field-border);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.62);
@@ -12271,7 +12474,7 @@ html[lang='zh-CN'] body {
 .guided-text-card__media {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--guided-gutter);
 }
 
 /* The template icon and the photos share one height; photos are squares. */
@@ -12287,7 +12490,7 @@ html[lang='zh-CN'] body {
 .guided-text-card__photos {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--guided-cluster);
   min-width: 0;
 }
 
@@ -12299,7 +12502,7 @@ html[lang='zh-CN'] body {
 .guided-text-card__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--guided-cluster);
 }
 
 .guided-text-card__actions .button.is-active {
@@ -12324,7 +12527,7 @@ html[lang='zh-CN'] body {
 
 .guided-text-card__fields {
   display: grid;
-  gap: 8px;
+  gap: var(--guided-gutter);
 }
 
 /* Full-width filled field: the label and the character budget live inside the
@@ -12332,7 +12535,7 @@ html[lang='zh-CN'] body {
 .guided-field {
   display: grid;
   gap: 2px;
-  padding: 6px 10px 5px;
+  padding: 8px 10px;
   border-radius: var(--control-radius);
   border: var(--field-border);
   background: rgba(255, 255, 255, 0.9);

@@ -58,15 +58,19 @@ export const templateSlots = {
   cover: ['hero'],
   essay: ['hero'],
   folio: ['hero'],
+  bleed: ['hero'],
   grid: ['a', 'b', 'c', 'd'],
   diptych: ['left', 'right'],
+  contrast: ['wide', 'lead'],
   panorama: ['top', 'bottom'],
   mosaic: ['lead', 'top', 'bottom'],
   triptych: ['a', 'b', 'c'],
+  band: ['hero', 'left', 'right'],
   plate: ['hero'],
   stack: ['a', 'b'],
   feature: ['lead', 'left', 'right'],
   contact: ['a', 'b', 'c', 'd'],
+  strip: ['lead', 'a', 'b', 'c'],
 };
 const allowedImageFits = new Set(['cover', 'contain']);
 const allowedPageThemes = new Set([

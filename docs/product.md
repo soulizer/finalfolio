@@ -34,11 +34,15 @@ A project (`ProjectState`) contains:
 - `assets` (library items) and ordered `pages`
 - a share record (`enabled`, `id`, `path`, timestamps)
 
-Each page is a template (`cover`, `essay`, `folio`, `grid`, `diptych`,
-`panorama`, `mosaic`, `triptych`, `plate`, `stack`, `feature`, `contact`, or a
-saved custom layout) plus theme, copy, slot assignments and crops. New templates
-follow the same slot/field-capacity contract, so the AI planner, preflight and
-export handle them like the originals.
+Each page is a template (`cover`, `essay`, `folio`, `bleed`, `grid`, `diptych`,
+`contrast`, `panorama`, `mosaic`, `triptych`, `band`, `plate`, `stack`,
+`feature`, `contact`, `strip`, or a saved custom layout) plus theme, copy, slot
+assignments and crops. New templates follow the same slot/field-capacity
+contract, so the AI planner, preflight and export handle them like the
+originals. Every frame gutter on a page resolves from one token
+(`--page-rail-gap`), and every schematic in the picker resolves from its own
+single container token (`--thumb-gap-x/y` in `cqw`), so horizontal and vertical
+spacing match inside a page *and* inside its thumbnail.
 
 Editing rules:
 
@@ -85,8 +89,9 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   for reuse; unused photos do not block Continue, and the footer says how many
   are left. "Arrange the rest" fills everything with the fewest pages.
 - **Copy**: pages flow as a row-major masonry of cards (each keeps its natural
-  height, numbered in reading order) inside a single vertical scroller — no
-  horizontal scrollbar. Focusing a field scrolls it to the middle of the pane.
+  height, numbered in reading order, all separated by the same
+  `--guided-gutter`) inside a single vertical scroller — no horizontal
+  scrollbar. Focusing a field scrolls it to the middle of the pane.
   Every card shows its template icon and square photo thumbnails at one height,
   can swap template/photos again, and carries a status pill (`Not written`,
   `AI draft`, `Edited`) with a left accent once edited. Labels sit to the left

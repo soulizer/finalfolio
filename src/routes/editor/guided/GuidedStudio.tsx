@@ -100,14 +100,17 @@ function MasonryGrid({ children, className }: { children: ReactNode; className?:
     if (!container) {
       return undefined;
     }
-    const row = 8;
+    const row = 1;
     const gap = 12;
     const layout = () => {
       const items = Array.from(container.children) as HTMLElement[];
       items.forEach((item) => {
         item.style.gridRowEnd = 'auto';
         const height = item.getBoundingClientRect().height;
-        const span = Math.max(1, Math.ceil((height + gap) / (row + gap)));
+        // Row-gap is 0 on the container (the card carries a bottom margin), so
+        // a 1px row unit lands the card flush: the gutter is exactly `gap` in
+        // both directions instead of rounding up to the next 8px row.
+        const span = Math.max(1, Math.ceil((height + gap) / row));
         item.style.gridRowEnd = `span ${span}`;
       });
     };

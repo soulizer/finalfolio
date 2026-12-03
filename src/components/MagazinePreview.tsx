@@ -924,14 +924,75 @@ export function MagazinePreview({
           <div className="magazine-contact__title magazine-heading-block">
             {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
             <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            {hasCaption ? <p className="magazine-text magazine-text--caption">{renderText('caption')}</p> : null}
           </div>
           <div className="magazine-contact__lead">{renderSlot('a', { hintLabel: t('Lead frame') })}</div>
           <div className="magazine-contact__small magazine-contact__small--b">{renderSlot('b', { hintLabel: t('Frame B') })}</div>
           <div className="magazine-contact__small magazine-contact__small--c">{renderSlot('c', { hintLabel: t('Frame C') })}</div>
           <div className="magazine-contact__wide">{renderSlot('d', { hintLabel: t('Frame D') })}</div>
-          {hasCaption ? (
-            <footer className="magazine-contact__caption magazine-text magazine-text--caption">{renderText('caption')}</footer>
-          ) : null}
+        </div>
+      ) : null}
+
+      {page.template === 'bleed' ? (
+        <div className="magazine-bleed">
+          <div className="magazine-bleed__visual">{renderSlot('hero', { hintLabel: t('Hero') })}</div>
+          <div className="magazine-bleed__card magazine-heading-block">
+            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            {hasDeck ? <p className="magazine-bleed__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+            {hasCaption ? <p className="magazine-text magazine-text--caption">{renderText('caption')}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {page.template === 'contrast' ? (
+        <div className="magazine-contrast">
+          <div className="magazine-contrast__wide">{renderSlot('wide', { hintLabel: t('Wide frame') })}</div>
+          <div className="magazine-contrast__lead">{renderSlot('lead', { hintLabel: t('Portrait frame') })}</div>
+          <div className="magazine-contrast__copy magazine-heading-block">
+            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            {hasDeck ? <p className="magazine-contrast__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+            {hasBody ? <p className="magazine-contrast__body magazine-text magazine-text--body">{renderText('body')}</p> : null}
+            {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {page.template === 'band' ? (
+        <div className="magazine-band">
+          <div className="magazine-band__hero">{renderSlot('hero', { hintLabel: t('Lead frame') })}</div>
+          <div className="magazine-band__headline">
+            <div className="magazine-heading-block">
+              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            </div>
+            {hasDeck ? <p className="magazine-band__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+          </div>
+          <div className="magazine-band__pair">
+            {renderSlot('left', { hintLabel: t('Left frame') })}
+            {renderSlot('right', { hintLabel: t('Right frame') })}
+          </div>
+          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+        </div>
+      ) : null}
+
+      {page.template === 'strip' ? (
+        <div className="magazine-strip">
+          <div className="magazine-strip__header">
+            <div className="magazine-heading-block">
+              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            </div>
+            {hasDeck ? <p className="magazine-strip__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+          </div>
+          <div className="magazine-strip__hero">{renderSlot('lead', { hintLabel: t('Hero frame') })}</div>
+          <div className="magazine-strip__frames">
+            {renderSlot('a', { hintLabel: t('Frame A') })}
+            {renderSlot('b', { hintLabel: t('Frame B') })}
+            {renderSlot('c', { hintLabel: t('Frame C') })}
+          </div>
+          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
         </div>
       ) : null}
 

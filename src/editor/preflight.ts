@@ -6,15 +6,19 @@ const builtInSlotAreaRatio: Record<string, Record<string, number>> = {
   cover: { hero: 0.44 },
   essay: { hero: 0.38 },
   folio: { hero: 0.52 },
+  bleed: { hero: 0.62 },
   grid: { a: 0.12, b: 0.12, c: 0.12, d: 0.12 },
   diptych: { left: 0.22, right: 0.22 },
+  contrast: { wide: 0.15, lead: 0.15 },
   panorama: { top: 0.17, bottom: 0.17 },
   mosaic: { lead: 0.27, top: 0.11, bottom: 0.11 },
   triptych: { a: 0.15, b: 0.15, c: 0.15 },
+  band: { hero: 0.22, left: 0.09, right: 0.09 },
   plate: { hero: 0.62 },
   stack: { a: 0.32, b: 0.22 },
   feature: { lead: 0.3, left: 0.14, right: 0.14 },
-  contact: { a: 0.2, b: 0.08, c: 0.08, d: 0.12 },
+  contact: { a: 0.13, b: 0.08, c: 0.13, d: 0.06 },
+  strip: { lead: 0.22, a: 0.055, b: 0.055, c: 0.055 },
 };
 
 function getPageTitle(page: PageData, pageIndex: number) {

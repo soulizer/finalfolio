@@ -84,7 +84,7 @@ export function LayoutThumbnail({
                 <TextLines count={1} short />
                 <span className="layout-thumb__line layout-thumb__line--title" />
               </div>
-              <div className="layout-thumb__frames layout-thumb__frames--stagger">
+              <div className="layout-thumb__frames layout-thumb__frames--2x2">
                 <ImageBlock />
                 <ImageBlock />
                 <ImageBlock />
@@ -218,21 +218,81 @@ export function LayoutThumbnail({
           ) : null}
 
           {templateId === 'contact' ? (
-            <>
-              <div className="layout-thumb__row layout-thumb__row--split">
+            <div className="layout-thumb__columns">
+              <div className="layout-thumb__frames layout-thumb__frames--rows">
                 <ImageBlock />
-                <div className="layout-thumb__stack layout-thumb__stack--tight">
-                  <span className="layout-thumb__line layout-thumb__line--title" />
-                  <div className="layout-thumb__frames layout-thumb__frames--rows">
-                    <ImageBlock />
-                    <ImageBlock />
-                  </div>
+                <ImageBlock />
+              </div>
+              <div className="layout-thumb__stack">
+                <span className="layout-thumb__line layout-thumb__line--title" />
+                <TextLines count={1} short />
+                <div className="layout-thumb__frames layout-thumb__frames--rows">
+                  <ImageBlock />
+                  <ImageBlock />
                 </div>
               </div>
+            </div>
+          ) : null}
+
+          {templateId === 'bleed' ? (
+            <>
+              <ImageBlock />
+              <span className="layout-thumb__card">
+                <TextLines count={1} short />
+                <span className="layout-thumb__line layout-thumb__line--title" />
+                <TextLines count={1} short />
+              </span>
+            </>
+          ) : null}
+
+          {templateId === 'contrast' ? (
+            <>
+              <ImageBlock />
               <div className="layout-thumb__row layout-thumb__row--split">
                 <ImageBlock />
-                <TextLines count={2} />
+                <div className="layout-thumb__stack">
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                  <TextLines count={2} />
+                  <TextLines count={3} />
+                </div>
               </div>
+            </>
+          ) : null}
+
+          {templateId === 'band' ? (
+            <>
+              <ImageBlock />
+              <div className="layout-thumb__row">
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <TextLines count={1} short />
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                </div>
+                <TextLines count={2} short />
+              </div>
+              <div className="layout-thumb__frames layout-thumb__frames--2">
+                <ImageBlock />
+                <ImageBlock />
+              </div>
+              <TextLines count={1} short />
+            </>
+          ) : null}
+
+          {templateId === 'strip' ? (
+            <>
+              <div className="layout-thumb__row">
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <TextLines count={1} short />
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                </div>
+                <TextLines count={2} short />
+              </div>
+              <ImageBlock />
+              <div className="layout-thumb__frames layout-thumb__frames--3">
+                <ImageBlock />
+                <ImageBlock />
+                <ImageBlock />
+              </div>
+              <TextLines count={1} short />
             </>
           ) : null}
 

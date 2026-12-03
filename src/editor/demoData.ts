@@ -367,6 +367,13 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     description: 'A large image page with a slim editorial header and caption band.',
     slots: ['hero'],
   },
+  bleed: {
+    label: 'Bleed',
+    summary: 'Photo + paper card',
+    useCase: 'Immersive single photo',
+    description: 'A photo filling the page with a solid paper card holding the kicker, title and caption.',
+    slots: ['hero'],
+  },
   grid: {
     label: 'Grid',
     summary: 'Four-up rhythm',
@@ -380,6 +387,13 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     useCase: 'Two-image transitions',
     description: 'Two balanced frames for comparison, transitions, or a quieter ending.',
     slots: ['left', 'right'],
+  },
+  contrast: {
+    label: 'Contrast',
+    summary: 'Wide over tall',
+    useCase: 'Landscape with a portrait',
+    description: 'A wide frame across the top with a portrait frame and the copy sitting beneath it.',
+    slots: ['wide', 'lead'],
   },
   panorama: {
     label: 'Panorama',
@@ -401,6 +415,13 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     useCase: 'Portrait series',
     description: 'Three tall frames with a restrained editorial rail for portrait runs and repeated subjects.',
     slots: ['a', 'b', 'c'],
+  },
+  band: {
+    label: 'Band',
+    summary: 'Headline between frames',
+    useCase: 'Story with a mid-page beat',
+    description: 'A wide frame on top, the headline band in the middle, then two supporting frames below.',
+    slots: ['hero', 'left', 'right'],
   },
   plate: {
     label: 'Plate',
@@ -425,10 +446,17 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
   },
   contact: {
     label: 'Stagger',
-    summary: 'Staggered frames',
+    summary: 'Stepped frames',
     useCase: 'Offset four-up',
-    description: 'Four frames on a diagonal stagger, so the page reads as a sequence rather than a grid.',
+    description: 'Two columns of frames that step past each other, with the title in the notch at the top right.',
     slots: ['a', 'b', 'c', 'd'],
+  },
+  strip: {
+    label: 'Strip',
+    summary: 'Hero plus three',
+    useCase: 'Four frames in a run',
+    description: 'The headline on top, one wide hero frame, then three frames running across the page.',
+    slots: ['lead', 'a', 'b', 'c'],
   },
   custom: {
     label: 'Custom',
@@ -444,14 +472,18 @@ export const templateOrder: TemplateId[] = [
   'essay',
   'folio',
   'grid',
+  'bleed',
   'diptych',
+  'contrast',
   'panorama',
   'mosaic',
   'triptych',
+  'band',
   'plate',
   'stack',
   'feature',
   'contact',
+  'strip',
   'custom',
 ];
 
@@ -478,12 +510,22 @@ const templateFieldSupport: Record<
     deck: true,
     body: false,
   },
+  bleed: {
+    kicker: true,
+    deck: true,
+    body: false,
+  },
   grid: {
     kicker: true,
     deck: false,
     body: true,
   },
   diptych: {
+    kicker: true,
+    deck: true,
+    body: true,
+  },
+  contrast: {
     kicker: true,
     deck: true,
     body: true,
@@ -503,6 +545,11 @@ const templateFieldSupport: Record<
     deck: true,
     body: true,
   },
+  band: {
+    kicker: true,
+    deck: true,
+    body: false,
+  },
   plate: {
     kicker: true,
     deck: false,
@@ -521,6 +568,11 @@ const templateFieldSupport: Record<
   contact: {
     kicker: true,
     deck: false,
+    body: false,
+  },
+  strip: {
+    kicker: true,
+    deck: true,
     body: false,
   },
   custom: {
@@ -576,6 +628,13 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
     body: '',
     caption: 'Folio pages are useful for anchors, transitions, and chapter beats.',
   },
+  bleed: {
+    kicker: 'Full page',
+    title: 'Let one frame run to the edge',
+    deck: 'A solid card keeps the copy readable over a busy photograph.',
+    body: '',
+    caption: 'The card holds the kicker, title and caption.',
+  },
   grid: {
     kicker: 'Sequence',
     title: 'Build the interior rhythm',
@@ -597,6 +656,13 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
     body: '',
     caption: 'Wide frames stay fixed; adjust fit and crop independently per slot.',
   },
+  contrast: {
+    kicker: 'Landscape and portrait',
+    title: 'One wide frame over one tall frame',
+    deck: 'The wide frame opens the page; the portrait frame and the copy sit beneath it.',
+    body: 'Write the note that belongs beside the portrait frame.',
+    caption: 'A wide frame above, a tall frame below.',
+  },
   mosaic: {
     kicker: 'Composition',
     title: 'Lead image with two details',
@@ -610,6 +676,13 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
     deck: 'Triptychs keep repeated subjects or portrait runs evenly paced beside a narrow editorial rail.',
     body: '',
     caption: 'The first three assigned images stay in order when applying this preset.',
+  },
+  band: {
+    kicker: 'Story',
+    title: 'Put the headline between the frames',
+    deck: 'One wide frame, the headline, then two supporting frames.',
+    body: '',
+    caption: 'The two frames below answer the frame above.',
   },
   plate: {
     kicker: 'Plate',
@@ -638,6 +711,13 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
     deck: '',
     body: '',
     caption: 'Four equal frames.',
+  },
+  strip: {
+    kicker: 'Run',
+    title: 'One hero frame, then three',
+    deck: 'The headline sits above the hero frame; the three frames run across the page below.',
+    body: '',
+    caption: 'Three frames carry the sequence on.',
   },
   custom: {
     kicker: 'Custom layout',
