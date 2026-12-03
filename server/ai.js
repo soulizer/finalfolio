@@ -24,7 +24,7 @@ const AI_IDLE_TIMEOUT_MS = 60_000;
 const AI_SLOW_PROVIDER_HEDGE_MS = 100_000;
 // Hard ceiling for one whole generation (client polls for 5 minutes).
 const AI_TOTAL_BUDGET_MS = 280_000;
-const AI_PAGE_TEMPLATES = new Set(['cover', 'essay', 'folio', 'bleed', 'grid', 'diptych', 'contrast', 'panorama', 'mosaic', 'triptych', 'band', 'plate', 'stack', 'feature', 'contact', 'strip']);
+const AI_PAGE_TEMPLATES = new Set(['cover', 'essay', 'folio', 'bleed', 'grid', 'diptych', 'contrast', 'panorama', 'mosaic', 'triptych', 'band', 'plate', 'stack', 'feature', 'contact', 'strip', 'quintet', 'hexa']);
 const AI_PAGE_CAPACITY = {
   cover: 1,
   essay: 1,
@@ -42,6 +42,8 @@ const AI_PAGE_CAPACITY = {
   feature: 3,
   contact: 4,
   strip: 4,
+  quintet: 5,
+  hexa: 6,
 };
 
 // Paper colours used by the client. A model that ignores the enum and emits a
@@ -185,10 +187,10 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   contact: {
     frames: [
-      { slot: 'a', aspect: 0.83 },
-      { slot: 'b', aspect: 0.83 },
-      { slot: 'c', aspect: 0.83 },
-      { slot: 'd', aspect: 0.83 },
+      { slot: 'a', aspect: 1.0 },
+      { slot: 'b', aspect: 0.62 },
+      { slot: 'c', aspect: 0.62 },
+      { slot: 'd', aspect: 1.0 },
     ],
     text: { kicker: 8, title: 14, deck: 0, caption: 16, body: 0 },
   },
@@ -200,6 +202,27 @@ const AI_TEMPLATE_BLUEPRINT = {
       { slot: 'c', aspect: 0.6 },
     ],
     text: { kicker: 10, title: 16, deck: 40, caption: 22, body: 0 },
+  },
+  quintet: {
+    frames: [
+      { slot: 'a', aspect: 0.8 },
+      { slot: 'b', aspect: 0.8 },
+      { slot: 'c', aspect: 0.51 },
+      { slot: 'd', aspect: 0.51 },
+      { slot: 'e', aspect: 0.51 },
+    ],
+    text: { kicker: 10, title: 16, deck: 34, caption: 22, body: 0 },
+  },
+  hexa: {
+    frames: [
+      { slot: 'a', aspect: 0.52 },
+      { slot: 'b', aspect: 0.52 },
+      { slot: 'c', aspect: 0.52 },
+      { slot: 'd', aspect: 0.52 },
+      { slot: 'e', aspect: 0.52 },
+      { slot: 'f', aspect: 0.52 },
+    ],
+    text: { kicker: 10, title: 16, deck: 34, caption: 22, body: 0 },
   },
 };
 
@@ -242,7 +265,7 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
       "frameRadius": 14,
       "pages": [
         {
-          "template": "cover|essay|folio|bleed|grid|diptych|contrast|panorama|mosaic|triptych|band|plate|stack|feature|contact|strip",
+          "template": "cover|essay|folio|bleed|grid|diptych|contrast|panorama|mosaic|triptych|band|plate|stack|feature|contact|strip|quintet|hexa",
           "theme": "warm-beige|butter-cream|pale-blue|sea-glass|pure-white|light-gray|sandstone|sage-mist|dusty-rose|pearl-blush",
           "kicker": "引题",
           "title": "标题",
@@ -264,7 +287,7 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
 2. 每套方案必须是偶数页：4-10 页；照片超过 24 张时可扩展到 12-16 页，优先保证每张照片落在合适的版式里。第一页用 cover 或 folio 开场，最后一页安静收束。
 3. 页数必须是偶数，方便双页翻页；不要输出奇数页方案。
 4. 每个页面只使用上面列出的 template。每个 template 的图片数量必须匹配：
-   cover=1, essay=1, folio=1, bleed=1, grid=4, diptych=2, contrast=2, panorama=2, mosaic=3, triptych=3, band=3, plate=1, stack=2, feature=3, contact=4, strip=4。
+   cover=1, essay=1, folio=1, bleed=1, grid=4, diptych=2, contrast=2, panorama=2, mosaic=3, triptych=3, band=3, plate=1, stack=2, feature=3, contact=4, strip=4, quintet=5, hexa=6。
 5. 每页必须用 frames 数组覆盖该模板的全部画框；slot 必须来自模板蓝图，assetIndex 使用上传顺序的编号，不能越界。尽量让每张照片至少出现一次，但不要为了用完而重复堆砌。
 6. 主图放在 cover、folio、plate、bleed、band hero、strip lead、feature 的 lead 或 mosaic 的 lead 等大幅页面；次图、细节图放在 grid、contact、diptych、triptych、panorama、stack、strip 三联。
 7. 每页只填写该版式需要的文字；没有导语或正文时用空字符串。文字使用中文，简洁、有编辑感，不要空泛营销语。每一页的 title 必须是针对该页照片、版式和叙事位置写的具体短标题，不能为空，也不能复用模板默认句（例如「构建内页节奏」「给一张图整页」）。所有文字都必须写照片里的具体内容；严禁描述排版、版式、页数、照片数量或编辑流程，禁止出现「这一页」「先……再……」「接下来」「几张照片」这类元叙述。
@@ -297,6 +320,8 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 - feature（3 图，主图+两张小图）：引题 ≤10，标题 ≤16，导语 ≤34，图注 ≤22；不用正文。
 - contact（4 图，错落阶梯）：引题 ≤8，标题 ≤14，图注 ≤16；不用导语和正文。标题和图注放在右上角的空位里。
 - strip（4 图，主图+三联条带）：引题 ≤10，标题 ≤16，导语 ≤40，图注 ≤22；不用正文。标题在最上方，主图居中，三张小图横排在下。
+- quintet（5 图，两上三下）：引题 ≤10，标题 ≤16，导语 ≤34，图注 ≤22；不用正文。上排两张较宽，下排三张竖图，标题带在页首、图注在页脚。
+- hexa（6 图，六格联系表）：引题 ≤10，标题 ≤16，导语 ≤34，图注 ≤22；不用正文。三列两行等大，标题带在页首、图注在页脚。
 某一页不使用某字段时，请输出空字符串，不要省略键。
 
 【画框形状与选图】
@@ -311,11 +336,13 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 - plate：一张接近 4:5 的大图铺满页面，文字压在图下方；选最有力量、主体完整的画面，不要选杂乱背景的细节图。
 - stack：上方一条全宽横框（约 2:1），下方一条较窄的横框靠左错位，右侧留给导语与正文；适合同一场景的远近距离或前后时序。
 - feature：一张横向主图（约 3:2）+ 两张接近方形的小图；主图承担叙事，两张小图补充细节。
-- contact：四张等大的近方形图（约 0.83）分左右两列，右列整体下移一格形成阶梯；标题放在页面顶部，图注放进左列下方空出的位置。两列宽度必须相同，不要一大一小，也不要当规整四格。
+- contact：四张图分左右两列，上下边缘对齐：左列上方是正方形（约 1.0）、下方是竖长方形（约 0.62），右列相反——上方竖长方形、下方正方形。标题与图注都在页面顶部一行。两列宽度必须相同，不要一大一小，也不要当规整四格。
 - bleed：一整张照片铺满页面，文字全部落在左下角的不透明纸卡里；选画面本身有安静区域、压上纸卡也不心疼主体的照片。
 - contrast：上方一条宽幅横图（约 2:1），下方左侧一张竖图（约 0.5），右侧是文字区；适合同一组里一横一竖两张主力照片。
 - band：上方一条宽幅横图，中间是标题带，下方两张接近方形的小图；适合「远景—主题—细节」的叙事。
 - strip：标题在最上，接着一条宽幅主图，最下三张竖图并排横跑；适合一组有连续节奏的细节或同一主体的三个角度。
+- quintet：上排两张近方形的宽图（约 0.8），下排三张竖图（约 0.51）；适合一组中等规模的照片，既要有主角也要有细节。
+- hexa：六张等大的竖图（约 0.52）排成三列两行，像一张安静的联系表；适合同一主题的六个角度或连续状态。
 
 【页面文字必须贴合本页图片】
 1. 每一页的 title、deck、body、caption 只能描述该页 assetIndexes 指向的照片，不能把别的照片的物种、人物、地点或情节写进来。
@@ -334,8 +361,8 @@ ${JSON.stringify(AI_TEMPLATE_BLUEPRINT)}
 - 每页必须返回 frames 数组，按该模板的全部 slot 逐一给出对象：{"slot":"...","assetIndex":0,"crop":{"x":50,"y":50,"scale":1}}。不要再用 assetIndexes。
 - 细长画框：essay≈0.38、diptych≈0.4、triptych≈0.25、mosaic lead≈0.48、contrast lead≈0.53、strip 三联≈0.6。不要把横向主体硬塞进去；如果必须使用，请选择主体本身竖向、或主体可被完整容纳的照片，并用 crop 把主体放在可见区域。
 - 横向画框：panorama≈1.63、contrast wide≈2.15、band hero≈1.51、strip lead≈1.44、stack 上框≈1.35。不要把竖向主体硬塞进去，除非主体在横向裁切后仍完整、可读。
-- 竖向窄画框：contrast lead≈0.53、strip 三联≈0.6。适合竖构图或可居中裁切的主体。
-- 近方形/竖向画框：cover≈0.82、folio≈0.8、grid≈0.82、mosaic support≈0.84、feature 两小图≈1.01、contact 四图≈0.83，适合大多数照片。
+- 竖向窄画框：contrast lead≈0.53、strip 三联≈0.6、quintet 下排≈0.51、hexa 六格≈0.52。适合竖构图或可居中裁切的主体。
+- 近方形/竖向画框：cover≈0.82、folio≈0.8、grid≈0.82、mosaic support≈0.84、feature 两小图≈1.01、contact 上下两方图≈1.0，适合大多数照片。
 - crop.x / crop.y 是裁剪中心在原图中的百分比（0 最左/最上，50 居中，100 最右/最下）；crop.scale 是相对 cover 基准的放大倍数，通常 1–2，任何时候不得超过 4。根据缩略图或档案中的主体框位置设置 x/y，让主体完整留在画框内。
 - 每页文字必须能放进对应模板的 text 容量；宁可短，不要顶满。没有该字段时输出空字符串。
 
@@ -598,7 +625,7 @@ function validatePlanBundle(parsed, images = []) {
       if (!AI_PAGE_TEMPLATES.has(template)) {
         throw new PlanValidationError(
           `Plan ${planIndex + 1} used an unknown page template: ${String(page?.template ?? '').slice(0, 20)}.`,
-          `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 template「${String(page?.template ?? '').slice(0, 20)}」不在允许列表 cover|essay|folio|bleed|grid|diptych|contrast|panorama|mosaic|triptych|band|plate|stack|feature|contact|strip 内。`,
+          `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 template「${String(page?.template ?? '').slice(0, 20)}」不在允许列表 cover|essay|folio|bleed|grid|diptych|contrast|panorama|mosaic|triptych|band|plate|stack|feature|contact|strip|quintet|hexa 内。`,
         );
       }
       const blueprint = AI_TEMPLATE_BLUEPRINT[template];
@@ -1553,7 +1580,7 @@ function recoverChatContent(raw) {
               content:
                 `你上一条回复无法使用：${invalid.detail}\n` +
                 '请重新输出一份完整、严格符合系统要求的 JSON：必须包含非空 plans 数组，' +
-                '每页 template 只能在 cover|essay|folio|bleed|grid|diptych|contrast|panorama|mosaic|triptych|band|plate|stack|feature|contact|strip 中选择，' +
+                '每页 template 只能在 cover|essay|folio|bleed|grid|diptych|contrast|panorama|mosaic|triptych|band|plate|stack|feature|contact|strip|quintet|hexa 中选择，' +
                 'theme 只能使用给定纸色，assetIndexes 必须是数组。只输出 JSON 本身，不要 Markdown，不要解释。',
             },
           ],

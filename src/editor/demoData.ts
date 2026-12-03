@@ -448,7 +448,7 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     label: 'Stagger',
     summary: 'Stepped frames',
     useCase: 'Offset four-up',
-    description: 'Two equal columns of frames that step past each other, with the caption tucked under the left column.',
+    description: 'Two equal columns that line up at top and bottom: a square faces a tall frame, so the split steps without breaking the page edge.',
     slots: ['a', 'b', 'c', 'd'],
   },
   strip: {
@@ -457,6 +457,20 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     useCase: 'Four frames in a run',
     description: 'The headline on top, one wide hero frame, then three frames running across the page.',
     slots: ['lead', 'a', 'b', 'c'],
+  },
+  quintet: {
+    label: 'Quintet',
+    summary: 'Two over three',
+    useCase: 'Five frames',
+    description: 'Two wide frames over three across the page, under a slim header and caption band.',
+    slots: ['a', 'b', 'c', 'd', 'e'],
+  },
+  hexa: {
+    label: 'Hexa',
+    summary: 'Six-up sheet',
+    useCase: 'Six frames',
+    description: 'Six equal frames in three columns and two rows, under a slim header and caption band.',
+    slots: ['a', 'b', 'c', 'd', 'e', 'f'],
   },
   custom: {
     label: 'Custom',
@@ -484,6 +498,8 @@ export const templateOrder: TemplateId[] = [
   'feature',
   'contact',
   'strip',
+  'quintet',
+  'hexa',
   'custom',
 ];
 
@@ -571,6 +587,16 @@ const templateFieldSupport: Record<
     body: false,
   },
   strip: {
+    kicker: true,
+    deck: true,
+    body: false,
+  },
+  quintet: {
+    kicker: true,
+    deck: true,
+    body: false,
+  },
+  hexa: {
     kicker: true,
     deck: true,
     body: false,
@@ -718,6 +744,20 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
     deck: 'The headline sits above the hero frame; the three frames run across the page below.',
     body: '',
     caption: 'Three frames carry the sequence on.',
+  },
+  quintet: {
+    kicker: 'Set',
+    title: 'Five frames, one page',
+    deck: 'Two wide frames lead, three carry the details below.',
+    body: '',
+    caption: 'Five frames keep the series moving.',
+  },
+  hexa: {
+    kicker: 'Sheet',
+    title: 'Six frames, one rhythm',
+    deck: 'A quiet three-by-two sheet for a compact set.',
+    body: '',
+    caption: 'Six equal frames.',
   },
   custom: {
     kicker: 'Custom layout',

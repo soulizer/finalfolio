@@ -36,7 +36,8 @@ A project (`ProjectState`) contains:
 
 Each page is a template (`cover`, `essay`, `folio`, `bleed`, `grid`, `diptych`,
 `contrast`, `panorama`, `mosaic`, `triptych`, `band`, `plate`, `stack`,
-`feature`, `contact`, `strip`, or a saved custom layout) plus theme, copy, slot
+`feature`, `contact`, `strip`, `quintet`, `hexa`, or a saved custom layout)
+plus theme, copy, slot
 assignments and crops. New templates follow the same slot/field-capacity
 contract, so the AI planner, preflight and export handle them like the
 originals. Every frame gutter on a page resolves from one token
@@ -44,11 +45,21 @@ originals. Every frame gutter on a page resolves from one token
 single container token (`--thumb-gap-x/y` in `cqw`), so horizontal and vertical
 spacing match inside a page *and* inside its thumbnail.
 
+Layout choice is a focused dialog rather than a permanent panel: the selected
+page in the sequence (or the small chip on the stage) opens the picker, which
+filters by photo count, previews every built-in or saved layout, and commits
+with **Insert above**, **Insert below** or **Replace this page**. Project
+templates live in the same place — one **Project templates** button on the
+project panel opens the starter packs — and the share link sits with the
+project, with regenerate/disable folded into a `…` menu.
+
 Copy sits in at most two bands per page — a header (kicker/title, deck on the
 right) and a footer caption band — instead of floating beside individual
-frames. Stagger (`contact`) is four equal frames in two columns with the right
-column stepping down one track and the caption tucked into the notch under the
-left column; Mosaic, Band and Stack follow the same two-band rule.
+frames. Stagger (`contact`) is four equal frames in two columns whose tops and
+bottoms line up, split at opposite heights (a square facing a tall frame) so the
+run steps without breaking the page edge; Quintet (`quintet`) is two wide
+frames over three, and Hexa (`hexa`) is a six-up three-by-two sheet. Mosaic,
+Band and Stack follow the same two-band rule.
 
 Editing rules:
 

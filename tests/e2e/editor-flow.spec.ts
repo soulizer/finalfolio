@@ -56,8 +56,9 @@ test('upload, save, reopen, share, and export the editor flow', async ({ page })
 
   await page.reload();
   await expect(projectTitleInput).toHaveValue(title);
-  await expect(page.getByRole('button', { name: 'Open shared' })).toBeVisible();
   const publicShareUrl = await page.getByLabel('Share link').inputValue();
+  await page.getByLabel('More share actions').click();
+  await expect(page.getByRole('menuitem', { name: 'Open shared' })).toBeVisible();
   expect(publicShareUrl).toContain('/project/');
 
   const editorPageClasses = await page.locator('.magazine-sheet--editor .magazine-page').first().getAttribute('class');

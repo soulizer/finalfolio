@@ -162,14 +162,19 @@ test('a large photo selection stays responsive and auto-arranges', async ({ page
 
 test('the layout picker filters by photo count', async ({ page }) => {
   await signIn(page, '/editor');
-  const filter = page.getByRole('group', { name: 'Filter layouts by photo count' });
+  await page.getByRole('button', { name: 'Layout', exact: true }).first().click();
+  const picker = page.locator('.layout-picker-dialog');
+  await expect(picker).toBeVisible();
+  const filter = picker.getByRole('group', { name: 'Filter layouts by photo count' });
   await expect(filter).toBeVisible();
 
   await filter.getByRole('button', { name: '2 photos' }).click();
-  const cards = page.locator('.editor-panel--layout .layout-card');
-  await expect(cards.filter({ hasText: 'Diptych' })).toHaveCount(1);
-  await expect(cards.filter({ hasText: 'Grid' })).toHaveCount(0);
+  const names = picker.locator('.layout-card__name');
+  await expect(names.filter({ hasText: /^Diptych$/ })).toHaveCount(1);
+  await expect(names.filter({ hasText: /^Grid$/ })).toHaveCount(0);
 
   await filter.getByRole('button', { name: 'All layouts' }).click();
-  await expect(cards.filter({ hasText: 'Grid' })).toHaveCount(1);
+  await expect(names.filter({ hasText: /^Grid$/ })).toHaveCount(1);
+  await expect(names.filter({ hasText: /^Quintet$/ })).toHaveCount(1);
+  await expect(names.filter({ hasText: /^Hexa$/ })).toHaveCount(1);
 });

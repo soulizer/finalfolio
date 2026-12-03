@@ -71,6 +71,8 @@ export const templateSlots = {
   feature: ['lead', 'left', 'right'],
   contact: ['a', 'b', 'c', 'd'],
   strip: ['lead', 'a', 'b', 'c'],
+  quintet: ['a', 'b', 'c', 'd', 'e'],
+  hexa: ['a', 'b', 'c', 'd', 'e', 'f'],
 };
 const allowedImageFits = new Set(['cover', 'contain']);
 const allowedPageThemes = new Set([

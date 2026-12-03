@@ -17,8 +17,10 @@ const builtInSlotAreaRatio: Record<string, Record<string, number>> = {
   plate: { hero: 0.62 },
   stack: { a: 0.37, b: 0.16 },
   feature: { lead: 0.3, left: 0.14, right: 0.14 },
-  contact: { a: 0.145, b: 0.145, c: 0.145, d: 0.145 },
+  contact: { a: 0.12, b: 0.195, c: 0.195, d: 0.12 },
   strip: { lead: 0.22, a: 0.055, b: 0.055, c: 0.055 },
+  quintet: { a: 0.15, b: 0.15, c: 0.1, d: 0.1, e: 0.1 },
+  hexa: { a: 0.1, b: 0.1, c: 0.1, d: 0.1, e: 0.1, f: 0.1 },
 };
 
 function getPageTitle(page: PageData, pageIndex: number) {

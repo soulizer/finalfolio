@@ -3851,6 +3851,8 @@ a:focus-visible {
 .magazine-feature,
 .magazine-contact,
 .magazine-strip,
+.magazine-quintet,
+.magazine-hexa,
 .magazine-custom {
   height: 100%;
   min-height: 0;
@@ -3974,6 +3976,10 @@ a:focus-visible {
   padding: 9mm 8mm 8mm;
   color: #ffffff;
   background: linear-gradient(180deg, rgba(17, 17, 17, 0) 0%, rgba(17, 17, 17, 0.68) 100%);
+  /* The frame below is rounded; a square-cornered band would poke past it at
+     the bottom edge and read as a stray translucent layer. */
+  border-bottom-left-radius: var(--page-frame-radius);
+  border-bottom-right-radius: var(--page-frame-radius);
 }
 
 .magazine-plate__copy .magazine-kicker,
@@ -4070,19 +4076,37 @@ a:focus-visible {
 
 .magazine-contact__header {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+  gap: var(--page-rail-gap);
   min-width: 0;
 }
 
-/* Stagger: four equal frames in two columns, the right column stepping down
-   one track so the page reads as a run instead of a grid. The caption drops
-   into the notch the step leaves under the left column. */
+/* Stagger: two equal columns whose tops and bottoms line up, split at
+   different heights — a square in one column faces a rectangle in the other,
+   so the run steps without breaking the page edge. The caption sits beside the
+   title in the header band. */
 .magazine-contact__frames {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: repeat(13, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--page-rail-gap);
   min-height: 0;
+  min-width: 0;
+}
+
+.magazine-contact__col {
+  display: grid;
+  gap: var(--page-rail-gap);
+  min-height: 0;
+  min-width: 0;
+}
+
+.magazine-contact__col--left {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.magazine-contact__col--right {
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .magazine-contact__cell {
@@ -4090,30 +4114,17 @@ a:focus-visible {
   min-width: 0;
 }
 
-.magazine-contact__cell--a {
-  grid-column: 1 / 7;
-  grid-row: 1 / 7;
-}
-
-.magazine-contact__cell--c {
-  grid-column: 1 / 7;
-  grid-row: 7 / 13;
-}
-
-.magazine-contact__cell--b {
-  grid-column: 7 / 13;
-  grid-row: 2 / 8;
-}
-
+/* The square frames are as tall as their column, so the two split points sit
+   at opposite ends of the page block. */
+.magazine-contact__cell--a,
 .magazine-contact__cell--d {
-  grid-column: 7 / 13;
-  grid-row: 8 / 14;
+  aspect-ratio: 1;
 }
 
 .magazine-contact__caption {
-  grid-column: 1 / 7;
-  grid-row: 13 / 14;
-  align-self: center;
+  max-width: 34mm;
+  justify-self: end;
+  text-align: right;
   overflow: hidden;
 }
 
@@ -4260,6 +4271,59 @@ a:focus-visible {
   min-height: 0;
 }
 
+/* Quintet: two wide frames over three, under a header and caption band. */
+.magazine-quintet {
+  display: grid;
+  grid-template-rows: auto minmax(0, 0.98fr) minmax(0, 1fr) auto;
+  gap: var(--page-rail-gap);
+}
+
+.magazine-quintet__header,
+.magazine-hexa__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--page-rail-gap);
+}
+
+.magazine-quintet__deck,
+.magazine-hexa__deck {
+  margin: 0;
+  max-width: 58mm;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--page-muted);
+}
+
+.magazine-quintet__top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--page-rail-gap);
+  min-height: 0;
+}
+
+.magazine-quintet__bottom {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--page-rail-gap);
+  min-height: 0;
+}
+
+/* Hexa: six equal frames, three across by two down. */
+.magazine-hexa {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--page-rail-gap);
+}
+
+.magazine-hexa__frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--page-rail-gap);
+  min-height: 0;
+}
+
 .magazine-triptych,
 .magazine-custom {
   grid-template-rows: minmax(0, 1fr);
@@ -4328,8 +4392,6 @@ a:focus-visible {
 
 .magazine-triptych__footer {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding-top: calc(var(--page-rail-gap) - 1mm);
-  border-top: 1px solid var(--page-line);
 }
 
 .magazine-triptych__footer--compact {
@@ -4564,7 +4626,10 @@ button.asset-frame {
 .magazine-band__pair,
 .magazine-strip__hero,
 .magazine-strip__frames,
-.magazine-mosaic__support {
+.magazine-mosaic__support,
+.magazine-quintet__top,
+.magazine-quintet__bottom,
+.magazine-hexa__frames {
   min-height: 0;
 }
 
@@ -4589,7 +4654,10 @@ button.asset-frame {
 .magazine-feature__pair .asset-frame,
 .magazine-contact__cell .asset-frame,
 .magazine-strip__hero .asset-frame,
-.magazine-strip__frames .asset-frame {
+.magazine-strip__frames .asset-frame,
+.magazine-quintet__top .asset-frame,
+.magazine-quintet__bottom .asset-frame,
+.magazine-hexa__frames .asset-frame {
   height: 100%;
   min-height: 0;
 }
@@ -8215,6 +8283,14 @@ html[lang='zh-CN'] .admin-stat-card strong {
   grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr) auto;
 }
 
+.layout-thumb--quintet .layout-thumb__inner {
+  grid-template-rows: auto minmax(0, 0.98fr) minmax(0, 1fr) auto;
+}
+
+.layout-thumb--hexa .layout-thumb__inner {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
 .layout-thumb--essay .layout-thumb__inner {
   grid-template-columns: 1.04fr 0.82fr;
   grid-template-rows: minmax(0, 1fr);
@@ -8261,8 +8337,8 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .layout-thumb__image svg {
   width: 34%;
-  max-width: 22px;
-  min-width: 10px;
+  max-width: 13cqw;
+  min-width: 6cqw;
   height: auto;
   fill: rgba(17, 17, 17, 0.18);
 }
@@ -8284,7 +8360,7 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .layout-thumb__text {
   display: grid;
-  gap: 2px;
+  gap: var(--thumb-gap-y);
   align-content: start;
 }
 
@@ -8294,17 +8370,18 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .layout-thumb__line {
   display: block;
-  height: 1.5px;
+  /* Copy reads as a block, not a hairline: same rhythm as the frames. */
+  height: 2.7cqw;
   width: 100%;
   border-radius: 1px;
-  background: rgba(17, 17, 17, 0.18);
+  background: rgba(17, 17, 17, 0.16);
 }
 
 .layout-thumb__line--title {
-  height: 3px;
+  height: 4.4cqw;
   width: 78%;
   border-radius: 1px;
-  background: rgba(17, 17, 17, 0.36);
+  background: rgba(17, 17, 17, 0.34);
 }
 
 .layout-thumb__line--title.is-short {
@@ -8313,11 +8390,21 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .layout-thumb__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* Schematic copy is empty, so an `auto` column has no intrinsic width and
+     collapses to zero. Give the aside a share of the row instead. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.4fr);
   align-items: start;
   column-gap: var(--thumb-gap-x);
   min-height: 0;
   overflow: hidden;
+}
+
+.layout-thumb__row--aside-mid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr);
+}
+
+.layout-thumb__row--aside-wide {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr);
 }
 
 .layout-thumb--triptych .layout-thumb__row {
@@ -8340,6 +8427,11 @@ html[lang='zh-CN'] .admin-stat-card strong {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.layout-thumb__frames--6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
 .layout-thumb__frames--2x2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -8354,7 +8446,7 @@ html[lang='zh-CN'] .admin-stat-card strong {
   align-items: stretch;
 }
 
-/* Two equal columns, the right one stepping down — mirrors the real page. */
+/* Two equal columns split at opposite heights — mirrors the real page. */
 .layout-thumb__step {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8363,13 +8455,22 @@ html[lang='zh-CN'] .admin-stat-card strong {
   min-width: 0;
 }
 
-.layout-thumb__step > .layout-thumb__frames,
 .layout-thumb__step__col {
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  display: grid;
+  row-gap: var(--thumb-gap-y);
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
-.layout-thumb__step__col {
-  margin-top: 9%;
+.layout-thumb__step__col--flip {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.layout-thumb__image--square {
+  aspect-ratio: 1;
+  /* Without this the stretch alignment wins over the ratio and the square
+     grows to the row instead of to its width. */
+  align-self: start;
 }
 
 .layout-thumb__columns {
@@ -8387,7 +8488,7 @@ html[lang='zh-CN'] .admin-stat-card strong {
   bottom: 0;
   width: 66%;
   display: grid;
-  gap: 3px;
+  gap: var(--thumb-gap-y);
   padding: 5% 6%;
   background: #ffffff;
   border: 1px solid rgba(17, 17, 17, 0.09);
@@ -10774,10 +10875,20 @@ html[lang='zh-CN'] body {
   border-color: rgba(17, 17, 17, 0.26);
 }
 
-/* Selection is communicated by the check badge alone. Heavy ink outlines and
-   inset rings overpower the photo and read as a crop, not a selection. */
+/* Selection is the check badge plus a light ink veil over the photo: the badge
+   alone disappears against pale images, while heavy outlines and inset rings
+   overpower the photo and read as a crop, not a selection. */
 .ai-library-item.is-selected {
   background: #fff;
+}
+
+.ai-library-item.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(17, 17, 17, 0.16);
+  pointer-events: none;
 }
 
 .ai-library-item.is-selected img {
@@ -10799,6 +10910,7 @@ html[lang='zh-CN'] body {
 .ai-library-item__name {
   position: absolute;
   inset: auto 0 0;
+  z-index: 2;
   padding: 4px 5px;
   background: linear-gradient(180deg, rgba(17, 17, 17, 0), rgba(17, 17, 17, 0.68));
   color: #fff;
@@ -12023,26 +12135,30 @@ html[lang='zh-CN'] body {
   position: absolute;
   right: 6px;
   bottom: 26px;
-  z-index: 2;
-  border-radius: 2px;
-  border: 1px solid rgba(17, 17, 17, 0.2);
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.12);
+  z-index: 3;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: rgba(17, 17, 17, 0.46);
+  box-shadow: 0 1px 4px rgba(17, 17, 17, 0.26);
+  backdrop-filter: blur(2px);
 }
 
+/* A crisp rectangular frame in the photo's own ratio: wide, tall or square.
+   The ink border makes it readable on pale images without the filled look of
+   a checkbox. */
 .guided-orientation--landscape {
-  width: 16px;
-  height: 11px;
+  width: 20px;
+  height: 13px;
 }
 
 .guided-orientation--portrait {
-  width: 11px;
-  height: 16px;
+  width: 13px;
+  height: 20px;
 }
 
 .guided-orientation--square {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 
 .guided-result-photo .guided-orientation {
@@ -12354,6 +12470,7 @@ html[lang='zh-CN'] body {
 }
 
 .guided-inline-photo {
+  position: relative;
   width: 40px;
   height: 40px;
   overflow: hidden;
@@ -12374,6 +12491,14 @@ html[lang='zh-CN'] body {
 .guided-inline-photo.is-selected {
   border-color: #111111;
   box-shadow: 0 0 0 2px rgba(17, 17, 17, 0.12);
+}
+
+.guided-inline-photo.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 17, 17, 0.16);
+  pointer-events: none;
 }
 
 .guided-inline-picker__actions {
@@ -12744,5 +12869,222 @@ html[lang='zh-CN'] body {
 
   .guided-text-card__fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Layout picker dialog: the sequence page row opens it, so the picker no
+   longer takes a permanent panel. Wide enough for readable schematics.
+   --------------------------------------------------------------------------- */
+.layout-picker-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1120px, 94vw);
+  max-height: 90vh;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.64);
+  background: linear-gradient(180deg, rgba(252, 250, 246, 0.99), rgba(244, 239, 231, 0.98));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 36px 90px rgba(17, 17, 17, 0.24);
+  overflow: hidden;
+}
+
+.layout-picker-dialog__body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow: auto;
+  padding: 16px 20px 0;
+}
+
+.layout-picker-dialog__body .layout-filter {
+  margin-bottom: 0;
+}
+
+.layout-picker-dialog__body .layout-grid {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.layout-picker-dialog__body .layout-card__name {
+  font-size: 0.8rem;
+}
+
+.layout-picker-dialog__body .layout-picker-footer {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+/* The commit row lives in the dialog footer so it never covers the grid. */
+.layout-picker-dialog__footer {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+  background: rgba(250, 247, 241, 0.98);
+}
+
+.layout-picker-dialog__footer .layout-selection-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.layout-picker-dialog__footer .layout-selection-actions__label-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.layout-picker-dialog__footer .layout-selection-actions__buttons {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.layout-picker-dialog__body--packs .template-pack-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.layout-picker-dialog__body--packs {
+  padding-bottom: 18px;
+}
+
+/* One small entry point on the stage keeps the picker one click away. */
+.editor-stage__layout-chip {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(17, 17, 17, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.editor-stage__layout-chip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.editor-stage__layout-chip:hover {
+  border-color: rgba(17, 17, 17, 0.3);
+  color: var(--ink);
+}
+
+.page-strip-layout-button {
+  margin-left: auto;
+}
+
+/* Share lives with the project, not in the operations column. */
+.editor-panel--share .field {
+  margin-top: 0;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.share-actions > .button {
+  flex: 1 1 auto;
+}
+
+.share-more {
+  position: relative;
+}
+
+.share-more > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-height-sm);
+  list-style: none;
+  cursor: pointer;
+}
+
+.share-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.share-more[open] > summary {
+  border-color: rgba(17, 17, 17, 0.32);
+  color: var(--ink);
+}
+
+.share-more__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 148px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: #ffffff;
+  box-shadow: 0 14px 32px rgba(17, 17, 17, 0.16);
+}
+
+.share-more__menu button {
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  text-align: left;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.share-more__menu button:hover {
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.share-more__menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The hover preview must paint above the dialog backdrop. */
+.template-hover-preview {
+  z-index: 130;
+}
+
+@media (max-width: 900px) {
+  .layout-picker-dialog {
+    width: 96vw;
+    max-height: 92vh;
+  }
+
+  .layout-picker-dialog__body .layout-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+
+  .layout-picker-dialog__footer .layout-selection-actions__buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .layout-picker-dialog {
+    width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .editor-stage__layout-chip {
+    top: 10px;
+    right: 10px;
   }
 }

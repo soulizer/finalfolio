@@ -14,6 +14,7 @@ type EditorProjectPrimaryPanelProps = {
   onStartNewDraft: () => void;
   onOpenGuidedStudio: () => void;
   onOpenAiArrange: () => void;
+  onOpenTemplatePacks: () => void;
 };
 
 /**
@@ -32,6 +33,7 @@ export function EditorProjectPrimaryPanel({
   onStartNewDraft,
   onOpenGuidedStudio,
   onOpenAiArrange,
+  onOpenTemplatePacks,
 }: EditorProjectPrimaryPanelProps) {
   const t = useT();
 
@@ -68,6 +70,9 @@ export function EditorProjectPrimaryPanel({
           onClick={onOpenAiArrange}
         >
           {t('Lay out with AI')}
+        </button>
+        <button type="button" className="button button--ghost button--small" onClick={onOpenTemplatePacks}>
+          {t('Project templates')}
         </button>
       </div>
       <p className="panel-note editor-project-action__hint">

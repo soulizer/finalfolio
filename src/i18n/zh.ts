@@ -1357,6 +1357,8 @@ const zh: Record<string, string> = {
   'Frame B': '图框 B',
   'Frame C': '图框 C',
   'Frame D': '图框 D',
+  'Frame E': '图框 E',
+  'Frame F': '图框 F',
   'Left frame': '左图框',
   'Right frame': '右图框',
   'Top frame': '上图框',
@@ -2074,7 +2076,11 @@ const zh: Record<string, string> = {
     '连接 UnAlbum 后，可以直接导入照片，以及 UnAlbum 已经生成的 AI 标签与描述。FinalFolio 会复用这些标签，不再重新分析照片。',
 
   // Guided studio
-  'Layout': '排版',
+  'Layout': '版式',
+  'Choose the layout for this page': '为这一页选择版式',
+  'More share actions': '更多分享操作',
+  'More project actions': '更多项目操作',
+  'More actions': '更多操作',
   'Guided folio': '引导制作',
   'Build a folio from your photos': '从照片开始做一本作品集',
   'Pick photos first, then lay them out page by page.': '先选照片，再一页一页排好。',
@@ -2192,6 +2198,8 @@ const zh: Record<string, string> = {
   'Contrast': '对照',
   'Band': '横带',
   'Strip': '条带',
+  'Quintet': '五格',
+  'Hexa': '六格',
   'Photo + paper card': '照片加纸卡',
   'Wide over tall': '上横下竖',
   'Headline between frames': '标题夹在图间',
@@ -2201,6 +2209,23 @@ const zh: Record<string, string> = {
   'Landscape with a portrait': '横图配竖图',
   'Story with a mid-page beat': '带中段标题的故事页',
   'Four frames in a run': '四张连排',
+  'Two over three': '两上三下',
+  'Six-up sheet': '六格版面',
+  'Five frames': '五张图',
+  'Six frames': '六张图',
+  'Two wide frames over three across the page, under a slim header and caption band.':
+    '两张大图在上、三张在下，配细标题带与图注。',
+  'Six equal frames in three columns and two rows, under a slim header and caption band.':
+    '六张等大的图排成两行三列，配细标题带与图注。',
+  'Five frames, one page': '五张图，一页',
+  'Two wide frames lead, three carry the details below.':
+    '两张大图开头，三张承接细节。',
+  'Five frames keep the series moving.': '五张图让节奏继续。',
+  'Six frames, one rhythm': '六格，一个节奏',
+  'A quiet three-by-two sheet for a compact set.':
+    '安静的三乘二联系表，适合紧凑的一组。',
+  'Six equal frames.': '六张等大的画面。',
+  'Set': '一组',
   'A photo filling the page with a solid paper card holding the kicker, title and caption.':
     '照片铺满页面，左下角一块实色纸卡承载引题、标题和图注。',
   'A wide frame across the top with a portrait frame and the copy sitting beneath it.':

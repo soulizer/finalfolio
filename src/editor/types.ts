@@ -14,7 +14,9 @@ export type BuiltInTemplateId =
   | 'stack'
   | 'feature'
   | 'contact'
-  | 'strip';
+  | 'strip'
+  | 'quintet'
+  | 'hexa';
 export type TemplateId = BuiltInTemplateId | 'custom';
 export type UserTemplateKind = 'page' | 'project';
 export type PageThemeId =

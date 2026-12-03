@@ -27,6 +27,8 @@ const textContainerByTemplate: Partial<Record<TemplateId, string>> = {
   feature: '.magazine-feature__header',
   contact: '.magazine-contact__header',
   strip: '.magazine-strip__header',
+  quintet: '.magazine-quintet__header',
+  hexa: '.magazine-hexa__header',
 };
 
 function areaFromRect(rect: DOMRect, base: DOMRect): LayoutArea {

@@ -59,7 +59,9 @@ export function LayoutThumbnail({
                 <span className="layout-thumb__line layout-thumb__line--title" />
                 <span className="layout-thumb__line layout-thumb__line--title is-short" />
                 <TextLines count={2} />
-                <TextLines count={3} />
+                <TextLines count={4} />
+                <TextLines count={4} />
+                <TextLines count={2} short />
               </div>
             </>
           ) : null}
@@ -90,7 +92,7 @@ export function LayoutThumbnail({
                 <ImageBlock />
                 <ImageBlock />
               </div>
-              <div className="layout-thumb__row">
+              <div className="layout-thumb__stack layout-thumb__stack--tight">
                 <TextLines count={2} />
                 <TextLines count={1} short />
               </div>
@@ -136,7 +138,7 @@ export function LayoutThumbnail({
 
           {templateId === 'mosaic' ? (
             <>
-              <div className="layout-thumb__row">
+              <div className="layout-thumb__row layout-thumb__row--aside-wide">
                 <div className="layout-thumb__stack layout-thumb__stack--tight">
                   <TextLines count={1} short />
                   <span className="layout-thumb__line layout-thumb__line--title" />
@@ -150,7 +152,7 @@ export function LayoutThumbnail({
                   <ImageBlock />
                 </div>
               </div>
-              <div className="layout-thumb__row">
+              <div className="layout-thumb__row layout-thumb__row--aside-wide">
                 <TextLines count={2} />
                 <TextLines count={1} short />
               </div>
@@ -224,19 +226,21 @@ export function LayoutThumbnail({
 
           {templateId === 'contact' ? (
             <>
-              <div className="layout-thumb__stack layout-thumb__stack--tight">
-                <TextLines count={1} short />
-                <span className="layout-thumb__line layout-thumb__line--title" />
+              <div className="layout-thumb__row">
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <TextLines count={1} short />
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                </div>
+                <TextLines count={2} short />
               </div>
               <div className="layout-thumb__step">
-                <div className="layout-thumb__frames layout-thumb__frames--rows">
+                <div className="layout-thumb__step__col">
+                  <ImageBlock className="layout-thumb__image--square" />
                   <ImageBlock />
-                  <ImageBlock />
-                  <TextLines count={1} short />
                 </div>
-                <div className="layout-thumb__frames layout-thumb__frames--rows layout-thumb__step__col">
+                <div className="layout-thumb__step__col layout-thumb__step__col--flip">
                   <ImageBlock />
-                  <ImageBlock />
+                  <ImageBlock className="layout-thumb__image--square" />
                 </div>
               </div>
             </>
@@ -270,7 +274,7 @@ export function LayoutThumbnail({
           {templateId === 'band' ? (
             <>
               <ImageBlock />
-              <div className="layout-thumb__row">
+              <div className="layout-thumb__row layout-thumb__row--aside-mid">
                 <div className="layout-thumb__stack layout-thumb__stack--tight">
                   <TextLines count={1} short />
                   <span className="layout-thumb__line layout-thumb__line--title" />
@@ -298,6 +302,49 @@ export function LayoutThumbnail({
               </div>
               <ImageBlock />
               <div className="layout-thumb__frames layout-thumb__frames--3">
+                <ImageBlock />
+                <ImageBlock />
+                <ImageBlock />
+              </div>
+              <TextLines count={1} short />
+            </>
+          ) : null}
+
+          {templateId === 'quintet' ? (
+            <>
+              <div className="layout-thumb__row">
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <TextLines count={1} short />
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                </div>
+                <TextLines count={2} />
+              </div>
+              <div className="layout-thumb__frames layout-thumb__frames--2">
+                <ImageBlock />
+                <ImageBlock />
+              </div>
+              <div className="layout-thumb__frames layout-thumb__frames--3">
+                <ImageBlock />
+                <ImageBlock />
+                <ImageBlock />
+              </div>
+              <TextLines count={1} short />
+            </>
+          ) : null}
+
+          {templateId === 'hexa' ? (
+            <>
+              <div className="layout-thumb__row">
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <TextLines count={1} short />
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                </div>
+                <TextLines count={2} />
+              </div>
+              <div className="layout-thumb__frames layout-thumb__frames--6">
+                <ImageBlock />
+                <ImageBlock />
+                <ImageBlock />
                 <ImageBlock />
                 <ImageBlock />
                 <ImageBlock />

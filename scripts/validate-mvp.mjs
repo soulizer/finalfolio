@@ -1777,7 +1777,12 @@ try {
     assert.match(issueViewTurnJsMarkup, /MagazinePreview/);
     assert.match(editorPage, /Apply/);
     assert.match(editorPage, /Insert below/);
-    assert.match(editorPage, /editor-panel--layout/);
+    assert.match(editorPage, /layout-picker-dialog/);
+    assert.match(editorPage, /layout-picker-dialog__footer/);
+    assert.match(editorPage, /layoutDialogOpen/);
+    assert.match(editorPage, /editor-stage__layout-chip/);
+    assert.match(editorPage, /editor-panel--share/);
+    assert.match(editorOperationsSidebar, /More project actions|share-more/);
     assert.match(editorPage, /Paper color/);
     assert.match(editorPage, /page-color-popover/);
     assert.match(editorPage, /Apply to all pages/);
@@ -1898,8 +1903,8 @@ try {
     assert.match(editorOperationsSidebar, /editor-panel--project-actions/);
     assert.doesNotMatch(editorOperationsSidebar, /editor-project-url/);
     assert.match(editorOperationsSidebar, /editor-button-grid/);
-    assert.match(editorOperationsSidebar, /Share project/);
-    assert.match(editorOperationsSidebar, /Share project/);
+    assert.match(editorPage, /Share project/);
+    assert.match(editorPage, /editor-panel--share/);
     assert.match(editorOperationsSidebar, /Save template/);
     assert.match(editorOperationsSidebar, /Folio details/);
     assert.match(editorOperationsSidebar, /Image corners/);
@@ -2462,6 +2467,8 @@ try {
     assert.match(serverApp, /contrast: \['wide', 'lead'\]/);
     assert.match(serverApp, /band: \['hero', 'left', 'right'\]/);
     assert.match(serverApp, /strip: \['lead', 'a', 'b', 'c'\]/);
+    assert.match(serverApp, /quintet: \['a', 'b', 'c', 'd', 'e'\]/);
+    assert.match(serverApp, /hexa: \['a', 'b', 'c', 'd', 'e', 'f'\]/);
     assert.match(serverAi, /bleed: \{/);
     assert.match(serverAi, /strip: \{/);
     assert.match(styles, /\.magazine-bleed/);
@@ -2470,6 +2477,12 @@ try {
     assert.match(styles, /\.magazine-strip/);
     assert.match(guidedModel, /bleed:/);
     assert.match(guidedModel, /strip:/);
+    assert.match(guidedModel, /quintet:/);
+    assert.match(guidedModel, /hexa:/);
+    assert.match(serverAi, /quintet: \{/);
+    assert.match(serverAi, /hexa: \{/);
+    assert.match(styles, /\.magazine-quintet/);
+    assert.match(styles, /\.magazine-hexa/);
     assert.match(guidedStudio, /GuidedStudio/);
     // Every frame gap on a page — and every gutter in a layout schematic —
     // resolves from the same token, so horizontal and vertical spacing match.
@@ -2491,8 +2504,10 @@ try {
     assert.match(preview, /magazine-mosaic__header/);
     assert.match(preview, /magazine-mosaic__footer/);
     assert.match(preview, /magazine-band__aside/);
-    assert.match(styles, /grid-row: 2 \/ 8;/);
-    assert.match(styles, /\.magazine-contact__caption/);
+    assert.match(styles, /\.magazine-contact__col--left/);
+    assert.match(styles, /\.magazine-contact__cell--a,\s*\.magazine-contact__cell--d \{\s+aspect-ratio: 1;/);
+    assert.match(styles, /\.magazine-plate__copy \{[\s\S]*?border-bottom-right-radius: var\(--page-frame-radius\)/);
+    assert.doesNotMatch(styles, /\.magazine-triptych__footer \{[\s\S]{0,200}?border-top: 1px solid/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
     assert.match(security, /Captcha answer is incorrect\./);

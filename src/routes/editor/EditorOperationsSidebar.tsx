@@ -28,15 +28,10 @@ type EditorOperationsSidebarProps = {
   libraryBusy: boolean;
   onArchiveToggle: () => void;
   onCloseTemplateComposer: () => void;
-  onCopyPublicShareLink: () => void;
-  onDisableShare: () => void;
   onDuplicateProject: () => void;
-  onEnableShare: () => void;
   onOpenAccountPage: () => void;
   onOpenAdminPage: () => void;
-  onOpenSharedProject: () => void;
   onRedo: () => void;
-  onRegenerateShare: () => void;
   onSaveCurrentProjectAsTemplate: () => void;
   onTemplatePreserveCopyChange: (value: boolean) => void;
   onTemplateSaveDescriptionChange: (value: string) => void;
@@ -52,12 +47,9 @@ type EditorOperationsSidebarProps = {
   projectRecord: ProjectRecord | null;
   onReloadLatest: () => void;
   saveConflict: string | null;
-  publicShareCopyLabel: string;
-  publicShareUrl: string;
   selectedPagePositionLabel: string;
   sequenceLabel: string;
   session: UserSession | null;
-  shareBusy: boolean;
   statusText: string;
   templateComposerOpen: boolean;
   templatePreserveCopy: boolean;
@@ -82,15 +74,10 @@ export function EditorOperationsSidebar({
   libraryBusy,
   onArchiveToggle,
   onCloseTemplateComposer,
-  onCopyPublicShareLink,
-  onDisableShare,
   onDuplicateProject,
-  onEnableShare,
   onOpenAccountPage,
   onOpenAdminPage,
-  onOpenSharedProject,
   onRedo,
-  onRegenerateShare,
   onSaveCurrentProjectAsTemplate,
   onTemplatePreserveCopyChange,
   onTemplateSaveDescriptionChange,
@@ -106,12 +93,9 @@ export function EditorOperationsSidebar({
   projectRecord,
   onReloadLatest,
   saveConflict,
-  publicShareCopyLabel,
-  publicShareUrl,
   selectedPagePositionLabel,
   sequenceLabel,
   session,
-  shareBusy,
   statusText,
   templateComposerOpen,
   templatePreserveCopy,
@@ -273,10 +257,16 @@ export function EditorOperationsSidebar({
               {exportActionLabel}
             </button>
           </div>
-          <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Duplicate and archive')}>
+        </div>
+
+        <details className="share-more project-more">
+          <summary className="button button--ghost button--small" aria-label={t('More project actions')} title={t('More project actions')}>
+            {t('More actions')}
+          </summary>
+          <div className="share-more__menu" role="menu">
             <button
               type="button"
-              className="button button--ghost button--small"
+              role="menuitem"
               disabled={!projectRecord || Boolean(projectActionBusy) || !session}
               onClick={onDuplicateProject}
             >
@@ -284,96 +274,23 @@ export function EditorOperationsSidebar({
             </button>
             <button
               type="button"
-              className="button button--ghost button--small"
+              role="menuitem"
               disabled={!projectRecord || Boolean(projectActionBusy) || projectMutationLocked}
               onClick={onArchiveToggle}
             >
               {archiveActionLabel}
             </button>
-          </div>
-        </div>
-
-        <div className="editor-button-grid editor-button-grid--single" role="group" aria-label={t('Project tools')}>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            disabled={!session || templateSaveBusy}
-            onClick={onToggleTemplateComposer}
-            aria-expanded={templateComposerOpen}
-          >
-            {t('Save template')}
-          </button>
-        </div>
-        <section className="editor-panel__section">
-          <div className="editor-panel__toolbar">
-            <span className="editor-panel__label">{t('Share project')}</span>
-            <span className="panel-tag">{!projectRecord ? t('Save first') : projectRecord.share.enabled ? t('Live') : t('Off')}</span>
-          </div>
-          <label className="field">
-            <span>{t('Share link')}</span>
-            <input
-              readOnly
-              value={!projectRecord || !projectRecord.share.enabled ? '' : publicShareUrl}
-              placeholder={
-                !projectRecord
-                  ? t('Save to create a link.')
-                  : projectRecord.share.enabled
-                    ? undefined
-                    : projectMutationLocked
-                      ? t('Duplicate to enable sharing.')
-                      : t('Enable sharing to publish a read-only viewer.')
-              }
-            />
-          </label>
-          <p className="panel-note">
-            {projectRecord?.share.enabled
-              ? t('The public route opens a read-only folio viewer with swipe, drag, keyboard, and button navigation.')
-              : projectMutationLocked
-                ? t('Legacy ownerless folios can still be read, but only an owned duplicate can publish or change sharing.')
-                : null}
-          </p>
-          {!projectRecord ? null : projectRecord.share.enabled ? (
-            <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Share actions')}>
-              <button
-                type="button"
-                className="button button--primary button--small"
-                disabled={shareBusy}
-                onClick={onOpenSharedProject}
-                title={t('Open shared')}
-              >
-                {t('Open shared')}
-              </button>
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                disabled={shareBusy}
-                onClick={onCopyPublicShareLink}
-              >
-                {publicShareCopyLabel}
-              </button>
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                disabled={shareBusy || projectMutationLocked}
-                onClick={onRegenerateShare}
-              >
-                {shareBusy ? t('Updating…') : t('Regenerate')}
-              </button>
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                disabled={shareBusy || projectMutationLocked}
-                onClick={onDisableShare}
-              >
-                {shareBusy ? t('Updating…') : t('Disable')}
-              </button>
-            </div>
-          ) : (
-            <button type="button" className="button button--primary button--small" disabled={shareBusy || projectMutationLocked} onClick={onEnableShare}>
-              {shareBusy ? t('Sharing…') : t('Share project')}
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!session || templateSaveBusy}
+              onClick={onToggleTemplateComposer}
+              aria-expanded={templateComposerOpen}
+            >
+              {t('Save template')}
             </button>
-          )}
-        </section>
+          </div>
+        </details>
 
         {templateComposerOpen ? (
           <section className="editor-panel__section">

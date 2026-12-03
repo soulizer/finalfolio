@@ -22,6 +22,8 @@ const TEMPLATE_PREFERENCE: Record<number, TemplateId[]> = {
   2: ['diptych', 'contrast', 'panorama', 'stack'],
   3: ['triptych', 'mosaic', 'feature', 'band'],
   4: ['grid', 'strip', 'contact'],
+  5: ['quintet'],
+  6: ['hexa'],
 };
 
 /** Cover openers by photo count; a cover is usually one photo, two at most. */
@@ -89,12 +91,12 @@ function balancedSizes(total: number, pages: number): number[] {
   return Array.from({ length: pages }, (_, index) => base + (index < extra ? 1 : 0));
 }
 
-/** Greedy 4s, with a lone trailing photo folded into the previous page. */
+/** Greedy 6s, with a lone trailing photo folded into the previous page. */
 function greedySizes(total: number): number[] {
   const sizes: number[] = [];
   let remaining = total;
   while (remaining > 0) {
-    const size = Math.min(4, remaining);
+    const size = Math.min(6, remaining);
     sizes.push(size);
     remaining -= size;
   }
@@ -112,7 +114,7 @@ function greedySizes(total: number): number[] {
  * selection passed ~20 photos.
  *
  * Fewest pages first; then a balanced rhythm; then one extra page for a slower
- * read. 6 photos -> 4+2, 3+3, 2+2+2.
+ * read. 6 photos -> 6, 4+2, 3+3.
  */
 export function suggestCombinations(photoCount: number, limit = 3): number[][] {
   const total = Math.floor(photoCount);
@@ -120,11 +122,11 @@ export function suggestCombinations(photoCount: number, limit = 3): number[][] {
     return [];
   }
 
-  const pageCount = Math.ceil(total / 4);
+  const pageCount = Math.ceil(total / 6);
   const results: number[][] = [];
   const seen = new Set<string>();
   const push = (sizes: number[]) => {
-    if (!sizes.length || sizes.some((size) => size < 1 || size > 4)) {
+    if (!sizes.length || sizes.some((size) => size < 1 || size > 6)) {
       return;
     }
     if (sizes.reduce((sum, size) => sum + size, 0) !== total) {
@@ -225,8 +227,10 @@ const TEMPLATE_SLOT_ORIENTATION: Record<TemplateId, PhotoOrientation[]> = {
   triptych: ['portrait', 'portrait', 'portrait'],
   band: ['landscape', 'square', 'square'],
   feature: ['landscape', 'square', 'square'],
-  contact: ['portrait', 'portrait', 'portrait', 'portrait'],
+  contact: ['square', 'portrait', 'portrait', 'square'],
   strip: ['landscape', 'portrait', 'portrait', 'portrait'],
+  quintet: ['portrait', 'portrait', 'portrait', 'portrait', 'portrait'],
+  hexa: ['portrait', 'portrait', 'portrait', 'portrait', 'portrait', 'portrait'],
   custom: [],
 };
 

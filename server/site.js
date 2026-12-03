@@ -86,6 +86,8 @@ const DEFAULT_TEMPLATE_GOVERNANCE = {
     feature: { enabled: true, order: 75, category: 'Details', tag: 'Lead + pair' },
     contact: { enabled: true, order: 85, category: 'Details', tag: 'Four-up' },
     strip: { enabled: true, order: 88, category: 'Rhythm', tag: 'Hero + three' },
+    quintet: { enabled: true, order: 82, category: 'Details', tag: 'Two over three' },
+    hexa: { enabled: true, order: 87, category: 'Details', tag: 'Six-up' },
     bleed: { enabled: true, order: 46, category: 'Foundations', tag: 'Paper card' },
     contrast: { enabled: true, order: 65, category: 'Rhythm', tag: 'Wide over tall' },
     band: { enabled: true, order: 78, category: 'Details', tag: 'Headline band' },

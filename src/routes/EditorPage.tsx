@@ -240,16 +240,30 @@ export function EditorPage() {
     setMessage,
   });
   const [layoutSlotFilter, setLayoutSlotFilter] = useState(0);
+  const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
+  const [templatePacksOpen, setTemplatePacksOpen] = useState(false);
+
+  useEffect(() => {
+    if (!layoutDialogOpen && !templatePacksOpen) {
+      return undefined;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLayoutDialogOpen(false);
+        setTemplatePacksOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [layoutDialogOpen, templatePacksOpen]);
 
   const {
     activeCustomLayout,
     activeCustomLayoutId,
     customLayouts,
     deleteCustomLayoutById,
-    layoutsExpanded,
     selectBuiltinLayout,
     selectCustomLayout,
-    setLayoutsExpanded,
     upsertCustomLayout,
   } = useCustomLayoutLibrary({
     selectedPage,
@@ -546,17 +560,6 @@ export function EditorPage() {
         )
       : entries;
   }, [customLayouts, visibleTemplateIds, layoutSlotFilter]);
-  const commonLayoutEntries = useMemo(
-    () => [
-      ...layoutPickerEntries.filter((entry) => entry.kind === 'builtin').slice(0, 4),
-      ...layoutPickerEntries.filter((entry) => entry.kind === 'custom').slice(0, 2),
-    ],
-    [layoutPickerEntries],
-  );
-  const moreLayoutEntries = useMemo(
-    () => layoutPickerEntries.filter((entry) => !commonLayoutEntries.includes(entry)),
-    [commonLayoutEntries, layoutPickerEntries],
-  );
   const visibleTemplatePackIds = useMemo(() => getGovernedTemplatePackIds(templateGovernance), [templateGovernance]);
   const uploadBusy = uploadState.phase !== 'idle';
   const assetMutationBusy = assetDeleteBusy || Boolean(assetRetryTargetId);
@@ -1690,6 +1693,167 @@ export function EditorPage() {
     );
   };
 
+  const layoutPickerActions = (
+                <div className="layout-selection-actions">
+                  <div className="layout-selection-actions__label-row">
+                    <span className="layout-selection-actions__label">{t(selectedTemplateLabel)}</span>
+                  </div>
+                  <div className="layout-selection-actions__buttons editor-button-grid editor-button-grid--two">
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      disabled={project.pages.length >= PROJECT_PAGE_LIMIT}
+                      onClick={() => {
+                        insertPage(templateChoice, 'before');
+                        setLayoutDialogOpen(false);
+                      }}
+                    >
+                      {t('Insert above')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      disabled={project.pages.length >= PROJECT_PAGE_LIMIT}
+                      onClick={() => {
+                        insertPage(templateChoice, 'after');
+                        setLayoutDialogOpen(false);
+                      }}
+                    >
+                      {t('Insert below')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--ghost button--small layout-selection-actions__edit"
+                      onClick={() => {
+                        setLayoutDialogOpen(false);
+                        openEditSelectedLayout();
+                      }}
+                    >
+                      {t('Edit layout')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--ghost button--small layout-selection-actions__replace"
+                      disabled={isCurrentLayoutSelected}
+                      onClick={() => {
+                        applyTemplateChoice(templateChoice);
+                        setLayoutDialogOpen(false);
+                      }}
+                    >
+                      {t('Replace this page')}
+                    </button>
+                  </div>
+                </div>
+  );
+
+  const layoutPickerBody = (
+    <>
+                <div className="layout-filter" role="group" aria-label={t('Filter layouts by photo count')}>
+                  {[0, 1, 2, 3, 4, 5, 6].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      className={`ai-style-pill${layoutSlotFilter === count ? ' is-active' : ''}`}
+                      aria-pressed={layoutSlotFilter === count}
+                      onClick={() => setLayoutSlotFilter(count)}
+                    >
+                      {count === 0
+                        ? t('All layouts')
+                        : count === 1
+                          ? t('1 photo')
+                          : t('%s photos').replace('%s', String(count))}
+                    </button>
+                  ))}
+                </div>
+                <div className="layout-grid">
+                  {layoutPickerEntries.map(renderLayoutCard)}
+                </div>
+                {!layoutPickerEntries.length ? (
+                  <p className="panel-note">
+                    {t('No saved layout holds %s photos.').replace('%s', String(layoutSlotFilter))}
+                  </p>
+                ) : null}
+                <div className="layout-picker-footer">
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={() => {
+                      setLayoutDialogOpen(false);
+                      openNewLayoutEditor();
+                    }}
+                  >
+                    {t('New custom layout')}
+                  </button>
+                </div>
+                <p className="panel-note layout-picker-note">
+                  {t('Saved layouts stay in this browser.')}
+                </p>
+
+    </>
+  );
+
+  const projectPacksBody = (
+    <>
+              <div className="template-pack-grid">
+                {visibleTemplatePackIds.map((packId) => {
+                  const pack = templatePacks[packId];
+                  return (
+                    <article key={packId} className={`template-pack-card ${packId === defaultTemplatePackId ? 'is-featured' : ''}`}>
+                      <div className="template-pack-card__copy">
+                        <span>{packId === defaultTemplatePackId ? t('%s default').replace('%s', t(pack.label)) : t(pack.label)}</span>
+                        <strong>{t(pack.summary)}</strong>
+                        <p>{t(pack.description)}</p>
+                      </div>
+                      <p className="template-pack-card__stats">
+                        {t('%s pages · %s image areas')
+                          .replace('%s', String(pack.pages.length))
+                          .replace('%s', String(countImageSlots(pack.pages)))}
+                      </p>
+                      <p className="template-pack-card__sequence">
+                        {pack.pages
+                          .map((page) => t(getTemplateLabel(page.template, page.customTemplate)))
+                          .join(' / ')}
+                      </p>
+                      <div className="template-pack-card__actions">
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          title={t('Replaces every page in this folio. Photos stay in the media library.')}
+                          onClick={() => {
+                            setTemplatePacksOpen(false);
+                            applyTemplatePack(packId, 'replace');
+                          }}
+                        >
+                          {t('Use as project')}</button>
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => {
+                            setTemplatePacksOpen(false);
+                            applyTemplatePack(packId, 'insert');
+                          }}
+                        >
+                          {t('Insert')}</button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            <button
+              type="button"
+              className="button button--ghost button--small template-pack-save"
+              disabled={!session}
+              title={!session ? t('Sign in to save project templates.') : t('Save the current folio as a reusable project template.')}
+              onClick={() => {
+                setTemplatePacksOpen(false);
+                handleOpenProjectTemplateComposer();
+              }}
+            >
+              {t('Save current project as template')}
+            </button>
+    </>
+  );
+
   return (
     <div className="editor-shell">
       <h1 className="sr-only">{t('Folio editor')}</h1>
@@ -1722,11 +1886,100 @@ export function EditorPage() {
             onStartNewDraft={handleStartNewDraft}
             onOpenGuidedStudio={openGuidedStudio}
             onOpenAiArrange={openAiDialog}
+            onOpenTemplatePacks={() => setTemplatePacksOpen(true)}
           />
+          <section className="editor-panel editor-panel--share">
+            <div className="editor-panel__toolbar">
+              <span className="editor-panel__label">{t('Share project')}</span>
+              <span className="panel-tag">
+                {!projectRecord ? t('Save first') : projectRecord.share.enabled ? t('Live') : t('Off')}
+              </span>
+              <PanelCollapseToggle />
+            </div>
+            {!projectRecord || !projectRecord.share.enabled ? (
+              <p className="panel-note">
+                {!projectRecord
+                  ? t('Save to create a link.')
+                  : legacyProjectReadOnly
+                    ? t('Duplicate to enable sharing.')
+                    : t('Enable sharing to publish a read-only viewer.')}
+              </p>
+            ) : null}
+            {projectRecord?.share.enabled ? (
+              <label className="field">
+                <span>{t('Share link')}</span>
+                <input readOnly value={publicShareUrl} />
+              </label>
+            ) : null}
+            {projectRecord?.share.enabled ? (
+              <div className="share-actions">
+                <button
+                  type="button"
+                  className="button button--primary button--small"
+                  disabled={shareBusy}
+                  onClick={() => void handleCopyPublicShareLink()}
+                >
+                  {publicShareCopyLabel}
+                </button>
+                <details className="share-more">
+                  <summary className="button button--ghost button--small" aria-label={t('More share actions')} title={t('More share actions')}>
+                    …
+                  </summary>
+                  <div className="share-more__menu" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={shareBusy}
+                      onClick={() => {
+                        if (projectRecord?.share.path) {
+                          navigate(projectRecord.share.path);
+                        }
+                      }}
+                    >
+                      {t('Open shared')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={shareBusy || legacyProjectReadOnly}
+                      onClick={() => void handleEnableProjectShare({ rotate: true })}
+                    >
+                      {shareBusy ? t('Updating…') : t('Regenerate')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={shareBusy || legacyProjectReadOnly}
+                      onClick={() => void handleDisableProjectShare()}
+                    >
+                      {shareBusy ? t('Updating…') : t('Disable')}
+                    </button>
+                  </div>
+                </details>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                disabled={shareBusy || legacyProjectReadOnly}
+                onClick={() => void handleEnableProjectShare()}
+              >
+                {shareBusy ? t('Sharing…') : t('Share project')}
+              </button>
+            )}
+          </section>
           <section className="page-strip-panel">
             <div className="editor-panel__toolbar">
               <span className="editor-panel__label">{t('Sequence')}</span>
               <span className="panel-tag">{sequenceLabel}</span>
+              <button
+                type="button"
+                className="button button--ghost button--micro page-strip-layout-button"
+                onClick={() => setLayoutDialogOpen(true)}
+                title={t('Choose the layout for this page')}
+              >
+                {t('Layout')}
+              </button>
               <PanelCollapseToggle />
             </div>
             <ul className="page-strip-titles" aria-label={t('Page titles')}>
@@ -1953,185 +2206,6 @@ export function EditorPage() {
             </div>
           </section>
 
-          <section className="editor-panel editor-panel--layout">
-            <div className="editor-panel__toolbar">
-              <span className="editor-panel__label">{t('Page layout')}</span>
-              <div className="editor-collapsible-meta">
-                <span className="panel-tag">{t(selectedTemplateLabel)}</span>
-              </div>
-                        <PanelCollapseToggle />
-            </div>
-            <>
-                <div className="layout-filter" role="group" aria-label={t('Filter layouts by photo count')}>
-                  {[0, 1, 2, 3, 4].map((count) => (
-                    <button
-                      key={count}
-                      type="button"
-                      className={`ai-style-pill${layoutSlotFilter === count ? ' is-active' : ''}`}
-                      aria-pressed={layoutSlotFilter === count}
-                      onClick={() => setLayoutSlotFilter(count)}
-                    >
-                      {count === 0 ? t('All layouts') : t('%s photos').replace('%s', String(count))}
-                    </button>
-                  ))}
-                </div>
-                <div className="layout-grid">
-                  {commonLayoutEntries.map(renderLayoutCard)}
-                </div>
-                {layoutsExpanded && moreLayoutEntries.length ? (
-                  <div className="layout-grid layout-grid--more" id="layout-grid-more">
-                    {moreLayoutEntries.map(renderLayoutCard)}
-                  </div>
-                ) : null}
-                {!commonLayoutEntries.length && !moreLayoutEntries.length ? (
-                  <p className="panel-note">
-                    {t('No saved layout holds %s photos.').replace('%s', String(layoutSlotFilter))}
-                  </p>
-                ) : null}
-                <div className="layout-picker-footer">
-                  <button
-                    type="button"
-                    className="button button--ghost button--small"
-                    onClick={openNewLayoutEditor}
-                  >
-                    {t('New custom layout')}
-                  </button>
-                  {moreLayoutEntries.length ? (
-                    <button
-                      type="button"
-                      className="button button--ghost button--small layout-grid__more"
-                      aria-expanded={layoutsExpanded}
-                      aria-controls="layout-grid-more"
-                      onClick={() => setLayoutsExpanded((current) => !current)}
-                    >
-                      {layoutsExpanded
-                        ? t('Show fewer layouts')
-                        : `${t('More layouts')} (${moreLayoutEntries.length})`}
-                    </button>
-                  ) : null}
-                </div>
-                <p className="panel-note layout-picker-note">
-                  {t('Saved layouts stay in this browser.')}
-                </p>
-                <div className="layout-selection-actions">
-                  <div className="layout-selection-actions__label-row">
-                    <span className="layout-selection-actions__label">{t(selectedTemplateLabel)}</span>
-                  </div>
-                  <div className="layout-selection-actions__buttons editor-button-grid editor-button-grid--two">
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      disabled={project.pages.length >= PROJECT_PAGE_LIMIT}
-                      onClick={() => insertPage(templateChoice, 'before')}
-                    >
-                      {t('Insert above')}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      disabled={project.pages.length >= PROJECT_PAGE_LIMIT}
-                      onClick={() => insertPage(templateChoice, 'after')}
-                    >
-                      {t('Insert below')}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost button--small layout-selection-actions__edit"
-                      onClick={openEditSelectedLayout}
-                    >
-                      {t('Edit layout')}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost button--small layout-selection-actions__replace"
-                      disabled={isCurrentLayoutSelected}
-                      onClick={() => applyTemplateChoice(templateChoice)}
-                    >
-                      {t('Replace this page')}
-                    </button>
-                  </div>
-                </div>
-              </>
-          </section>
-          {templateHoverPreview ? (
-            <div
-              className="template-hover-preview"
-              style={{
-                left: `${templateHoverPreview.left}px`,
-                top: `${templateHoverPreview.top}px`,
-              }}
-              aria-hidden="true"
-            >
-              <div className="template-hover-preview__meta">
-                <span>{t(hoveredTemplateLabel)}</span>
-                <p>{t(hoveredTemplateDescription)}</p>
-                {hoveredTemplateUseCase ? (
-                  <small>
-                    {t('Recommended for')} · {t(hoveredTemplateUseCase)}
-                  </small>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          <section className="editor-panel editor-panel--starter-packs">
-            <div className="editor-panel__toolbar">
-              <span className="editor-panel__label">{t('Project templates')}</span>
-              <div className="editor-collapsible-meta">
-                <span className="panel-tag">{projectTemplateSectionTag}</span>
-              </div>
-                        <PanelCollapseToggle />
-            </div>
-              <div className="template-pack-grid">
-                {visibleTemplatePackIds.map((packId) => {
-                  const pack = templatePacks[packId];
-                  return (
-                    <article key={packId} className={`template-pack-card ${packId === defaultTemplatePackId ? 'is-featured' : ''}`}>
-                      <div className="template-pack-card__copy">
-                        <span>{packId === defaultTemplatePackId ? t('%s default').replace('%s', t(pack.label)) : t(pack.label)}</span>
-                        <strong>{t(pack.summary)}</strong>
-                        <p>{t(pack.description)}</p>
-                      </div>
-                      <p className="template-pack-card__stats">
-                        {t('%s pages · %s image areas')
-                          .replace('%s', String(pack.pages.length))
-                          .replace('%s', String(countImageSlots(pack.pages)))}
-                      </p>
-                      <p className="template-pack-card__sequence">
-                        {pack.pages
-                          .map((page) => t(getTemplateLabel(page.template, page.customTemplate)))
-                          .join(' / ')}
-                      </p>
-                      <div className="template-pack-card__actions">
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          title={t('Replaces every page in this folio. Photos stay in the media library.')}
-                          onClick={() => applyTemplatePack(packId, 'replace')}
-                        >
-                          {t('Use as project')}</button>
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => applyTemplatePack(packId, 'insert')}
-                        >
-                          {t('Insert')}</button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            <button
-              type="button"
-              className="button button--ghost button--small template-pack-save"
-              disabled={!session}
-              title={!session ? t('Sign in to save project templates.') : t('Save the current folio as a reusable project template.')}
-              onClick={handleOpenProjectTemplateComposer}
-            >
-              {t('Save current project as template')}
-            </button>
-          </section>
-
           <section className="editor-panel editor-panel--user-templates">
             <div className="editor-panel__toolbar">
               <span className="editor-panel__label">{t('My templates')}</span>
@@ -2200,6 +2274,15 @@ export function EditorPage() {
         </aside>
 
         <main id="main-content" ref={editorStageRef} className="editor-stage" aria-label={t('Live page editor')}>
+          <button
+            type="button"
+            className="editor-stage__layout-chip"
+            onClick={() => setLayoutDialogOpen(true)}
+            title={t('Choose the layout for this page')}
+          >
+            <span>{t('Layout')}</span>
+            <strong>{t(selectedTemplateLabel)}</strong>
+          </button>
           <div className="editor-canvas" ref={canvasRef}>
             <div ref={sheetProbeRef} className="magazine-sheet-probe" aria-hidden="true" />
             <div className="magazine-sheet magazine-sheet--editor" style={previewStyle}>
@@ -2289,20 +2372,11 @@ export function EditorPage() {
           libraryBusy={libraryBusy}
           onArchiveToggle={() => void handleArchiveToggle(!projectRecord?.archivedAt)}
           onCloseTemplateComposer={() => setTemplateComposerOpen(false)}
-          onCopyPublicShareLink={() => void handleCopyPublicShareLink()}
-          onDisableShare={() => void handleDisableProjectShare()}
           onDuplicateProject={() => void handleDuplicateCurrentProject()}
-          onEnableShare={() => void handleEnableProjectShare()}
           onOpenAccountPage={openAccountPage}
           onOpenAdminPage={openAdminPage}
           onRedo={redo}
           onUndo={undo}
-          onOpenSharedProject={() => {
-            if (projectRecord?.share.path) {
-              navigate(projectRecord.share.path);
-            }
-          }}
-          onRegenerateShare={() => void handleEnableProjectShare({ rotate: true })}
           onSaveCurrentProjectAsTemplate={() => void handleSaveCurrentProjectAsTemplate()}
           onTemplatePreserveCopyChange={(value) => setTemplatePreserveCopy(value)}
           onTemplateSaveDescriptionChange={(value) => setTemplateSaveDescription(value)}
@@ -2315,14 +2389,11 @@ export function EditorPage() {
           projectModeTag={projectModeTag}
           projectMutationLocked={legacyProjectReadOnly}
           projectRecord={projectRecord}
-          publicShareCopyLabel={publicShareCopyLabel}
-          publicShareUrl={publicShareUrl}
           saveConflict={saveConflict}
           onReloadLatest={() => window.location.reload()}
           selectedPagePositionLabel={selectedPagePositionLabel}
           sequenceLabel={sequenceLabel}
           session={session}
-          shareBusy={shareBusy}
           statusText={statusText}
           templateComposerOpen={templateComposerOpen}
           templatePreserveCopy={templatePreserveCopy}
@@ -2479,6 +2550,99 @@ export function EditorPage() {
           />
         </Suspense>
       ) : null}
+
+          {layoutDialogOpen ? (
+            <div
+              className="layout-editor-overlay"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setLayoutDialogOpen(false);
+                }
+              }}
+            >
+              <div className="layout-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="layout-picker-title">
+                <header className="layout-editor-header">
+                  <div className="layout-editor-header__copy">
+                    <p className="eyebrow">{t('Page layout')}</p>
+                    <h2 id="layout-picker-title">{t(selectedTemplateLabel)}</h2>
+                  </div>
+                  <div className="layout-editor-header__meta">
+                    <span className="panel-tag">{t('Page %s').replace('%s', String(selectedPageIndex + 1))}</span>
+                    <button
+                      type="button"
+                      className="layout-editor-close"
+                      aria-label={t('Close')}
+                      title={t('Close')}
+                      onClick={() => setLayoutDialogOpen(false)}
+                    >
+                      {t('Close')}
+                    </button>
+                  </div>
+                </header>
+                <div className="layout-picker-dialog__body">{layoutPickerBody}</div>
+                <div className="layout-picker-dialog__footer">{layoutPickerActions}</div>
+              </div>
+            </div>
+          ) : null}
+
+          {templatePacksOpen ? (
+            <div
+              className="layout-editor-overlay"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setTemplatePacksOpen(false);
+                }
+              }}
+            >
+              <div
+                className="layout-picker-dialog layout-picker-dialog--packs"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="template-packs-title"
+              >
+                <header className="layout-editor-header">
+                  <div className="layout-editor-header__copy">
+                    <p className="eyebrow">{t('Project templates')}</p>
+                    <h2 id="template-packs-title">{t('Built-in folio starters')}</h2>
+                  </div>
+                  <div className="layout-editor-header__meta">
+                    <span className="panel-tag">{projectTemplateSectionTag}</span>
+                    <button
+                      type="button"
+                      className="layout-editor-close"
+                      aria-label={t('Close')}
+                      title={t('Close')}
+                      onClick={() => setTemplatePacksOpen(false)}
+                    >
+                      {t('Close')}
+                    </button>
+                  </div>
+                </header>
+                <div className="layout-picker-dialog__body layout-picker-dialog__body--packs">{projectPacksBody}</div>
+              </div>
+            </div>
+          ) : null}
+
+          {templateHoverPreview ? (
+            <div
+              className="template-hover-preview"
+              style={{
+                left: `${templateHoverPreview.left}px`,
+                top: `${templateHoverPreview.top}px`,
+              }}
+              aria-hidden="true"
+            >
+              <div className="template-hover-preview__meta">
+                <span>{t(hoveredTemplateLabel)}</span>
+                <p>{t(hoveredTemplateDescription)}</p>
+                {hoveredTemplateUseCase ? (
+                  <small>
+                    {t('Recommended for')} · {t(hoveredTemplateUseCase)}
+                  </small>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
       {aiDialogMounted ? (
         <Suspense fallback={null}>

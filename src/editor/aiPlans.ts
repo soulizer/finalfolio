@@ -30,6 +30,8 @@ export const AI_PAGE_TEMPLATES: TemplateId[] = [
   'feature',
   'contact',
   'strip',
+  'quintet',
+  'hexa',
 ];
 
 export const AI_PAGE_THEMES: PageThemeId[] = [
@@ -116,6 +118,8 @@ const AI_FALLBACK_ROLE: Record<TemplateId, string> = {
   feature: 'AI feature',
   contact: 'AI contact',
   strip: 'AI details',
+  quintet: 'AI details',
+  hexa: 'AI details',
   custom: 'AI details',
 };
 

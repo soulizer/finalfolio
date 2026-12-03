@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from './helpers';
+import { openLayoutPicker, signIn } from './helpers';
 
 test('the homepage workflow rail does not move the active card', async ({ page }) => {
   await signIn(page, '/');
@@ -18,7 +18,8 @@ test('the homepage workflow rail does not move the active card', async ({ page }
 
 test('layout cards show one hover surface and no native tooltip', async ({ page }) => {
   await signIn(page, '/editor');
-  const cards = page.locator('.layout-card__pick');
+  await openLayoutPicker(page);
+  const cards = page.locator('.layout-picker-dialog .layout-card__pick');
   await expect(cards.first()).toBeVisible();
 
   const titles = await cards.evaluateAll((elements) => elements.map((element) => element.getAttribute('title')));
@@ -31,10 +32,11 @@ test('layout cards show one hover surface and no native tooltip', async ({ page 
 
 test('every selected layout can be edited, including a built-in one', async ({ page }) => {
   await signIn(page, '/editor');
-  await expect(page.locator('.layout-card__pick').first()).toBeVisible();
+  const picker = await openLayoutPicker(page);
+  await expect(picker.locator('.layout-card__pick').first()).toBeVisible();
 
   // Default selection is the built-in cover: the action must still be usable.
-  const edit = page.locator('.layout-selection-actions__edit');
+  const edit = picker.locator('.layout-selection-actions__edit');
   await expect(edit).toBeEnabled();
   await edit.click();
 
@@ -85,7 +87,10 @@ test('changing a font role updates the page copy immediately', async ({ page }) 
 
 test('project template actions use the shared ghost button material', async ({ page }) => {
   await signIn(page, '/editor');
-  const firstAction = page.locator('.template-pack-card__actions .button').first();
+  await page.getByRole('button', { name: 'Project templates' }).click();
+  const packs = page.locator('.layout-picker-dialog--packs');
+  await expect(packs).toBeVisible();
+  const firstAction = packs.locator('.template-pack-card__actions .button').first();
   await expect(firstAction).toBeVisible();
   await expect(firstAction).toHaveClass(/button--ghost/);
   await expect(firstAction).not.toHaveClass(/button--danger-ghost/);
