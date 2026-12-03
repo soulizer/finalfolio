@@ -887,9 +887,13 @@ export function MagazinePreview({
               <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
             </div>
           </div>
-          <div className="magazine-stack__frames">
-            {renderSlot('a', { hintLabel: t('Top frame') })}
-            {renderSlot('b', { hintLabel: t('Bottom frame') })}
+          <div className="magazine-stack__hero">{renderSlot('a', { hintLabel: t('Top frame') })}</div>
+          <div className="magazine-stack__lower">
+            <div className="magazine-stack__offset">{renderSlot('b', { hintLabel: t('Bottom frame') })}</div>
+            <div className="magazine-stack__aside">
+              {hasDeck ? <p className="magazine-stack__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+              {hasBody ? <p className="magazine-stack__body magazine-text magazine-text--body">{renderText('body')}</p> : null}
+            </div>
           </div>
           {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
         </div>
@@ -917,19 +921,17 @@ export function MagazinePreview({
 
       {page.template === 'contact' ? (
         <div className="magazine-contact">
-          <div className="magazine-contact__header">
-            <div className="magazine-heading-block">
-              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
-              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
-            </div>
+          <div className="magazine-contact__title magazine-heading-block">
+            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
           </div>
-          <div className="magazine-contact__frames">
-            {renderSlot('a', { hintLabel: t('Frame A') })}
-            {renderSlot('b', { hintLabel: t('Frame B') })}
-            {renderSlot('c', { hintLabel: t('Frame C') })}
-            {renderSlot('d', { hintLabel: t('Frame D') })}
-          </div>
-          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+          <div className="magazine-contact__lead">{renderSlot('a', { hintLabel: t('Lead frame') })}</div>
+          <div className="magazine-contact__small magazine-contact__small--b">{renderSlot('b', { hintLabel: t('Frame B') })}</div>
+          <div className="magazine-contact__small magazine-contact__small--c">{renderSlot('c', { hintLabel: t('Frame C') })}</div>
+          <div className="magazine-contact__wide">{renderSlot('d', { hintLabel: t('Frame D') })}</div>
+          {hasCaption ? (
+            <footer className="magazine-contact__caption magazine-text magazine-text--caption">{renderText('caption')}</footer>
+          ) : null}
         </div>
       ) : null}
 

@@ -510,8 +510,8 @@ const templateFieldSupport: Record<
   },
   stack: {
     kicker: true,
-    deck: false,
-    body: false,
+    deck: true,
+    body: true,
   },
   feature: {
     kicker: true,
@@ -621,8 +621,8 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
   stack: {
     kicker: 'Sequence',
     title: 'Stack two wide frames',
-    deck: '',
-    body: '',
+    deck: 'One full-width frame opens the page; the second sits below, offset with the note beside it.',
+    body: 'Write the note that sits beside the lower frame.',
     caption: 'Two wide frames, one after the other.',
   },
   feature: {

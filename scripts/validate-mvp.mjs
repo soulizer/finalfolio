@@ -2421,7 +2421,7 @@ try {
     assert.match(guidedStudio, /guided-inline-picker/);
     assert.match(guidedStudio, /guided-orientation/);
     assert.match(guidedStudio, /guided-masonry/);
-    assert.match(guidedStudio, /guided-field-row/);
+    assert.match(guidedStudio, /guided-field__control/);
     assert.match(guidedStudio, /guided-copy-status/);
     assert.doesNotMatch(guidedStudio, /guided-results__section/);
     assert.match(guidedStudio, /guided-pool/);

@@ -184,13 +184,14 @@ export function LayoutThumbnail({
 
           {templateId === 'stack' ? (
             <>
-              <div className="layout-thumb__stack layout-thumb__stack--tight">
-                <TextLines count={1} short />
-                <span className="layout-thumb__line layout-thumb__line--title" />
-              </div>
-              <div className="layout-thumb__frames layout-thumb__frames--rows">
+              <ImageBlock />
+              <div className="layout-thumb__row layout-thumb__row--split">
                 <ImageBlock />
-                <ImageBlock />
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                  <TextLines count={2} />
+                  <TextLines count={2} />
+                </div>
               </div>
               <TextLines count={1} short />
             </>
@@ -218,17 +219,20 @@ export function LayoutThumbnail({
 
           {templateId === 'contact' ? (
             <>
-              <div className="layout-thumb__stack layout-thumb__stack--tight">
-                <TextLines count={1} short />
-                <span className="layout-thumb__line layout-thumb__line--title" />
+              <div className="layout-thumb__row layout-thumb__row--split">
+                <ImageBlock />
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                  <div className="layout-thumb__frames layout-thumb__frames--rows">
+                    <ImageBlock />
+                    <ImageBlock />
+                  </div>
+                </div>
               </div>
-              <div className="layout-thumb__frames layout-thumb__frames--stagger">
+              <div className="layout-thumb__row layout-thumb__row--split">
                 <ImageBlock />
-                <ImageBlock />
-                <ImageBlock />
-                <ImageBlock />
+                <TextLines count={2} />
               </div>
-              <TextLines count={1} short />
             </>
           ) : null}
 

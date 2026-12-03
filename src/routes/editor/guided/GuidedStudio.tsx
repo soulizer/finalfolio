@@ -1497,7 +1497,7 @@ export function GuidedStudio({
               className="guided-text-scroll"
               onFocusCapture={(event) => {
                 const container = event.currentTarget;
-                const field = (event.target as HTMLElement).closest('.guided-field-row') as HTMLElement | null;
+                const field = (event.target as HTMLElement).closest('.guided-field') as HTMLElement | null;
                 if (!field) {
                   return;
                 }
@@ -1565,23 +1565,25 @@ export function GuidedStudio({
                           className="button button--ghost button--micro"
                           disabled={copyBusy}
                           onClick={() => void writeCopy([page.id])}
+                          title={t('Regenerate this page copy')}
                         >
-                          {t('Rewrite')}
+                          {t('Regenerate copy')}
                         </button>
                       </div>
                       {copyEditingTemplateId === page.id ? renderCopyTemplatePicker(page) : null}
                       {copyEditingPhotosId === page.id ? renderCopyPhotoPicker(page) : null}
                       <div className="guided-text-card__fields">
                         {fields.map((field) => (
-                          <label className="guided-field-row" key={field}>
-                            <span className="guided-field-row__label">
-                              {t(COPY_FIELD_LABELS[field])}
-                              <em className="guided-field-limit">
+                          <label className="guided-field" key={field}>
+                            <span className="guided-field__meta">
+                              <span className="guided-field__label">{t(COPY_FIELD_LABELS[field])}</span>
+                              <span className="guided-field__count">
                                 {String(page[field] ?? '').length}/{COPY_FIELD_LIMITS[field]}
-                              </em>
+                              </span>
                             </span>
                             {field === 'body' ? (
                               <textarea
+                                className="guided-field__control"
                                 rows={3}
                                 value={page.body}
                                 maxLength={COPY_FIELD_LIMITS.body}
@@ -1589,6 +1591,7 @@ export function GuidedStudio({
                               />
                             ) : (
                               <input
+                                className="guided-field__control"
                                 value={page[field] ?? ''}
                                 maxLength={COPY_FIELD_LIMITS[field]}
                                 onChange={(event) => updateCopy(page.id, field, event.target.value)}

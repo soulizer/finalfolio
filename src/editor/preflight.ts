@@ -12,9 +12,9 @@ const builtInSlotAreaRatio: Record<string, Record<string, number>> = {
   mosaic: { lead: 0.27, top: 0.11, bottom: 0.11 },
   triptych: { a: 0.15, b: 0.15, c: 0.15 },
   plate: { hero: 0.62 },
-  stack: { a: 0.3, b: 0.3 },
+  stack: { a: 0.32, b: 0.22 },
   feature: { lead: 0.3, left: 0.14, right: 0.14 },
-  contact: { a: 0.15, b: 0.15, c: 0.15, d: 0.15 },
+  contact: { a: 0.2, b: 0.08, c: 0.08, d: 0.12 },
 };
 
 function getPageTitle(page: PageData, pageIndex: number) {

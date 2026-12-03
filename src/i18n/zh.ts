@@ -2188,8 +2188,13 @@ const zh: Record<string, string> = {
   'Swap template': '换模板',
   'Chapter': '章节',
   'Stagger': '错落',
+  'One full-width frame opens the page; the second sits below, offset with the note beside it.':
+    '上方一张全宽主图开场，下方一张较窄的横图靠左，右侧留给这段说明。',
+  'Write the note that sits beside the lower frame.': '在这里写与下方横图并排的说明。',
   'Portrait': '竖版',
   'AI draft': 'AI 初稿',
+  'Regenerate copy': '换一版文案',
+  'Regenerate this page copy': '根据这一页的照片重新生成文案',
   'Edited': '已编辑',
   'Not written': '待填写',
   'Staggered frames': '错落四格',

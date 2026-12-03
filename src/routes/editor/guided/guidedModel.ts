@@ -222,7 +222,7 @@ const TEMPLATE_SLOT_ORIENTATION: Record<TemplateId, PhotoOrientation[]> = {
   mosaic: ['portrait', 'square', 'square'],
   triptych: ['portrait', 'portrait', 'portrait'],
   feature: ['landscape', 'square', 'square'],
-  contact: ['square', 'square', 'square', 'square'],
+  contact: ['portrait', 'landscape', 'landscape', 'landscape'],
   custom: [],
 };
 
