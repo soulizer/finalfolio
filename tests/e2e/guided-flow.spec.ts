@@ -45,9 +45,10 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(studio.locator('.guided-result-card')).toHaveCount(2);
   await expect(studio.locator('.guided-result-card.is-cover')).toHaveCount(1);
 
-  // The chapter field lives on the arranged pages and labels them.
-  await studio.locator('.guided-results__section input').fill('Coastline');
-  await expect(studio.locator('.guided-result-card .panel-tag').first()).toHaveText('Coastline');
+  // Each arranged card carries its own chapter name.
+  const sectionInput = studio.locator('.guided-result-card .guided-result-card__section input').first();
+  await sectionInput.fill('Coastline');
+  await expect(sectionInput).toHaveValue('Coastline');
 
   await studio.getByRole('button', { name: 'Continue' }).click();
 
@@ -70,6 +71,8 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(studio.getByRole('heading', { name: 'Write the copy' })).toBeVisible();
   const cards = await studio.locator('.guided-text-card').count();
   expect(cards).toBe(2);
+  // The chapter name reached the page that owns it.
+  await expect(studio.locator('.guided-text-card').filter({ hasText: 'Coastline' })).toHaveCount(1);
 
   await studio.getByRole('button', { name: 'Write with AI' }).click();
   await expect(studio.locator('.guided-text-card').first().getByLabel('Title')).toHaveValue('AI title 1');

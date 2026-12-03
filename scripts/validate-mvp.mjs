@@ -2410,6 +2410,10 @@ try {
     assert.match(guidedStudio, /guided-screen/);
     assert.doesNotMatch(guidedStudio, /ai-dialog-overlay/);
     assert.match(guidedStudio, /guided-results/);
+    // Chapter names are per arranged card, and remove controls are square icons.
+    assert.match(guidedStudio, /guided-result-card__section/);
+    assert.match(guidedStudio, /guided-icon-button/);
+    assert.doesNotMatch(guidedStudio, /guided-results__section/);
     assert.match(guidedStudio, /guided-pool/);
     assert.match(guidedStudio, /Set as cover/);
     assert.match(guidedStudio, /pickPhoto/);

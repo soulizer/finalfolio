@@ -150,7 +150,6 @@ export function GuidedStudio({
   const [groups, setGroups] = useState<GuidedGroup[]>([]);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [usedOpen, setUsedOpen] = useState(false);
-  const [section, setSection] = useState('');
   const [copyPages, setCopyPages] = useState<PageData[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
@@ -411,7 +410,7 @@ export function GuidedStudio({
     if (!photos.length) {
       return;
     }
-    setGroups((current) => [...current, { id: makeGroupId(), pages: [{ template, assetIds: photos, section: section.trim() || undefined }] }]);
+    setGroups((current) => [...current, { id: makeGroupId(), pages: [{ template, assetIds: photos }] }]);
     setPickedIds([]);
     setError(null);
   }
@@ -426,7 +425,6 @@ export function GuidedStudio({
       .map((template, index) => ({
         template,
         assetIds: chunks[index] ?? [],
-        section: section.trim() || undefined,
       }))
       .filter((page) => page.assetIds.length > 0);
     if (!pages.length) {
@@ -456,7 +454,6 @@ export function GuidedStudio({
       .map((template, index) => ({
         template,
         assetIds: chunks[index] ?? [],
-        section: section.trim() || undefined,
       }))
       .filter((page) => page.assetIds.length > 0);
     setGroups((current) => [...current, ...pages.map((page) => ({ id: makeGroupId(), pages: [page] }))]);
@@ -469,16 +466,15 @@ export function GuidedStudio({
     );
   }
 
-  function renameSection(next: string) {
-    setSection(next);
+  /** Chapter names belong to one arranged card, not to the whole folio. */
+  function renameGroup(groupId: string, next: string) {
     const value = next.trim() || undefined;
-    // The field sits with the arranged pages, so it names what is on the shelf;
-    // later matches inherit it until it changes.
     setGroups((current) =>
-      current.map((group) => ({
-        ...group,
-        pages: group.pages.map((page) => ({ ...page, section: value })),
-      })),
+      current.map((group) =>
+        group.id === groupId
+          ? { ...group, pages: group.pages.map((page) => ({ ...page, section: value })) }
+          : group,
+      ),
     );
   }
 
@@ -626,7 +622,6 @@ export function GuidedStudio({
     setGroups([]);
     setPickedIds([]);
     setUsedOpen(false);
-    setSection('');
     setCopyPages(null);
     setError(null);
     setNotice(null);
@@ -977,24 +972,13 @@ export function GuidedStudio({
             </div>
 
             <aside className="guided-results" aria-label={t('Arranged pages')}>
-              <div className="guided-results__head">
-                <div className="guided-section-heading">
-                  <div>
-                    <h2>{t('Arranged pages')}</h2>
-                    <p className="panel-note">
-                      {countLabel(pageCount, '1 page', '%s pages')} · {t('%s used').replace('%s', String(usedCount))}
-                    </p>
-                  </div>
+              <div className="guided-section-heading">
+                <div>
+                  <h2>{t('Arranged pages')}</h2>
+                  <p className="panel-note">
+                    {countLabel(pageCount, '1 page', '%s pages')} · {t('%s used').replace('%s', String(usedCount))}
+                  </p>
                 </div>
-                <label className="field guided-results__section">
-                  <span>{t('Chapter name (optional)')}</span>
-                  <input
-                    value={section}
-                    maxLength={60}
-                    onChange={(event) => renameSection(event.target.value)}
-                    placeholder={t('For example: Coastline')}
-                  />
-                </label>
               </div>
 
               <div className="guided-results__list">
@@ -1005,7 +989,13 @@ export function GuidedStudio({
                       <span className="guided-result-card__meta">
                         {countLabel(coverIds.length, '1 photo', '%s photos')}
                       </span>
-                      <button type="button" className="button button--ghost button--micro" aria-label={t('Remove cover')} onClick={() => setCoverIds([])}>
+                      <button
+                        type="button"
+                        className="guided-icon-button"
+                        aria-label={t('Remove cover')}
+                        title={t('Remove cover')}
+                        onClick={() => setCoverIds([])}
+                      >
                         ×
                       </button>
                     </header>
@@ -1037,8 +1027,9 @@ export function GuidedStudio({
                       </span>
                       <button
                         type="button"
-                        className="button button--ghost button--micro"
+                        className="guided-icon-button"
                         aria-label={t('Remove from arranged pages')}
+                        title={t('Remove from arranged pages')}
                         onClick={() => removeGroup(group.id)}
                       >
                         ×
@@ -1058,7 +1049,16 @@ export function GuidedStudio({
                         </div>
                       ))}
                     </div>
-                    {group.pages[0]?.section ? <span className="panel-tag">{group.pages[0].section}</span> : null}
+                    <label className="guided-result-card__section">
+                      <span>{t('Chapter')}</span>
+                      <input
+                        value={group.pages[0]?.section ?? ''}
+                        maxLength={60}
+                        placeholder={t('Chapter name (optional)')}
+                        aria-label={t('Chapter name (optional)')}
+                        onChange={(event) => renameGroup(group.id, event.target.value)}
+                      />
+                    </label>
                   </article>
                 ))}
 
@@ -1127,9 +1127,8 @@ export function GuidedStudio({
                     </div>
                     <div className="guided-text-card__fields">
                       {fields.map((field) => {
-                        const wide = field === 'body' || field === 'deck';
                         return (
-                          <label key={field} className={`field${wide ? ' field--wide' : ''}`}>
+                          <label key={field} className="field">
                             <span>
                               {t(COPY_FIELD_LABELS[field])}
                               <em className="guided-field-limit">

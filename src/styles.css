@@ -11682,19 +11682,6 @@ html[lang='zh-CN'] body {
   background: rgba(255, 255, 255, 0.5);
 }
 
-.guided-results__head {
-  display: grid;
-  gap: 8px;
-}
-
-.guided-results__section {
-  margin: 0;
-}
-
-.guided-results__section input {
-  min-height: var(--control-height-sm);
-}
-
 .guided-results__list {
   display: grid;
   align-content: start;
@@ -11729,6 +11716,58 @@ html[lang='zh-CN'] body {
   margin-left: auto;
   color: var(--muted);
   font-size: 0.74rem;
+}
+
+/* Square icon button: a text button with padding turned the × into a
+   rectangle. */
+.guided-icon-button {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-xs);
+  min-width: var(--control-height-xs);
+  height: var(--control-height-xs);
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(17, 17, 17, 0.14);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(242, 237, 229, 0.82)),
+    rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.guided-icon-button:hover {
+  border-color: rgba(17, 17, 17, 0.3);
+  color: var(--ink);
+}
+
+/* Chapter name belongs to one arranged card. */
+.guided-result-card__section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guided-result-card__section span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.guided-result-card__section input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--control-height-xs);
+  min-height: var(--control-height-xs);
+  padding: 0 var(--space-2);
+  border-radius: var(--control-radius);
+  border: var(--field-border);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font-size: 0.76rem;
 }
 
 .guided-result-card__pages {
@@ -11858,12 +11897,16 @@ html[lang='zh-CN'] body {
 
 .guided-text-card__fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
-.guided-text-card__fields .field--wide {
-  grid-column: 1 / -1;
+/* One control rhythm: inputs share the standard height, the body keeps a
+   taller box with the same border/padding language. */
+.guided-text-card__fields textarea {
+  min-height: 96px;
+  padding: 10px var(--control-pad-x-sm);
+  line-height: 1.5;
 }
 
 .guided-field-limit {
