@@ -9,21 +9,17 @@ import {
   PROJECT_FRAME_RADIUS_MIN,
   PROJECT_ISSUE_LIMIT,
   PROJECT_SUBTITLE_LIMIT,
-  PROJECT_TITLE_LIMIT,
 } from '../../editor/limits';
 import type { ProjectRecord, ProjectState, UserTemplateKind } from '../../editor/types';
 import { PanelCollapseToggle } from '../../ui/PanelCollapseToggle';
 import { EditorSubsection } from '../../ui/EditorSubsection';
-import { ExperimentalBadge } from '../../ui/ExperimentalBadge';
 
-type SaveState = 'draft' | 'dirty' | 'saving' | 'saved' | 'error';
 type ProjectActionBusy = 'duplicate' | 'archive' | 'unarchive' | null;
 
 type EditorOperationsSidebarProps = {
   archiveActionLabel: string;
   authReady: boolean;
   canRedo: boolean;
-  canSaveProject: boolean;
   canUndo: boolean;
   exportActionBusy: boolean;
   exportActionLabel: string;
@@ -32,8 +28,6 @@ type EditorOperationsSidebarProps = {
   libraryBusy: boolean;
   onArchiveToggle: () => void;
   onCloseTemplateComposer: () => void;
-  onOpenAiArrange: () => void;
-  onOpenGuidedStudio: () => void;
   onCopyPublicShareLink: () => void;
   onDisableShare: () => void;
   onDuplicateProject: () => void;
@@ -44,8 +38,6 @@ type EditorOperationsSidebarProps = {
   onRedo: () => void;
   onRegenerateShare: () => void;
   onSaveCurrentProjectAsTemplate: () => void;
-  onSaveProject: () => void;
-  onStartNewDraft: () => void;
   onTemplatePreserveCopyChange: (value: boolean) => void;
   onTemplateSaveDescriptionChange: (value: string) => void;
   onTemplateSaveKindChange: (kind: UserTemplateKind) => void;
@@ -62,8 +54,6 @@ type EditorOperationsSidebarProps = {
   saveConflict: string | null;
   publicShareCopyLabel: string;
   publicShareUrl: string;
-  saveActionLabel: string;
-  saveState: SaveState;
   selectedPagePositionLabel: string;
   sequenceLabel: string;
   session: UserSession | null;
@@ -84,7 +74,6 @@ export function EditorOperationsSidebar({
   archiveActionLabel,
   authReady,
   canRedo,
-  canSaveProject,
   canUndo,
   exportActionBusy,
   exportActionLabel,
@@ -93,8 +82,6 @@ export function EditorOperationsSidebar({
   libraryBusy,
   onArchiveToggle,
   onCloseTemplateComposer,
-  onOpenAiArrange,
-  onOpenGuidedStudio,
   onCopyPublicShareLink,
   onDisableShare,
   onDuplicateProject,
@@ -105,8 +92,6 @@ export function EditorOperationsSidebar({
   onRedo,
   onRegenerateShare,
   onSaveCurrentProjectAsTemplate,
-  onSaveProject,
-  onStartNewDraft,
   onTemplatePreserveCopyChange,
   onTemplateSaveDescriptionChange,
   onTemplateSaveKindChange,
@@ -123,8 +108,6 @@ export function EditorOperationsSidebar({
   saveConflict,
   publicShareCopyLabel,
   publicShareUrl,
-  saveActionLabel,
-  saveState,
   selectedPagePositionLabel,
   sequenceLabel,
   session,
@@ -211,14 +194,6 @@ export function EditorOperationsSidebar({
                 <PanelCollapseToggle />
         </div>
         <p className="editor-panel__value">{project.issue}</p>
-        <label className="field">
-          <span>{t('Title')}</span>
-          <input
-            maxLength={PROJECT_TITLE_LIMIT}
-            value={project.title}
-            onChange={(event) => updateProject((current) => ({ ...current, title: event.target.value }))}
-          />
-        </label>
         <div className="editor-font-fields" role="group" aria-label={t('Typography')}>
           <span className="editor-stack-field__label">{t('Typography')}</span>
           {(['title', 'deck', 'caption', 'body'] as const).map((role) => (
@@ -287,15 +262,7 @@ export function EditorOperationsSidebar({
               {t('Redo')}
             </button>
           </div>
-          <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Save and export')}>
-            <button
-              type="button"
-              className="button button--primary button--small"
-              disabled={saveState === 'saving' || libraryBusy || exportActionBusy || !canSaveProject}
-              onClick={onSaveProject}
-            >
-              {saveActionLabel}
-            </button>
+          <div className="editor-button-grid editor-button-grid--single" role="group" aria-label={t('Export')}>
             <button
               type="button"
               className="button button--ghost button--small"
@@ -326,37 +293,7 @@ export function EditorOperationsSidebar({
           </div>
         </div>
 
-        <button
-          type="button"
-          className="button button--primary button--small editor-project-action editor-project-action--guided"
-          onClick={onOpenGuidedStudio}
-        >
-          {t('Start from photos')}
-        </button>
-        <p className="panel-note editor-project-action__hint">
-          {t('Pick photos first and build the folio page by page.')}
-        </p>
-
-        <button
-          type="button"
-          className="button button--primary button--small editor-project-action editor-project-action--ai"
-          onClick={onOpenAiArrange}
-        >
-          {t('Lay out with AI')}
-        </button>
-        <p className="panel-note editor-project-action__hint">
-          <ExperimentalBadge /> {t('Choose photos and let AI build a complete layout.')}
-        </p>
-
-        <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Project tools')}>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            disabled={libraryBusy || exportActionBusy}
-            onClick={onStartNewDraft}
-          >
-            {t('New draft')}
-          </button>
+        <div className="editor-button-grid editor-button-grid--single" role="group" aria-label={t('Project tools')}>
           <button
             type="button"
             className="button button--ghost button--small"

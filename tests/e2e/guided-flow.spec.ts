@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { signIn } from './helpers';
 
-// The photo-first entry is only used by the first spec; the rest of the suite
+// The photo-first entry is only used by these specs; the rest of the suite
 // starts with the "template-first" preference from the storage state.
 test('a new draft opens on the photo wall and builds pages from photos', async ({ page }) => {
   await page.addInitScript(() => {
@@ -26,19 +26,24 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   ]);
   await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(2, { timeout: 30_000 });
 
-  await studio.getByRole('button', { name: 'Continue' }).click();
-
-  // The cover defaults to the first photo and an ending is optional.
-  await expect(studio.getByRole('heading', { name: 'Choose the cover' })).toBeVisible();
-  await expect(studio.locator('.guided-photo-row').first().locator('.ai-library-item.is-selected')).toHaveCount(1);
-  await expect(studio.getByRole('button', { name: 'No ending photo' })).toBeVisible();
+  // The cover is chosen from the selected photo itself; there is no cover step.
+  const firstCell = studio.locator('.guided-photo-cell').filter({ hasText: 'guided-1' });
+  await firstCell.locator('.guided-cover-toggle').click();
+  await expect(firstCell.locator('.guided-cover-toggle')).toHaveAttribute('aria-pressed', 'true');
 
   await studio.getByRole('button', { name: 'Continue' }).click();
 
-  // Arranging: nothing is placed yet, and the tray offers the remaining photo.
-  await expect(studio.getByRole('heading', { name: 'Unplaced photos' })).toBeVisible();
-  await studio.getByRole('button', { name: 'Arrange the rest' }).click();
-  await expect(studio.locator('.guided-page-card')).toHaveCount(2);
+  // Layout: the remaining photo waits in the pool. Selecting it offers the
+  // one-photo layouts; picking one moves the match to the shelf.
+  await expect(studio.getByRole('heading', { name: 'Shelf' })).toBeVisible();
+  const poolPhoto = studio.locator('.guided-pool .ai-library-item').first();
+  await poolPhoto.click();
+  await expect(studio.locator('.guided-template').first()).toBeVisible();
+  const templateCount = await studio.locator('.guided-template').count();
+  expect(templateCount).toBeGreaterThan(0);
+  await studio.locator('.guided-template').first().click();
+  await expect(studio.locator('.guided-shelf-card')).toHaveCount(2);
+  await expect(studio.locator('.guided-shelf-card.is-cover')).toHaveCount(1);
 
   await studio.getByRole('button', { name: 'Continue' }).click();
 
@@ -60,6 +65,38 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(studio).toHaveCount(0);
   await expect(page.locator('.page-chip')).toHaveCount(2);
   await expect(page.locator('.page-chip').first()).toContainText('AI title 1');
+});
+
+test('a large photo selection stays responsive and auto-arranges', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.removeItem('finalfolio-editor-entry');
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor');
+  const studio = page.locator('.guided-dialog');
+  await expect(studio).toBeVisible();
+
+  // 24 photos used to explode the combination search and freeze the tab.
+  const buffer = fs.readFileSync('public/icon-192.png');
+  await studio.locator('input[type="file"]').setInputFiles(
+    Array.from({ length: 24 }, (_, index) => ({ name: `bulk-${index}.png`, mimeType: 'image/png', buffer })),
+  );
+  await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(24, { timeout: 60_000 });
+
+  await studio.getByRole('button', { name: 'Continue' }).click();
+  await expect(studio.getByRole('heading', { name: 'Shelf' })).toBeVisible();
+
+  // Ctrl+A selects all photos in the window; the layout step must answer fast.
+  await studio.locator('.guided-pool .ai-library-item').first().focus();
+  await page.keyboard.press('Control+a');
+  await expect(studio.locator('.guided-combo').first()).toBeVisible({ timeout: 5_000 });
+
+  await studio.getByRole('button', { name: 'Arrange the rest' }).click();
+  await expect(studio.locator('.guided-shelf-card').first()).toBeVisible({ timeout: 10_000 });
+  await expect(studio.getByRole('button', { name: 'Continue' })).toBeEnabled();
 });
 
 test('the layout picker filters by photo count', async ({ page }) => {

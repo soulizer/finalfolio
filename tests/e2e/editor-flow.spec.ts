@@ -31,7 +31,7 @@ test('upload, save, reopen, share, and export the editor flow', async ({ page })
 
   await signIn(page, '/editor');
   const projectTitleInput = page
-    .locator('.editor-panel--project-actions')
+    .locator('.editor-panel--project-primary')
     .getByRole('textbox', { name: 'Title', exact: true });
   await expect(projectTitleInput).toBeVisible();
   await projectTitleInput.fill(title);

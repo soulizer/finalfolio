@@ -2402,16 +2402,29 @@ try {
     const guidedStudio = await fs.readFile(path.join(rootDir, 'src/routes/editor/guided/GuidedStudio.tsx'), 'utf8');
     const guidedModel = await fs.readFile(path.join(rootDir, 'src/routes/editor/guided/guidedModel.ts'), 'utf8');
     assert.match(guidedModel, /recommendTemplates/);
-    assert.match(guidedModel, /suggestCombinations/);
+    assert.match(guidedModel, /function suggestCombinations/);
     assert.match(guidedModel, /buildGuidedPages/);
+    // The old recursive enumerator froze the tab on large selections.
+    assert.doesNotMatch(guidedModel, /function compositions/);
     assert.match(guidedStudio, /guided-dialog/);
+    assert.match(guidedStudio, /guided-shelf/);
+    assert.match(guidedStudio, /guided-pool/);
+    assert.match(guidedStudio, /Set as cover/);
+    assert.match(guidedStudio, /pickPhoto/);
     assert.match(guidedStudio, /Write with AI/);
     assert.match(guidedStudio, /ai-library-item__importing/);
     assert.match(editorPage, /GuidedStudio/);
+    assert.match(editorPage, /EditorProjectPrimaryPanel/);
     assert.match(editorPage, /hasStoredDraftProject/);
     assert.match(editorPage, /layoutSlotFilter/);
     assert.match(styles, /\.guided-dialog/);
+    assert.match(styles, /\.guided-shelf/);
+    assert.match(styles, /\.editor-panel--project-primary/);
     assert.match(styles, /\.layout-filter/);
+    const marqueeGrid = await fs.readFile(path.join(rootDir, 'src/ui/MarqueeGrid.tsx'), 'utf8');
+    // The rectangle must not re-render the photo grid on every pointer move.
+    assert.match(marqueeGrid, /requestAnimationFrame/);
+    assert.doesNotMatch(marqueeGrid, /setRect/);
     assert.match(serverAi, /generatePageCopy/);
     assert.match(serverApp, /\/api\/ai\/copy/);
     assert.match(security, /issueCaptcha/);

@@ -58,6 +58,10 @@ test('a photo paints its blurred ThumbHash before the file arrives', async ({ pa
   });
 
   const tile = page.locator('.asset-tile').filter({ hasText: 'blur-proof' });
+  await expect(tile).toHaveCount(1);
+  // The gallery lists the account library first; with a warm test account the
+  // new upload can sit below the fold, and a lazy image would never request.
+  await tile.scrollIntoViewIfNeeded();
   await expect(tile).toBeVisible();
   const preview = tile.locator('.photo-thumb__preview');
   await expect(preview).toBeVisible();

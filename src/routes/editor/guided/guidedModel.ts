@@ -13,7 +13,7 @@ import type { PageData, PageThemeId, TemplateId } from '../../../editor/types';
  * the UI stays a thin layer and the rules can be tested without a browser.
  */
 
-export const GUIDED_STEPS = ['photos', 'cover', 'arrange', 'text'] as const;
+export const GUIDED_STEPS = ['photos', 'layout', 'copy'] as const;
 export type GuidedStep = (typeof GUIDED_STEPS)[number];
 
 /** Templates that can be generated from a photo count, in editorial order. */
@@ -28,12 +28,7 @@ const TEMPLATE_PREFERENCE: Record<number, TemplateId[]> = {
 const COVER_PREFERENCE: Record<number, TemplateId> = {
   1: 'cover',
   2: 'panorama',
-  3: 'mosaic',
-  4: 'grid',
 };
-
-/** Closing page: one quiet hero image, nothing louder. */
-const ENDING_TEMPLATE: TemplateId = 'folio';
 
 export type GuidedPageSpec = {
   template: TemplateId;
@@ -42,13 +37,16 @@ export type GuidedPageSpec = {
   section?: string;
 };
 
-export type GuidedPlan = {
-  cover: GuidedPageSpec | null;
-  ending: GuidedPageSpec | null;
+/** One matched "photo set + container" pair; a combination holds several pages. */
+export type GuidedGroup = {
+  id: string;
   pages: GuidedPageSpec[];
 };
 
-export const EMPTY_GUIDED_PLAN: GuidedPlan = { cover: null, ending: null, pages: [] };
+export type GuidedPlan = {
+  cover: GuidedPageSpec | null;
+  pages: GuidedPageSpec[];
+};
 
 export function templateSlotCount(template: TemplateId): number {
   return templateMeta[template]?.slots.length ?? 0;
@@ -70,52 +68,72 @@ export function coverTemplateFor(photoCount: number): TemplateId | null {
   return COVER_PREFERENCE[photoCount] ?? null;
 }
 
-export function endingTemplate(): TemplateId {
-  return ENDING_TEMPLATE;
+/** Evenly split `total` photos across `pages`, bigger pages first. */
+function balancedSizes(total: number, pages: number): number[] {
+  if (pages <= 0) {
+    return [];
+  }
+  const base = Math.floor(total / pages);
+  const extra = total % pages;
+  return Array.from({ length: pages }, (_, index) => base + (index < extra ? 1 : 0));
 }
 
-function compositions(total: number, maxPart = 4): number[][] {
-  const results: number[][] = [];
-  const walk = (remaining: number, parts: number[]) => {
-    if (remaining === 0) {
-      results.push(parts);
-      return;
-    }
-    for (let size = Math.min(maxPart, remaining); size >= 1; size -= 1) {
-      walk(remaining - size, [...parts, size]);
-    }
-  };
-  if (total > 0 && total <= 60) {
-    walk(total, []);
+/** Greedy 4s, with a lone trailing photo folded into the previous page. */
+function greedySizes(total: number): number[] {
+  const sizes: number[] = [];
+  let remaining = total;
+  while (remaining > 0) {
+    const size = Math.min(4, remaining);
+    sizes.push(size);
+    remaining -= size;
   }
-  return results;
+  const last = sizes.length - 1;
+  if (last > 0 && sizes[last] === 1) {
+    sizes[last - 1] -= 1;
+    sizes[last] = 2;
+  }
+  return sizes;
 }
 
 /**
- * Page-size combinations that consume every photo, fewest pages first and
- * balanced before lopsided (so 6 -> 4+2, 3+3, 2+2+2; never 4+1+1 first).
+ * Page-size combinations that consume every photo. This is O(n): the earlier
+ * recursive version enumerated every composition and froze the tab once a
+ * selection passed ~20 photos.
+ *
+ * Fewest pages first; then a balanced rhythm; then one extra page for a slower
+ * read. 6 photos -> 4+2, 3+3, 2+2+2.
  */
 export function suggestCombinations(photoCount: number, limit = 3): number[][] {
-  const seen = new Set<string>();
-  const unique: number[][] = [];
-  for (const parts of compositions(photoCount)) {
-    const key = [...parts].sort((left, right) => right - left).join(',');
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    unique.push(parts);
+  const total = Math.floor(photoCount);
+  if (!Number.isFinite(total) || total <= 0) {
+    return [];
   }
 
-  const ones = (parts: number[]) => parts.filter((part) => part === 1).length;
-  unique.sort(
-    (left, right) =>
-      left.length - right.length ||
-      ones(left) - ones(right) ||
-      right[0] - left[0] ||
-      right.join(',').localeCompare(left.join(',')),
-  );
-  return unique.slice(0, Math.max(1, limit));
+  const pageCount = Math.ceil(total / 4);
+  const results: number[][] = [];
+  const seen = new Set<string>();
+  const push = (sizes: number[]) => {
+    if (!sizes.length || sizes.some((size) => size < 1 || size > 4)) {
+      return;
+    }
+    if (sizes.reduce((sum, size) => sum + size, 0) !== total) {
+      return;
+    }
+    const key = sizes.join(',');
+    if (seen.has(key)) {
+      return;
+    }
+    seen.add(key);
+    results.push(sizes);
+  };
+
+  push(greedySizes(total));
+  push(balancedSizes(total, pageCount));
+  if (pageCount + 1 < total) {
+    push(balancedSizes(total, pageCount + 1));
+  }
+
+  return results.slice(0, Math.max(1, limit));
 }
 
 /** Splits `assetIds` into page chunks for a combination such as [4, 2]. */
@@ -133,33 +151,24 @@ export function templatesForSizes(sizes: number[]): TemplateId[] {
   return sizes.map((size) => bestTemplateFor(size)).filter((template): template is TemplateId => Boolean(template));
 }
 
-export function planCoverage(plan: GuidedPlan) {
-  const placed = (plan.cover?.assetIds.length ?? 0) + (plan.ending?.assetIds.length ?? 0);
-  const inPages = plan.pages.reduce((total, page) => total + page.assetIds.length, 0);
-  return { placed: placed + inPages, pages: plan.pages.length + (plan.cover ? 1 : 0) + (plan.ending ? 1 : 0) };
-}
-
-export function planAssetIds(plan: GuidedPlan): string[] {
-  const ids: string[] = [];
-  const push = (spec: GuidedPageSpec | null) => {
-    spec?.assetIds.forEach((id) => ids.push(id));
-  };
-  push(plan.cover);
-  plan.pages.forEach(push);
-  push(plan.ending);
-  return ids;
+/** Total photos used by a set of matched groups. */
+export function countGroupPhotos(groups: GuidedGroup[]): number {
+  return groups.reduce(
+    (total, group) => total + group.pages.reduce((sum, page) => sum + page.assetIds.length, 0),
+    0,
+  );
 }
 
 /**
- * Turns the guided plan into real pages, in reading order: cover, chapters,
- * ending. Each template's slots are filled left to right with the chosen
+ * Turns the guided plan into real pages, in reading order: cover, then each
+ * matched group. Each template's slots are filled left to right with the chosen
  * photos; missing slots stay empty so the editor can flag them.
  */
 export function buildGuidedPages(
   plan: GuidedPlan,
   { createPageId, theme }: { createPageId: () => string; theme: PageThemeId },
 ): PageData[] {
-  const specs = [plan.cover, ...plan.pages, plan.ending].filter((spec): spec is GuidedPageSpec => Boolean(spec));
+  const specs = [plan.cover, ...plan.pages].filter((spec): spec is GuidedPageSpec => Boolean(spec));
 
   return specs.map((spec) => {
     const slots = getPageSlotOrder({ template: spec.template, customTemplate: null });

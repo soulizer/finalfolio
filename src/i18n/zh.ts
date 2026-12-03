@@ -2131,6 +2131,32 @@ const zh: Record<string, string> = {
     '作品集已经成型，接下来可以细调文案，满意后发布。',
   'No saved layout holds %s photos.': '还没有能放下 %s 张照片的版式。',
 
+  // Guided studio — photo-first layout matching
+  'Pick photos, match them to layouts, then write the copy.': '先选照片，再把它和版式配起来，最后写文案。',
+  'Cover set: %s': '封面已设为 %s',
+  'Tap “Set as cover” on a selected photo. If you skip it, the first photo opens the folio.':
+    '在已选照片上点「设为封面」即可；不选的话，第一张照片会作为封面。',
+  'Set as cover': '设为封面',
+  'Select photos, then pick a layout below. Plain click replaces the selection, Ctrl adds, Shift selects a range.':
+    '先选照片，再在下方挑版式。单击替换选择，Ctrl 加选，Shift 连选。',
+  'Photos to place': '待放入的照片',
+  'All selected photos are placed. You can still add more from below.':
+    '选中的照片都已放入；也可以在下方展开「已用照片」再次使用。',
+  'Used photos (%s)': '已用照片（%s）',
+  'Used': '已用',
+  'Containers that hold %s': '能装下 %s 的版式',
+  'Shelf': '货架',
+  '%s used': '已用 %s 张',
+  'Matched pages land here, in reading order.': '配好的页面会按阅读顺序排在这里。',
+  '%s selected — choose a layout to add it to the shelf.':
+    '已选 %s 张——挑一个版式放进货架。',
+  'Remove cover': '取消封面',
+  'Remove from shelf': '从货架移除',
+  'Save and start': '保存与新建',
+  '%s photos are still unused. You can keep matching, or continue without them.':
+    '还有 %s 张照片没用上，可以继续配，也可以直接下一步。',
+  'Select photos above to see the layouts that fit them.': '在上方选中照片，这里会给出能装下的版式。',
+
 };
 
 

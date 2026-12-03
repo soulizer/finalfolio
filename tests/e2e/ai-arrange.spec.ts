@@ -114,7 +114,7 @@ test('AI arrangement previews three plans and applies the chosen one', async ({ 
 
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.page-chip')).toHaveCount(2, { timeout: 20_000 });
-  await expect(page.locator('.editor-panel--project-actions input').first()).toHaveValue('AI test folio');
+  await expect(page.locator('.editor-panel--project-primary input').first()).toHaveValue('AI test folio');
   await expect(page.locator('.page-chip em').first()).toContainText('Cover');
 
   // Applying a plan does not throw the generated plans away: reopening lets

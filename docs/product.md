@@ -57,28 +57,39 @@ per file.
 ### Guided studio (photo-first entry)
 
 A brand-new `/editor` draft opens on the guided studio instead of the preset
-six-page skeleton. It is a four-step workspace: **Photos → Cover → Layout →
-Copy**, sharing the dialog shell, the photo grid and the layout thumbnails with
-the rest of the editor.
+six-page skeleton. It is a three-step workspace: **Photos → Layout → Copy**,
+sharing the dialog shell, the photo grid and the layout thumbnails with the rest
+of the editor.
 
 - **Photos**: upload, URL import, UnAlbum, or pick from the library. UnAlbum
   photos are copied into the library first and show an importing state; they
-  take part in Shift/Ctrl/rubber-band selection like any stored photo.
-- **Cover**: one photo (two turn the cover into a wide opener), plus an optional
-  ending photo.
-- **Layout**: the remaining photos sit in a tray. Selecting N photos surfaces
-  the templates that hold exactly N, because slot counts are the one hard
-  constraint in `templateMeta`. Selections larger than four become page
-  combinations (`6 → 4+2`, `3+3`, `2+2+2`), and "arrange the rest" fills
-  everything at once. Chapters are an optional label stored as `page.section`.
+  take part in Shift/Ctrl/rubber-band selection like any stored photo. A
+  selected photo carries a **Set as cover** control, so the cover is chosen
+  where the photos are; if none is marked, the first photo opens the folio.
+  There is no separate cover step.
+- **Layout**: a fixed, scrollable photo window (file-manager behaviour: plain
+  click replaces the selection, Ctrl/Cmd toggles, Shift selects a range,
+  `Ctrl/Cmd+A` selects all, `Esc` clears). Selecting N photos shows the
+  containers that hold exactly N; selections above four become combination
+  cards that render the pages side by side inside one box. Choosing one moves
+  the matched photos + template onto the **shelf** on the right, in reading
+  order, and starts a new round.
+- Photos used at least once collapse into "Used photos", which can be expanded
+  and reused; unused photos do not block "Continue", and the footer says how
+  many are left. "Arrange the rest" fills everything with the fewest pages.
+  Chapters are an optional label stored as `page.section`.
 - **Copy**: every page lists only the fields its template renders, with the
   field length budget shown. "Write with AI" (or per-page "Rewrite") calls
   `POST /api/ai/copy`, which grounds the text in the page's photos and the folio
   brief; the user can edit anything before finishing.
 - Finishing replaces the project pages with the guided ones; "Start from a
   template" closes the studio and remembers that choice for the browser
-  (`finalfolio-editor-entry=classic`). The project panel keeps a "Start from
-  photos" button for returning to it.
+  (`finalfolio-editor-entry=classic`). The left rail keeps a "Start from photos"
+  button for returning to it.
+
+Layout matching is O(n): `suggestCombinations` builds a few greedy/balanced
+page splits instead of enumerating every composition, so a 24-photo selection
+answers instantly.
 
 The classic editor also filters layouts by photo count, so the same
 "how many photos does this page hold" logic is available without the studio.

@@ -56,6 +56,7 @@ import { assignAssetToProject } from './editor/assetOperations';
 import { EditorContentSidebar } from './editor/EditorContentSidebar';
 import { EditorExportCenter } from './editor/EditorExportCenter';
 import { EditorOperationsSidebar } from './editor/EditorOperationsSidebar';
+import { EditorProjectPrimaryPanel } from './editor/EditorProjectPrimaryPanel';
 import { EditorLoadingState, EditorLockedState, EditorUnavailableState } from './editor/EditorShellStates';
 import type { AiPhoto } from './editor/AiArrangeDialog';
 
@@ -1695,6 +1696,18 @@ export function EditorPage() {
       />
       <div className="editor-layout">
         <aside className="editor-sidebar editor-sidebar--navigation">
+          <EditorProjectPrimaryPanel
+            title={project.title}
+            modeTag={projectModeTag}
+            saveActionLabel={saveActionLabel}
+            saveDisabled={saveState === 'saving' || libraryBusy || exportActionBusy || !canSaveProject}
+            newDraftDisabled={libraryBusy || exportActionBusy}
+            onTitleChange={(value) => updateProject((current) => ({ ...current, title: value }))}
+            onSaveProject={() => void saveProject({ manual: true })}
+            onStartNewDraft={handleStartNewDraft}
+            onOpenGuidedStudio={openGuidedStudio}
+            onOpenAiArrange={openAiDialog}
+          />
           <section className="page-strip-panel">
             <div className="editor-panel__toolbar">
               <span className="editor-panel__label">{t('Sequence')}</span>
@@ -2254,15 +2267,12 @@ export function EditorPage() {
           canRedo={canRedo}
           canUndo={canUndo}
           authReady={authReady}
-          canSaveProject={canSaveProject}
           exportActionBusy={exportActionBusy}
           exportActionLabel={exportActionLabel}
           guestUploadTransferBusy={guestUploadTransferBusy}
           hasGuestUploadAssets={hasGuestUploadAssets}
           libraryBusy={libraryBusy}
           onArchiveToggle={() => void handleArchiveToggle(!projectRecord?.archivedAt)}
-          onOpenAiArrange={openAiDialog}
-          onOpenGuidedStudio={openGuidedStudio}
           onCloseTemplateComposer={() => setTemplateComposerOpen(false)}
           onCopyPublicShareLink={() => void handleCopyPublicShareLink()}
           onDisableShare={() => void handleDisableProjectShare()}
@@ -2279,8 +2289,6 @@ export function EditorPage() {
           }}
           onRegenerateShare={() => void handleEnableProjectShare({ rotate: true })}
           onSaveCurrentProjectAsTemplate={() => void handleSaveCurrentProjectAsTemplate()}
-          onSaveProject={() => void saveProject({ manual: true })}
-          onStartNewDraft={handleStartNewDraft}
           onTemplatePreserveCopyChange={(value) => setTemplatePreserveCopy(value)}
           onTemplateSaveDescriptionChange={(value) => setTemplateSaveDescription(value)}
           onTemplateSaveKindChange={(kind) => setTemplateSaveKind(kind)}
@@ -2294,9 +2302,7 @@ export function EditorPage() {
           projectRecord={projectRecord}
           publicShareCopyLabel={publicShareCopyLabel}
           publicShareUrl={publicShareUrl}
-          saveActionLabel={saveActionLabel}
           saveConflict={saveConflict}
-          saveState={saveState}
           onReloadLatest={() => window.location.reload()}
           selectedPagePositionLabel={selectedPagePositionLabel}
           sequenceLabel={sequenceLabel}

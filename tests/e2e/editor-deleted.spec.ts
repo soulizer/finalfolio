@@ -54,7 +54,7 @@ test('saving a project deleted in another tab leaves the editor unavailable', as
   const project = await createProject(page, 'Deleted while editing');
   await page.goto(`/editor/${project.id}`);
   const titleInput = page
-    .locator('.editor-panel--project-actions')
+    .locator('.editor-panel--project-primary')
     .getByRole('textbox', { name: 'Title', exact: true });
   await expect(titleInput).toBeVisible({ timeout: 15_000 });
 

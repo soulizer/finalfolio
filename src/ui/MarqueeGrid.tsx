@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
-type MarqueeRect = {
+type MarqueeTile = {
+  id: string;
   left: number;
   top: number;
-  width: number;
-  height: number;
+  right: number;
+  bottom: number;
 };
 
 type MarqueeGridProps = {
@@ -27,93 +28,129 @@ const DRAG_THRESHOLD_PX = 5;
  * report the ids it covers; a press that does not move stays a normal click, so
  * the tiles keep their own click handling. Touch is left alone so the grid can
  * still be scrolled with a finger.
+ *
+ * Performance: tile bounds are measured once when the drag starts, and the
+ * rectangle is moved by writing styles on a ref inside requestAnimationFrame.
+ * The old version re-rendered every tile on every pointer move, which made a
+ * grid of photos feel like it was stuttering.
  */
 export function MarqueeGrid({ children, className, onMarquee, disabled }: MarqueeGridProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const collectedRef = useRef<string[]>([]);
+  const rectRef = useRef<HTMLSpanElement | null>(null);
   const suppressClickRef = useRef(false);
-  const [rect, setRect] = useState<MarqueeRect | null>(null);
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      const root = rootRef.current;
-      if (disabled || !root || event.pointerType !== 'mouse' || event.button !== 0) {
+      const grid = rootRef.current;
+      if (disabled || !grid || event.pointerType !== 'mouse' || event.button !== 0) {
         return;
       }
-      const grid: HTMLDivElement = root;
+      // Narrow once for the nested handlers, which TypeScript cannot narrow
+      // through the ref read above.
+      const surface: HTMLDivElement = grid;
+      surface.classList.remove('is-marqueeing');
 
-      // A click right after a drag belongs to the box selection, not the tile.
-      suppressClickRef.current = false;
-      collectedRef.current = [];
-      const startX = event.clientX;
-      const startY = event.clientY;
+      const bounds = surface.getBoundingClientRect();
+      const originX = bounds.left + surface.scrollLeft;
+      const originY = bounds.top + surface.scrollTop;
+      const tiles: MarqueeTile[] = Array.from(surface.querySelectorAll<HTMLElement>('[data-marquee-id]'))
+        .map((node) => {
+          const id = node.dataset.marqueeId;
+          if (!id) {
+            return null;
+          }
+          const rect = node.getBoundingClientRect();
+          return {
+            id,
+            left: rect.left - originX,
+            top: rect.top - originY,
+            right: rect.right - originX,
+            bottom: rect.bottom - originY,
+          };
+        })
+        .filter((tile): tile is MarqueeTile => tile !== null);
+
+      const startX = event.clientX - originX;
+      const startY = event.clientY - originY;
       let moved = false;
+      let frame = 0;
+      let ids: string[] = [];
 
-      const readBox = (currentX: number, currentY: number) => {
-        const originX = grid.getBoundingClientRect().left + grid.scrollLeft;
-        const originY = grid.getBoundingClientRect().top + grid.scrollTop;
-        const left = Math.min(startX, currentX) - originX;
-        const top = Math.min(startY, currentY) - originY;
+      const paint = (clientX: number, clientY: number) => {
+        const currentX = clientX - originX;
+        const currentY = clientY - originY;
+        const left = Math.min(startX, currentX);
+        const top = Math.min(startY, currentY);
         const width = Math.abs(currentX - startX);
         const height = Math.abs(currentY - startY);
-        return {
-          originX,
-          originY,
-          box: { left, top, right: left + width, bottom: top + height },
-          rect: { left, top, width, height },
-        };
+        const right = left + width;
+        const bottom = top + height;
+
+        const box = rectRef.current;
+        if (box) {
+          box.style.display = 'block';
+          box.style.transform = `translate(${left}px, ${top}px)`;
+          box.style.width = `${width}px`;
+          box.style.height = `${height}px`;
+        }
+
+        ids = tiles
+          .filter((tile) => tile.right >= left && tile.left <= right && tile.bottom >= top && tile.top <= bottom)
+          .map((tile) => tile.id);
       };
 
-      const collect = (currentX: number, currentY: number) => {
-        const { originX, originY, box, rect: nextRect } = readBox(currentX, currentY);
-        const ids: string[] = [];
-        grid.querySelectorAll<HTMLElement>('[data-marquee-id]').forEach((node) => {
-          const bounds = node.getBoundingClientRect();
-          const nodeBox = {
-            left: bounds.left - originX,
-            top: bounds.top - originY,
-            right: bounds.right - originX,
-            bottom: bounds.bottom - originY,
-          };
-          const intersects =
-            nodeBox.right >= box.left && nodeBox.left <= box.right && nodeBox.bottom >= box.top && nodeBox.top <= box.bottom;
-          const id = node.dataset.marqueeId;
-          if (intersects && id) {
-            ids.push(id);
-          }
-        });
-        collectedRef.current = ids;
-        setRect(nextRect);
+      const hideBox = () => {
+        if (rectRef.current) {
+          rectRef.current.style.display = 'none';
+        }
       };
 
       const finish = () => {
         window.removeEventListener('pointermove', handleMove);
         window.removeEventListener('pointerup', finish);
         window.removeEventListener('pointercancel', finish);
-        grid.classList.remove('is-marqueeing');
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+        surface.classList.remove('is-marqueeing');
+        hideBox();
         if (moved) {
           suppressClickRef.current = true;
-          const ids = collectedRef.current;
-          collectedRef.current = [];
-          if (ids.length) {
-            onMarquee(ids);
+          const collected = ids;
+          ids = [];
+          if (collected.length) {
+            onMarquee(collected);
           }
         }
-        setRect(null);
       };
 
       function handleMove(moveEvent: PointerEvent) {
         if (moveEvent.pointerId !== event.pointerId) {
           return;
         }
-        const distance = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
+        const distance = Math.hypot(moveEvent.clientX - event.clientX, moveEvent.clientY - event.clientY);
         if (!moved && distance < DRAG_THRESHOLD_PX) {
           return;
         }
-        moved = true;
-        grid.classList.add('is-marqueeing');
-        collect(moveEvent.clientX, moveEvent.clientY);
+        if (!moved) {
+          moved = true;
+          surface.classList.add('is-marqueeing');
+        }
+        const { clientX, clientY } = moveEvent;
+        if (frame) {
+          return;
+        }
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          paint(clientX, clientY);
+        });
       }
+
+      // A click right after a drag belongs to the box selection, not the tile.
+      suppressClickRef.current = false;
+      paint(event.clientX, event.clientY);
+      hideBox();
 
       window.addEventListener('pointermove', handleMove);
       window.addEventListener('pointerup', finish);
@@ -140,13 +177,7 @@ export function MarqueeGrid({ children, className, onMarquee, disabled }: Marque
       }}
     >
       {children}
-      {rect ? (
-        <span
-          className="marquee-rect"
-          aria-hidden="true"
-          style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
-        />
-      ) : null}
+      <span ref={rectRef} className="marquee-rect" aria-hidden="true" style={{ display: 'none' }} />
     </div>
   );
 }
