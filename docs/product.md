@@ -77,16 +77,25 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   schematic aligned with its real photo thumbnails, and two in-place actions:
   **Swap template** (any template with the same photo count) and **Swap photos**
   (re-pick that page's photos from the set), plus its own chapter name stored as
-  `page.section`. Used photos collapse into "Used photos" and can be expanded for
-  reuse; unused photos do not block Continue, and the footer says how many are
-  left. "Arrange the rest" fills everything with the fewest pages.
-- **Copy**: pages flow as a masonry of cards (each keeps its natural height,
-  numbered in reading order) inside a single vertical scroller — no horizontal
-  scrollbar. Focusing a field scrolls it to the middle of the pane. Every page
-  shows its photos and only the fields its template renders, with the field
-  length budget. "Write with AI" (or per-page "Rewrite") calls
+  `page.section`. The swap buttons read as pressed while their picker is open.
+  Photos carry a landscape/portrait marker, and the recommended layouts are
+  ranked by how well their frame orientations fit the selected photos. A cover
+  card appears only when the user marks a photo with "Set as cover"; nothing is
+  invented for them. Used photos collapse into "Used photos" and can be expanded
+  for reuse; unused photos do not block Continue, and the footer says how many
+  are left. "Arrange the rest" fills everything with the fewest pages.
+- **Copy**: pages flow as a row-major masonry of cards (each keeps its natural
+  height, numbered in reading order) inside a single vertical scroller — no
+  horizontal scrollbar. Focusing a field scrolls it to the middle of the pane.
+  Every card shows its template icon and square photo thumbnails at one height,
+  can swap template/photos again, and carries a status pill (`Not written`,
+  `AI draft`, `Edited`) with a left accent once edited. Labels sit to the left
+  of the control, not above it. "Write with AI" (or per-page "Rewrite") calls
   `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing.
+- Finishing does not reset the studio, so the editor can reopen the guided pages
+  (left-rail "Start from photos") and adjust them; closing the tab with unsaved
+  work now triggers the browser's leave confirmation.
 - Finishing replaces the project pages, merges newly created assets, and resets
   the studio. "Start from a template" remembers `finalfolio-editor-entry=classic`
   for the browser; the left rail keeps a "Start from photos" button.

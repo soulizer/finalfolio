@@ -192,6 +192,71 @@ export function buildGuidedPages(
   });
 }
 
+export type PhotoOrientation = 'landscape' | 'portrait' | 'square';
+
+export function photoOrientation(asset: { width?: number; height?: number } | null | undefined): PhotoOrientation | null {
+  const width = Number(asset?.width) || 0;
+  const height = Number(asset?.height) || 0;
+  if (!width || !height) {
+    return null;
+  }
+  if (width > height * 1.12) {
+    return 'landscape';
+  }
+  if (height > width * 1.12) {
+    return 'portrait';
+  }
+  return 'square';
+}
+
+/** Frame orientation per template, in slot order (mirrors the AI blueprint). */
+const TEMPLATE_SLOT_ORIENTATION: Record<TemplateId, PhotoOrientation[]> = {
+  cover: ['portrait'],
+  essay: ['portrait'],
+  folio: ['portrait'],
+  plate: ['portrait'],
+  grid: ['square', 'square', 'square', 'square'],
+  diptych: ['portrait', 'portrait'],
+  panorama: ['landscape', 'landscape'],
+  stack: ['landscape', 'landscape'],
+  mosaic: ['portrait', 'square', 'square'],
+  triptych: ['portrait', 'portrait', 'portrait'],
+  feature: ['landscape', 'square', 'square'],
+  contact: ['square', 'square', 'square', 'square'],
+  custom: [],
+};
+
+function orientationScore(photo: PhotoOrientation | null, slot: PhotoOrientation): number {
+  if (!photo) {
+    return 0;
+  }
+  if (slot === 'square') {
+    return photo === 'square' ? 2 : 1;
+  }
+  if (photo === slot) {
+    return 2;
+  }
+  return photo === 'square' ? 1 : -1;
+}
+
+/** Reorders layout candidates so a landscape set is offered landscape frames. */
+export function rankTemplatesForPhotos(
+  templates: TemplateId[],
+  photos: Array<PhotoOrientation | null>,
+): TemplateId[] {
+  return [...templates]
+    .map((template, index) => {
+      const slots = TEMPLATE_SLOT_ORIENTATION[template] ?? [];
+      let score = 0;
+      photos.forEach((photo, photoIndex) => {
+        score += orientationScore(photo, slots[photoIndex] ?? 'square');
+      });
+      return { template, index, score };
+    })
+    .sort((left, right) => right.score - left.score || left.index - right.index)
+    .map((entry) => entry.template);
+}
+
 export type PageCopyField = 'kicker' | 'title' | 'deck' | 'body' | 'caption';
 
 /** Which copy fields the template actually renders, so AI text never lands in a hidden slot. */

@@ -424,10 +424,10 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     slots: ['lead', 'left', 'right'],
   },
   contact: {
-    label: 'Contact',
-    summary: 'Four-up sheet',
-    useCase: 'Contact-sheet rhythm',
-    description: 'Four equal frames in a two-by-two grid with a compact header and caption.',
+    label: 'Stagger',
+    summary: 'Staggered frames',
+    useCase: 'Offset four-up',
+    description: 'Four frames on a diagonal stagger, so the page reads as a sequence rather than a grid.',
     slots: ['a', 'b', 'c', 'd'],
   },
   custom: {

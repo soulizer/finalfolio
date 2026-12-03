@@ -2187,6 +2187,15 @@ const zh: Record<string, string> = {
   'Swap photos': '换图片',
   'Swap template': '换模板',
   'Chapter': '章节',
+  'Stagger': '错落',
+  'Portrait': '竖版',
+  'AI draft': 'AI 初稿',
+  'Edited': '已编辑',
+  'Not written': '待填写',
+  'Staggered frames': '错落四格',
+  'Offset four-up': '错落四格',
+  'Four frames on a diagonal stagger, so the page reads as a sequence rather than a grid.':
+    '四张图沿对角线错开排列，读起来像一组序列，而不是规整的网格。',
   'Exit': '退出',
   'Click a photo to select it, click again to remove it. Use “Set as cover” on one of them; if you skip it, the first photo opens the folio.':
     '点一下选中，再点一下取消。可以在选中的照片上点「设为封面」；不选的话，第一张照片会作为封面。',

@@ -1,4 +1,12 @@
-import { useCallback, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import type { Asset, PageData, PageThemeId, TemplateId } from '../../../editor/types';
 import type { UnalbumPhoto } from '../../../editor/api';
 import {
@@ -8,7 +16,7 @@ import {
   type PageCopyResult,
 } from '../../../editor/api';
 import { getAssetSource } from '../../../editor/assetResources';
-import { getTemplateLabel } from '../../../editor/demoData';
+import { getPageSlotOrder, getTemplateLabel, remapPageToTemplate } from '../../../editor/demoData';
 import { assetCacheKey, readCachedProfile, readCachedThumbnail } from '../../../editor/aiCache';
 import { createThumbnail, loadImageElement } from '../../../editor/thumbnails';
 import {
@@ -33,6 +41,8 @@ import {
   templateSlotCount,
   templatesForSizes,
   templatesForSlotCount,
+  photoOrientation,
+  rankTemplatesForPhotos,
   type GuidedPageSpec,
   type GuidedStep,
 } from './guidedModel';
@@ -78,6 +88,46 @@ const COPY_FIELD_LIMITS: Record<PageCopyField, number> = {
   caption: PAGE_CAPTION_LIMIT,
 };
 
+/**
+ * Row-major masonry: cards keep their natural height and read left-to-right,
+ * top-to-bottom (a CSS column flow would read top-to-bottom first).
+ */
+function MasonryGrid({ children, className }: { children: ReactNode; className?: string }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return undefined;
+    }
+    const row = 8;
+    const gap = 12;
+    const layout = () => {
+      const items = Array.from(container.children) as HTMLElement[];
+      items.forEach((item) => {
+        item.style.gridRowEnd = 'auto';
+        const height = item.getBoundingClientRect().height;
+        const span = Math.max(1, Math.ceil((height + gap) / (row + gap)));
+        item.style.gridRowEnd = `span ${span}`;
+      });
+    };
+    layout();
+    const observer = new ResizeObserver(layout);
+    Array.from(container.children).forEach((item) => observer.observe(item));
+    window.addEventListener('resize', layout);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', layout);
+    };
+  }, [children]);
+
+  return (
+    <div ref={containerRef} className={['guided-masonry', className ?? ''].filter(Boolean).join(' ')}>
+      {children}
+    </div>
+  );
+}
+
 type PhotoTileProps = {
   asset: Asset;
   selected: boolean;
@@ -88,6 +138,7 @@ type PhotoTileProps = {
 
 function PhotoTile({ asset, selected, onToggle, disabled, used }: PhotoTileProps) {
   const t = useT();
+  const orientation = photoOrientation(asset);
   return (
     <button
       type="button"
@@ -99,6 +150,13 @@ function PhotoTile({ asset, selected, onToggle, disabled, used }: PhotoTileProps
       <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} placeholder={asset.placeholder} />
       <span className="ai-library-item__name">{asset.name}</span>
       {used ? <span className="guided-used-badge">{t('Used')}</span> : null}
+      {orientation ? (
+        <span
+          className={`guided-orientation guided-orientation--${orientation}`}
+          title={orientation === 'landscape' ? t('Landscape') : orientation === 'portrait' ? t('Portrait') : t('Square')}
+          aria-hidden="true"
+        />
+      ) : null}
       {selected ? (
         <span className="ai-library-item__check" aria-hidden="true">
           ✓
@@ -113,9 +171,14 @@ function ResultPhoto({ asset }: { asset: Asset | undefined }) {
     return null;
   }
 
+  const orientation = photoOrientation(asset);
+
   return (
     <span className="guided-result-photo" title={asset.name}>
       <img src={getAssetSource(asset, 'thumb')} alt="" loading="lazy" />
+      {orientation ? (
+        <span className={`guided-orientation guided-orientation--${orientation}`} aria-hidden="true" />
+      ) : null}
     </span>
   );
 }
@@ -156,6 +219,10 @@ export function GuidedStudio({
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [usedOpen, setUsedOpen] = useState(false);
   const [copyPages, setCopyPages] = useState<PageData[] | null>(null);
+  const [copyStatus, setCopyStatus] = useState<Record<string, 'ai' | 'edited'>>({});
+  const [copyEditingTemplateId, setCopyEditingTemplateId] = useState<string | null>(null);
+  const [copyEditingPhotosId, setCopyEditingPhotosId] = useState<string | null>(null);
+  const [copyPhotoDraft, setCopyPhotoDraft] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -206,7 +273,14 @@ export function GuidedStudio({
   );
 
   const pickedCount = pickedIds.length;
-  const recommendations = useMemo(() => recommendTemplates(pickedCount), [pickedCount]);
+  const pickedOrientations = useMemo(
+    () => pickedIds.map((id) => photoOrientation(assetsById.get(id))),
+    [assetsById, pickedIds],
+  );
+  const recommendations = useMemo(
+    () => rankTemplatesForPhotos(recommendTemplates(pickedCount), pickedOrientations),
+    [pickedCount, pickedOrientations],
+  );
   const combinations = useMemo(() => (pickedCount > 4 ? suggestCombinations(pickedCount) : []), [pickedCount]);
 
   const plan = useMemo(
@@ -535,6 +609,7 @@ export function GuidedStudio({
   }
 
   function updateCopy(pageId: string, field: PageCopyField, value: string) {
+    setCopyStatus((current) => ({ ...current, [pageId]: 'edited' }));
     setCopyPages((current) =>
       (current ?? []).map((page) =>
         page.id === pageId ? { ...page, [field]: value.slice(0, COPY_FIELD_LIMITS[field]) } : page,
@@ -628,6 +703,13 @@ export function GuidedStudio({
       ].filter(Boolean);
       const result = await generatePageCopy(briefParts.join(' · '), await buildCopyRequest(target));
       applyCopyResult(result.pages, target, source);
+      setCopyStatus((current) => {
+        const next = { ...current };
+        target.forEach((page) => {
+          next[page.id] = 'ai';
+        });
+        return next;
+      });
       setNotice(t('Copy generated for %s pages.').replace('%s', String(target.length)));
     } catch (copyFailure) {
       setError(copyFailure instanceof Error ? copyFailure.message : t('Unable to write copy right now.'));
@@ -741,15 +823,144 @@ export function GuidedStudio({
     );
   }
 
+  function startCopySwapTemplate(pageId: string) {
+    setCopyEditingPhotosId(null);
+    setCopyEditingTemplateId((current) => (current === pageId ? null : pageId));
+  }
+
+  function startCopySwapPhotos(page: PageData) {
+    setCopyEditingTemplateId(null);
+    setCopyPhotoDraft(Object.values(page.slots).filter((id): id is string => typeof id === 'string'));
+    setCopyEditingPhotosId((current) => (current === page.id ? null : page.id));
+  }
+
+  function toggleCopyDraftPhoto(assetId: string, limit: number) {
+    setCopyPhotoDraft((current) => {
+      if (current.includes(assetId)) {
+        return current.filter((id) => id !== assetId);
+      }
+      if (current.length >= limit) {
+        return [...current.slice(1), assetId];
+      }
+      return [...current, assetId];
+    });
+  }
+
+  function changeCopyTemplate(pageId: string, template: TemplateId) {
+    setCopyPages((current) =>
+      (current ?? []).map((page) => (page.id === pageId ? remapPageToTemplate(page, template) : page)),
+    );
+    setCopyStatus((current) => ({ ...current, [pageId]: 'edited' }));
+    setCopyEditingTemplateId(null);
+  }
+
+  function applyCopyPhotos(pageId: string) {
+    const page = (copyPages ?? []).find((entry) => entry.id === pageId);
+    if (!page) {
+      return;
+    }
+    const slots = getPageSlotOrder(page);
+    if (copyPhotoDraft.length !== slots.length) {
+      return;
+    }
+    setCopyPages((current) =>
+      (current ?? []).map((entry) =>
+        entry.id === pageId
+          ? {
+              ...entry,
+              slots: Object.fromEntries(slots.map((slot, index) => [slot, copyPhotoDraft[index] ?? null])),
+            }
+          : entry,
+      ),
+    );
+    setCopyStatus((current) => ({ ...current, [pageId]: 'edited' }));
+    setCopyEditingPhotosId(null);
+    setCopyPhotoDraft([]);
+  }
+
+  function renderCopyTemplatePicker(page: PageData) {
+    const slotCount = getPageSlotOrder(page).length;
+    return (
+      <div className="guided-inline-picker">
+        <div className="guided-inline-picker__templates">
+          {templatesForSlotCount(slotCount).map((template) => (
+            <button
+              key={template}
+              type="button"
+              className={`guided-inline-template${template === page.template ? ' is-active' : ''}`}
+              onClick={() => changeCopyTemplate(page.id, template)}
+            >
+              <LayoutThumbnail templateId={template} />
+              <span>{t(getTemplateLabel(template))}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function renderCopyPhotoPicker(page: PageData) {
+    const slotCount = getPageSlotOrder(page).length;
+    return (
+      <div className="guided-inline-picker">
+        <div className="guided-inline-picker__photos">
+          {selectedIds.map((id) => {
+            const asset = assetsById.get(id);
+            if (!asset) {
+              return null;
+            }
+            const selected = copyPhotoDraft.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`guided-inline-photo${selected ? ' is-selected' : ''}`}
+                aria-pressed={selected}
+                title={asset.name}
+                onClick={() => toggleCopyDraftPhoto(id, slotCount)}
+              >
+                <img src={getAssetSource(asset, 'thumb')} alt="" loading="lazy" />
+              </button>
+            );
+          })}
+        </div>
+        <div className="guided-inline-picker__actions">
+          <span className="panel-note">{copyPhotoDraft.length}/{slotCount}</span>
+          <button
+            type="button"
+            className="button button--ghost button--micro"
+            onClick={() => {
+              setCopyEditingPhotosId(null);
+              setCopyPhotoDraft([]);
+            }}
+          >
+            {t('Cancel')}
+          </button>
+          <button
+            type="button"
+            className="button button--primary button--micro"
+            disabled={copyPhotoDraft.length !== slotCount}
+            onClick={() => applyCopyPhotos(page.id)}
+          >
+            {t('Apply')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   function goTo(next: GuidedStep) {
     if (next === 'layout') {
-      if (!coverIds.length && selectedIds.length) {
-        setCoverIds([selectedIds[0]]);
-      }
+      // No cover is invented for the user: the cover card appears only after
+      // they mark a photo with "Set as cover".
       setPickedIds([]);
     }
     if (next === 'copy') {
       setCopyPages(buildGuidedPages(plan, { createPageId, theme }));
+      setCopyStatus({});
+      setCopyEditingTemplateId(null);
+      setCopyEditingPhotosId(null);
+      setCopyPhotoDraft([]);
     }
     setError(null);
     setNotice(null);
@@ -785,7 +996,6 @@ export function GuidedStudio({
     );
     const usedAssets = Array.from(assetsById.values()).filter((asset) => usedIdsInPages.has(asset.id));
     onApply(finalPages, usedAssets);
-    resetStudio();
   }
 
   if (!open) {
@@ -1158,14 +1368,16 @@ export function GuidedStudio({
                     <div className="guided-result-card__actions">
                       <button
                         type="button"
-                        className="button button--ghost button--micro"
+                        aria-pressed={editingPhotosId === 'cover'}
+                        className={`button button--ghost button--micro${editingPhotosId === 'cover' ? ' is-active' : ''}`}
                         onClick={() => startEditPhotos('cover', coverIds)}
                       >
                         {t('Swap photos')}
                       </button>
                       <button
                         type="button"
-                        className="button button--ghost button--micro"
+                        aria-pressed={editingTemplateId === 'cover'}
+                        className={`button button--ghost button--micro${editingTemplateId === 'cover' ? ' is-active' : ''}`}
                         onClick={() => startEditTemplate('cover')}
                       >
                         {t('Swap template')}
@@ -1211,14 +1423,16 @@ export function GuidedStudio({
                       <div className="guided-result-card__actions">
                         <button
                           type="button"
-                          className="button button--ghost button--micro"
+                          aria-pressed={editingPhotosId === pageId}
+                          className={`button button--ghost button--micro${editingPhotosId === pageId ? ' is-active' : ''}`}
                           onClick={() => startEditPhotos(pageId, page.assetIds)}
                         >
                           {t('Swap photos')}
                         </button>
                         <button
                           type="button"
-                          className="button button--ghost button--micro"
+                          aria-pressed={editingTemplateId === pageId}
+                          className={`button button--ghost button--micro${editingTemplateId === pageId ? ' is-active' : ''}`}
                           onClick={() => startEditTemplate(pageId)}
                         >
                           {t('Swap template')}
@@ -1283,7 +1497,7 @@ export function GuidedStudio({
               className="guided-text-scroll"
               onFocusCapture={(event) => {
                 const container = event.currentTarget;
-                const field = (event.target as HTMLElement).closest('.field') as HTMLElement | null;
+                const field = (event.target as HTMLElement).closest('.guided-field-row') as HTMLElement | null;
                 if (!field) {
                   return;
                 }
@@ -1297,44 +1511,70 @@ export function GuidedStudio({
                 });
               }}
             >
-              <div className="guided-text-list">
+              <MasonryGrid className="guided-masonry">
                 {(copyPages ?? []).map((page, index) => {
-                const fields = copyFieldsForTemplate(page.template);
-                return (
-                  <article className="guided-text-card" key={page.id}>
-                    <div className="guided-text-card__head">
-                      <span className="guided-text-card__index">{String(index + 1).padStart(2, '0')}</span>
-                      <div className="guided-page-card__thumb">
-                        <LayoutThumbnail templateId={page.template} />
-                      </div>
-                      <div className="guided-text-card__title">
-                        <strong>{t(getTemplateLabel(page.template))}</strong>
-                        <span>
-                          {countLabel(Object.values(page.slots).filter(Boolean).length, '1 photo', '%s photos')}
-                          {page.section ? ` · ${page.section}` : ''}
+                  const fields = copyFieldsForTemplate(page.template);
+                  const status = copyStatus[page.id] ?? 'empty';
+                  const photoIds = Object.values(page.slots).filter(
+                    (id): id is string => typeof id === 'string',
+                  );
+                  return (
+                    <article className={`guided-text-card is-${status}`} key={page.id}>
+                      <header className="guided-text-card__head">
+                        <span className="guided-text-card__index">{String(index + 1).padStart(2, '0')}</span>
+                        <div className="guided-text-card__title">
+                          <strong>{t(getTemplateLabel(page.template))}</strong>
+                          <span>
+                            {countLabel(photoIds.length, '1 photo', '%s photos')}
+                            {page.section ? ` · ${page.section}` : ''}
+                          </span>
+                        </div>
+                        <span className={`guided-copy-status is-${status}`}>
+                          {status === 'edited' ? t('Edited') : status === 'ai' ? t('AI draft') : t('Not written')}
+                        </span>
+                      </header>
+                      <div className="guided-text-card__media">
+                        <span className="guided-text-card__thumb">
+                          <LayoutThumbnail templateId={page.template} />
                         </span>
                         <span className="guided-text-card__photos">
-                          {Object.values(page.slots)
-                            .filter((id): id is string => typeof id === 'string')
-                            .map((id) => (
-                              <ResultPhoto key={id} asset={assetsById.get(id)} />
-                            ))}
+                          {photoIds.map((id) => (
+                            <ResultPhoto key={id} asset={assetsById.get(id)} />
+                          ))}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        disabled={copyBusy}
-                        onClick={() => void writeCopy([page.id])}
-                      >
-                        {t('Rewrite')}
-                      </button>
-                    </div>
-                    <div className="guided-text-card__fields">
-                      {fields.map((field) => {
-                        return (
-                          <label key={field} className="field">
-                            <span>
+                      <div className="guided-text-card__actions">
+                        <button
+                          type="button"
+                          aria-pressed={copyEditingTemplateId === page.id}
+                          className={`button button--ghost button--micro${copyEditingTemplateId === page.id ? ' is-active' : ''}`}
+                          onClick={() => startCopySwapTemplate(page.id)}
+                        >
+                          {t('Swap template')}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={copyEditingPhotosId === page.id}
+                          className={`button button--ghost button--micro${copyEditingPhotosId === page.id ? ' is-active' : ''}`}
+                          onClick={() => startCopySwapPhotos(page)}
+                        >
+                          {t('Swap photos')}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--ghost button--micro"
+                          disabled={copyBusy}
+                          onClick={() => void writeCopy([page.id])}
+                        >
+                          {t('Rewrite')}
+                        </button>
+                      </div>
+                      {copyEditingTemplateId === page.id ? renderCopyTemplatePicker(page) : null}
+                      {copyEditingPhotosId === page.id ? renderCopyPhotoPicker(page) : null}
+                      <div className="guided-text-card__fields">
+                        {fields.map((field) => (
+                          <label className="guided-field-row" key={field}>
+                            <span className="guided-field-row__label">
                               {t(COPY_FIELD_LABELS[field])}
                               <em className="guided-field-limit">
                                 {String(page[field] ?? '').length}/{COPY_FIELD_LIMITS[field]}
@@ -1342,7 +1582,7 @@ export function GuidedStudio({
                             </span>
                             {field === 'body' ? (
                               <textarea
-                                rows={4}
+                                rows={3}
                                 value={page.body}
                                 maxLength={COPY_FIELD_LIMITS.body}
                                 onChange={(event) => updateCopy(page.id, field, event.target.value)}
@@ -1355,13 +1595,12 @@ export function GuidedStudio({
                               />
                             )}
                           </label>
-                        );
-                      })}
-                    </div>
-                  </article>
-                );
+                        ))}
+                      </div>
+                    </article>
+                  );
                 })}
-              </div>
+              </MasonryGrid>
             </div>
           </div>
         ) : null}

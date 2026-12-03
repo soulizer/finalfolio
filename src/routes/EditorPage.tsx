@@ -1314,6 +1314,21 @@ export function EditorPage() {
     setGuidedOpen(true);
   }, [freshDraft, projectId]);
 
+  // A draft or an unsaved edit is real work; closing the tab without saving
+  // must ask first instead of silently dropping it.
+  useEffect(() => {
+    const unsaved = saveState === 'dirty' || saveState === 'error' || (!projectRecord && project.assets.length > 0);
+    if (!unsaved) {
+      return undefined;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [project.assets.length, projectRecord, saveState]);
+
   const handleGuidedApply = useCallback(
     (pages: PageData[], usedAssets: Asset[]) => {
       if (!pages.length) {

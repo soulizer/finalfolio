@@ -86,7 +86,19 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(studio.locator('.guided-text-card').filter({ hasText: 'Coastline' })).toHaveCount(1);
 
   await studio.getByRole('button', { name: 'Write with AI' }).click();
-  await expect(studio.locator('.guided-text-card').first().getByLabel('Title')).toHaveValue('AI title 1');
+  const firstCopyCard = studio.locator('.guided-text-card').first();
+  await expect(firstCopyCard.getByLabel('Title')).toHaveValue('AI title 1');
+
+  // Editing a field flips the card's status, and the swap controls press in
+  // while their picker is open.
+  await firstCopyCard.getByLabel('Deck').fill('Harbour light');
+  await expect(firstCopyCard.locator('.guided-copy-status')).toHaveText('Edited');
+  const swapTemplate = firstCopyCard.getByRole('button', { name: 'Swap template' });
+  await swapTemplate.click();
+  await expect(swapTemplate).toHaveAttribute('aria-pressed', 'true');
+  await expect(firstCopyCard.locator('.guided-inline-picker__templates')).toBeVisible();
+  await swapTemplate.click();
+  await expect(firstCopyCard.locator('.guided-inline-picker__templates')).toHaveCount(0);
 
   // The model must never receive placeholder copy or metadata about the layout:
   // that is what made it write "先排三张，再谈它们是什么".
@@ -108,6 +120,12 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(studio).toHaveCount(0);
   await expect(page.locator('.page-chip')).toHaveCount(2);
   await expect(page.locator('.page-chip').first()).toContainText('AI title 1');
+
+  // The edited folio can go back to the guided pages without losing the plan.
+  await page.getByRole('button', { name: 'Start from photos' }).click();
+  await expect(page.locator('.guided-screen')).toBeVisible();
+  await page.locator('.guided-screen').getByRole('tab', { name: /Layout/ }).click();
+  await expect(page.locator('.guided-result-card')).toHaveCount(2);
 });
 
 test('a large photo selection stays responsive and auto-arranges', async ({ page }) => {

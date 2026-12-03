@@ -2404,6 +2404,8 @@ try {
     assert.match(guidedModel, /recommendTemplates/);
     assert.match(guidedModel, /function suggestCombinations/);
     assert.match(guidedModel, /templatesForSlotCount/);
+    assert.match(guidedModel, /rankTemplatesForPhotos/);
+    assert.match(guidedModel, /photoOrientation/);
     assert.match(guidedModel, /buildGuidedPages/);
     // The old recursive enumerator froze the tab on large selections.
     assert.doesNotMatch(guidedModel, /function compositions/);
@@ -2417,6 +2419,10 @@ try {
     assert.match(guidedStudio, /Swap photos/);
     assert.match(guidedStudio, /Swap template/);
     assert.match(guidedStudio, /guided-inline-picker/);
+    assert.match(guidedStudio, /guided-orientation/);
+    assert.match(guidedStudio, /guided-masonry/);
+    assert.match(guidedStudio, /guided-field-row/);
+    assert.match(guidedStudio, /guided-copy-status/);
     assert.doesNotMatch(guidedStudio, /guided-results__section/);
     assert.match(guidedStudio, /guided-pool/);
     assert.match(guidedStudio, /Set as cover/);
@@ -2427,6 +2433,8 @@ try {
     assert.match(editorPage, /EditorProjectPrimaryPanel/);
     assert.match(editorPage, /hasStoredDraftProject/);
     assert.match(editorPage, /layoutSlotFilter/);
+    // Leaving with unsaved work must prompt before the tab closes.
+    assert.match(editorPage, /beforeunload/);
     assert.match(styles, /\.guided-screen/);
     assert.match(styles, /\.guided-results/);
     assert.match(styles, /\.editor-panel--project-primary/);

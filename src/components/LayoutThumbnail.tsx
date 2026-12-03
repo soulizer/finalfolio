@@ -84,7 +84,7 @@ export function LayoutThumbnail({
                 <TextLines count={1} short />
                 <span className="layout-thumb__line layout-thumb__line--title" />
               </div>
-              <div className="layout-thumb__frames layout-thumb__frames--2x2">
+              <div className="layout-thumb__frames layout-thumb__frames--stagger">
                 <ImageBlock />
                 <ImageBlock />
                 <ImageBlock />
@@ -222,7 +222,7 @@ export function LayoutThumbnail({
                 <TextLines count={1} short />
                 <span className="layout-thumb__line layout-thumb__line--title" />
               </div>
-              <div className="layout-thumb__frames layout-thumb__frames--2x2">
+              <div className="layout-thumb__frames layout-thumb__frames--stagger">
                 <ImageBlock />
                 <ImageBlock />
                 <ImageBlock />
