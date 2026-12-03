@@ -11,13 +11,13 @@ const builtInSlotAreaRatio: Record<string, Record<string, number>> = {
   diptych: { left: 0.22, right: 0.22 },
   contrast: { wide: 0.15, lead: 0.15 },
   panorama: { top: 0.17, bottom: 0.17 },
-  mosaic: { lead: 0.27, top: 0.11, bottom: 0.11 },
+  mosaic: { lead: 0.29, top: 0.12, bottom: 0.12 },
   triptych: { a: 0.15, b: 0.15, c: 0.15 },
-  band: { hero: 0.22, left: 0.09, right: 0.09 },
+  band: { hero: 0.34, left: 0.13, right: 0.13 },
   plate: { hero: 0.62 },
-  stack: { a: 0.32, b: 0.22 },
+  stack: { a: 0.37, b: 0.16 },
   feature: { lead: 0.3, left: 0.14, right: 0.14 },
-  contact: { a: 0.13, b: 0.08, c: 0.13, d: 0.06 },
+  contact: { a: 0.145, b: 0.145, c: 0.145, d: 0.145 },
   strip: { lead: 0.22, a: 0.055, b: 0.055, c: 0.055 },
 };
 

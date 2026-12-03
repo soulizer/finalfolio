@@ -44,6 +44,12 @@ originals. Every frame gutter on a page resolves from one token
 single container token (`--thumb-gap-x/y` in `cqw`), so horizontal and vertical
 spacing match inside a page *and* inside its thumbnail.
 
+Copy sits in at most two bands per page — a header (kicker/title, deck on the
+right) and a footer caption band — instead of floating beside individual
+frames. Stagger (`contact`) is four equal frames in two columns with the right
+column stepping down one track and the caption tucked into the notch under the
+left column; Mosaic, Band and Stack follow the same two-band rule.
+
 Editing rules:
 
 - Photos are uploaded to the library, then assigned to page slots.
@@ -78,10 +84,12 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   combination cards whose pages render side by side in one box. Choosing one
   appends pages to Arranged pages in reading order. Every arranged page is a
   single card with its number (`01`, `02`, …) in the top-left, the template
-  schematic aligned with its real photo thumbnails, and two in-place actions:
-  **Swap template** (any template with the same photo count) and **Swap photos**
-  (re-pick that page's photos from the set), plus its own chapter name stored as
+  schematic aligned with its real photo thumbnails, and one control row holding
+  **Swap template** (any template with the same photo count), **Swap photos**
+  (re-pick that page's photos from the set) and the chapter name stored as
   `page.section`. The swap buttons read as pressed while their picker is open.
+  `↑` / `↓` on each card reorder the pages, because reading order is export
+  order; the ends are disabled so a page cannot move off the list.
   Photos carry a landscape/portrait marker, and the recommended layouts are
   ranked by how well their frame orientations fit the selected photos. A cover
   card appears only when the user marks a photo with "Set as cover"; nothing is

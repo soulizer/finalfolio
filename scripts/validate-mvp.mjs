@@ -1473,13 +1473,13 @@ try {
     assert.match(styles, /\.asset-rail--gallery/);
     assert.match(styles, /--page-heading-gap:/);
     assert.match(styles, /white-space: pre-line;/);
-    assert.match(styles, /\.magazine-mosaic__band--compact/);
+    assert.match(styles, /\.magazine-mosaic__footer/);
     assert.match(styles, /\.magazine-triptych__footer--compact/);
     assert.match(styles, /\.magazine-triptych__aside/);
     assert.match(styles, /\.custom-layout-map/);
     assert.match(styles, /\.custom-layout-details/);
-    assert.match(styles, /\.magazine-mosaic__headline,\s*\.magazine-grid__copy,\s*\.magazine-triptych__copy \{\s+width: 100%;\s+max-width: none;/);
-    assert.match(styles, /\.magazine-mosaic__notes,\s*\.magazine-triptych__aside \{\s+width: 100%;\s+max-width: none;/);
+    assert.match(styles, /\.magazine-grid__copy,\s*\.magazine-triptych__copy \{\s+width: 100%;\s+max-width: none;/);
+    assert.match(styles, /\.magazine-triptych__aside \{\s+width: 100%;\s+max-width: none;/);
     assert.match(styles, /height: calc\(100vh - 16px\)/);
     assert.match(styles, /isolation: isolate;/);
     assert.match(styles, /\.editor-sidebar \{[\s\S]*z-index: 2;/);
@@ -2333,7 +2333,7 @@ try {
     assert.match(preview, /page\.template === 'panorama'/);
     assert.match(preview, /page\.template === 'mosaic'/);
     assert.match(preview, /page\.template === 'triptych'/);
-    assert.match(preview, /magazine-mosaic__band--compact/);
+    assert.match(preview, /magazine-mosaic__footer/);
     assert.match(preview, /magazine-triptych__footer--compact/);
     assert.match(preview, /magazine-triptych__deck/);
     assert.match(preview, /magazine-triptych__aside/);
@@ -2480,6 +2480,19 @@ try {
     assert.match(guidedStudio, /const row = 1;/);
     // The four-up schematic must still read as a grid after the stagger work.
     assert.match(layoutThumb, /layout-thumb__frames--2x2/);
+    // Arranged pages: order is editable and the swap row holds the chapter box.
+    assert.match(guidedStudio, /function moveArrangedPage/);
+    assert.match(guidedStudio, /Move page earlier/);
+    assert.match(guidedStudio, /Move page later/);
+    assert.match(styles, /\.guided-result-card__section \{[\s\S]*?flex: 1 1 150px/);
+    // Template redesigns: copy sits in header/footer bands only.
+    assert.match(preview, /magazine-contact__frames/);
+    assert.match(preview, /magazine-contact__cell--b/);
+    assert.match(preview, /magazine-mosaic__header/);
+    assert.match(preview, /magazine-mosaic__footer/);
+    assert.match(preview, /magazine-band__aside/);
+    assert.match(styles, /grid-row: 2 \/ 8;/);
+    assert.match(styles, /\.magazine-contact__caption/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
     assert.match(security, /Captcha answer is incorrect\./);

@@ -448,7 +448,7 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     label: 'Stagger',
     summary: 'Stepped frames',
     useCase: 'Offset four-up',
-    description: 'Two columns of frames that step past each other, with the title in the notch at the top right.',
+    description: 'Two equal columns of frames that step past each other, with the caption tucked under the left column.',
     slots: ['a', 'b', 'c', 'd'],
   },
   strip: {

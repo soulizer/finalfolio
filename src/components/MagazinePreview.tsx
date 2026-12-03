@@ -822,6 +822,13 @@ export function MagazinePreview({
 
       {page.template === 'mosaic' ? (
         <div className="magazine-mosaic">
+          <div className="magazine-mosaic__header">
+            <div className="magazine-heading-block">
+              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            </div>
+            {hasDeck ? <p className="magazine-mosaic__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+          </div>
           <div className="magazine-mosaic__frames">
             <div className="magazine-mosaic__lead">{renderSlot('lead', { hintLabel: t('Lead frame') })}</div>
             <div className="magazine-mosaic__support">
@@ -829,19 +836,12 @@ export function MagazinePreview({
               {renderSlot('bottom', { hintLabel: t('Support frame B') })}
             </div>
           </div>
-          <div className={`magazine-mosaic__band ${hasBody || hasCaption ? '' : t('magazine-mosaic__band--compact')}`.trim()}>
-            <div className="magazine-mosaic__headline magazine-heading-block">
-              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
-              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
-              {hasDeck ? <p className="magazine-mosaic__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+          {hasBody || hasCaption ? (
+            <div className={`magazine-mosaic__footer${hasBody ? '' : ' magazine-mosaic__footer--single'}`.trim()}>
+              {hasBody ? <p className="magazine-mosaic__body magazine-text magazine-text--body">{renderText('body')}</p> : null}
+              {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
             </div>
-            {hasBody || hasCaption ? (
-              <div className="magazine-mosaic__notes">
-                {hasBody ? <p className="magazine-mosaic__body magazine-text magazine-text--body">{renderText('body')}</p> : null}
-                {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
-              </div>
-            ) : null}
-          </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -893,9 +893,9 @@ export function MagazinePreview({
             <div className="magazine-stack__aside">
               {hasDeck ? <p className="magazine-stack__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
               {hasBody ? <p className="magazine-stack__body magazine-text magazine-text--body">{renderText('body')}</p> : null}
+              {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
             </div>
           </div>
-          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
         </div>
       ) : null}
 
@@ -921,15 +921,19 @@ export function MagazinePreview({
 
       {page.template === 'contact' ? (
         <div className="magazine-contact">
-          <div className="magazine-contact__title magazine-heading-block">
-            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
-            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
-            {hasCaption ? <p className="magazine-text magazine-text--caption">{renderText('caption')}</p> : null}
+          <div className="magazine-contact__header">
+            <div className="magazine-heading-block">
+              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            </div>
           </div>
-          <div className="magazine-contact__lead">{renderSlot('a', { hintLabel: t('Lead frame') })}</div>
-          <div className="magazine-contact__small magazine-contact__small--b">{renderSlot('b', { hintLabel: t('Frame B') })}</div>
-          <div className="magazine-contact__small magazine-contact__small--c">{renderSlot('c', { hintLabel: t('Frame C') })}</div>
-          <div className="magazine-contact__wide">{renderSlot('d', { hintLabel: t('Frame D') })}</div>
+          <div className="magazine-contact__frames">
+            <div className="magazine-contact__cell magazine-contact__cell--a">{renderSlot('a', { hintLabel: t('Lead frame') })}</div>
+            <div className="magazine-contact__cell magazine-contact__cell--b">{renderSlot('b', { hintLabel: t('Frame B') })}</div>
+            <div className="magazine-contact__cell magazine-contact__cell--c">{renderSlot('c', { hintLabel: t('Frame C') })}</div>
+            <div className="magazine-contact__cell magazine-contact__cell--d">{renderSlot('d', { hintLabel: t('Frame D') })}</div>
+            {hasCaption ? <footer className="magazine-contact__caption magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+          </div>
         </div>
       ) : null}
 
@@ -967,13 +971,15 @@ export function MagazinePreview({
               {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
               <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
             </div>
-            {hasDeck ? <p className="magazine-band__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+            <div className="magazine-band__aside">
+              {hasDeck ? <p className="magazine-band__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+              {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+            </div>
           </div>
           <div className="magazine-band__pair">
             {renderSlot('left', { hintLabel: t('Left frame') })}
             {renderSlot('right', { hintLabel: t('Right frame') })}
           </div>
-          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
         </div>
       ) : null}
 

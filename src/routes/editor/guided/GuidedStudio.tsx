@@ -559,6 +559,20 @@ export function GuidedStudio({
     );
   }
 
+  /** Reading order is export order, so a page can be nudged up or down. */
+  function moveArrangedPage(pageId: string, delta: -1 | 1) {
+    setArrangedPages((current) => {
+      const index = current.findIndex((page) => page.id === pageId);
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= current.length) {
+        return current;
+      }
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
   /** Everything on the shelf edits one page at a time. */
   function renameArrangedPage(pageId: string, next: string) {
     const value = next.trim() || undefined;
@@ -1406,6 +1420,26 @@ export function GuidedStudio({
                         <button
                           type="button"
                           className="guided-icon-button"
+                          aria-label={t('Move page earlier')}
+                          title={t('Move page earlier')}
+                          disabled={index === 0}
+                          onClick={() => moveArrangedPage(pageId, -1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="guided-icon-button"
+                          aria-label={t('Move page later')}
+                          title={t('Move page later')}
+                          disabled={index === arrangedPages.length - 1}
+                          onClick={() => moveArrangedPage(pageId, 1)}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="guided-icon-button"
                           aria-label={t('Remove from arranged pages')}
                           title={t('Remove from arranged pages')}
                           onClick={() => removeArrangedPage(pageId)}
@@ -1440,17 +1474,17 @@ export function GuidedStudio({
                         >
                           {t('Swap template')}
                         </button>
+                        <label className="guided-result-card__section">
+                          <span>{t('Chapter')}</span>
+                          <input
+                            value={page.section ?? ''}
+                            maxLength={60}
+                            placeholder={t('Chapter name (optional)')}
+                            aria-label={t('Chapter name (optional)')}
+                            onChange={(event) => renameArrangedPage(pageId, event.target.value)}
+                          />
+                        </label>
                       </div>
-                      <label className="guided-result-card__section">
-                        <span>{t('Chapter')}</span>
-                        <input
-                          value={page.section ?? ''}
-                          maxLength={60}
-                          placeholder={t('Chapter name (optional)')}
-                          aria-label={t('Chapter name (optional)')}
-                          onChange={(event) => renameArrangedPage(pageId, event.target.value)}
-                        />
-                      </label>
                       {editingPhotosId === pageId ? renderPhotoPicker(pageId, page.assetIds.length) : null}
                       {editingTemplateId === pageId
                         ? renderTemplatePicker(pageId, page.assetIds.length, page.template)

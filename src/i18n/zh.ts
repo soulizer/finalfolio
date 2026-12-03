@@ -2257,6 +2257,8 @@ const zh: Record<string, string> = {
   'The matched page lands here and can be adjusted at any time.':
     '配好的页面会出现在这里，随时可以换模板、换图片或改章节名。',
   'Remove from arranged pages': '从已排页面移除',
+  'Move page earlier': '上移一页',
+  'Move page later': '下移一页',
   '%s selected — choose a layout to add it to the pages.':
     '已选 %s 张——挑一个版式加入已排页面。',
   'All selected photos are placed. You can open “Used photos” to reuse one.':

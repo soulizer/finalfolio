@@ -19,13 +19,13 @@ const textContainerByTemplate: Partial<Record<TemplateId, string>> = {
   diptych: '.magazine-diptych__header',
   contrast: '.magazine-contrast__copy',
   panorama: '.magazine-panorama__header',
-  mosaic: '.magazine-mosaic__band',
+  mosaic: '.magazine-mosaic__header',
   triptych: '.magazine-triptych__footer',
   band: '.magazine-band__headline',
   plate: '.magazine-plate__copy',
   stack: '.magazine-stack__header',
   feature: '.magazine-feature__header',
-  contact: '.magazine-contact__title',
+  contact: '.magazine-contact__header',
   strip: '.magazine-strip__header',
 };
 

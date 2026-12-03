@@ -142,9 +142,9 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   mosaic: {
     frames: [
-      { slot: 'lead', aspect: 0.45 },
-      { slot: 'top', aspect: 0.79 },
-      { slot: 'bottom', aspect: 0.79 },
+      { slot: 'lead', aspect: 0.48 },
+      { slot: 'top', aspect: 0.84 },
+      { slot: 'bottom', aspect: 0.84 },
     ],
     text: { kicker: 10, title: 14, deck: 34, body: 70, caption: 22 },
   },
@@ -158,9 +158,9 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   band: {
     frames: [
-      { slot: 'hero', aspect: 1.46 },
-      { slot: 'left', aspect: 0.89 },
-      { slot: 'right', aspect: 0.89 },
+      { slot: 'hero', aspect: 1.51 },
+      { slot: 'left', aspect: 0.92 },
+      { slot: 'right', aspect: 0.92 },
     ],
     text: { kicker: 10, title: 16, deck: 30, caption: 22, body: 0 },
   },
@@ -170,8 +170,8 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   stack: {
     frames: [
-      { slot: 'a', aspect: 1.41 },
-      { slot: 'b', aspect: 1.1 },
+      { slot: 'a', aspect: 1.35 },
+      { slot: 'b', aspect: 1.05 },
     ],
     text: { kicker: 10, title: 16, deck: 40, caption: 22, body: 80 },
   },
@@ -185,10 +185,10 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   contact: {
     frames: [
-      { slot: 'a', aspect: 0.82 },
-      { slot: 'b', aspect: 0.7 },
-      { slot: 'c', aspect: 0.82 },
-      { slot: 'd', aspect: 0.88 },
+      { slot: 'a', aspect: 0.83 },
+      { slot: 'b', aspect: 0.83 },
+      { slot: 'c', aspect: 0.83 },
+      { slot: 'd', aspect: 0.83 },
     ],
     text: { kicker: 8, title: 14, deck: 0, caption: 16, body: 0 },
   },
@@ -289,11 +289,11 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 - diptych（2 图，对页）：引题 ≤12，标题 ≤16，导语 ≤40，正文 ≤80，图注 ≤22。
 - contrast（2 图，上横下竖）：引题 ≤10，标题 ≤16，导语 ≤40，正文 ≤80，图注 ≤24。上方是宽幅横图，下方左侧竖图、右侧文字。
 - panorama（2 图，上下宽幅）：引题 ≤12，标题 ≤16，导语 ≤40，图注 ≤22；不用正文。
-- mosaic（3 图，主图+两细节）：引题 ≤10，标题 ≤14，导语 ≤34，正文 ≤70，图注 ≤22。
+- mosaic（3 图，主图+两细节）：引题 ≤10，标题 ≤14，导语 ≤34，正文 ≤70，图注 ≤22。引题、标题、导语在页首一行，正文和图注在页脚。
 - triptych（3 图，三联）：引题 ≤10，标题 ≤16，导语 ≤40，正文 ≤80，图注 ≤22。
-- band（3 图，横幅+标题带+双图）：引题 ≤10，标题 ≤16，导语 ≤30，图注 ≤22；不用正文。标题带夹在上下两组图之间。
+- band（3 图，横幅+标题带+双图）：引题 ≤10，标题 ≤16，导语 ≤26，图注 ≤18；不用正文。标题带夹在上下两组图之间，导语和图注都在标题带的右半边。
 - plate（1 图，整幅压字）：引题 ≤10，标题 ≤16，图注 ≤24；不用导语和正文。
-- stack（2 图，全宽主图 + 错位副图）：引题 ≤10，标题 ≤16，导语 ≤40，正文 ≤80，图注 ≤22。
+- stack（2 图，全宽主图 + 错位副图）：引题 ≤10，标题 ≤16，导语 ≤40，正文 ≤80，图注 ≤22。导语、正文和图注都在副图右侧的同一块文字区里。
 - feature（3 图，主图+两张小图）：引题 ≤10，标题 ≤16，导语 ≤34，图注 ≤22；不用正文。
 - contact（4 图，错落阶梯）：引题 ≤8，标题 ≤14，图注 ≤16；不用导语和正文。标题和图注放在右上角的空位里。
 - strip（4 图，主图+三联条带）：引题 ≤10，标题 ≤16，导语 ≤40，图注 ≤22；不用正文。标题在最上方，主图居中，三张小图横排在下。
@@ -311,7 +311,7 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 - plate：一张接近 4:5 的大图铺满页面，文字压在图下方；选最有力量、主体完整的画面，不要选杂乱背景的细节图。
 - stack：上方一条全宽横框（约 2:1），下方一条较窄的横框靠左错位，右侧留给导语与正文；适合同一场景的远近距离或前后时序。
 - feature：一张横向主图（约 3:2）+ 两张接近方形的小图；主图承担叙事，两张小图补充细节。
-- contact：左列上下两张竖向大图（约 0.8），右列上方是标题空位，其下两张竖图依次错开半格；标题与图注放在右上空位。两列边缘各自对齐，不要当成规整四格，也不要当对角线拼贴。
+- contact：四张等大的近方形图（约 0.83）分左右两列，右列整体下移一格形成阶梯；标题放在页面顶部，图注放进左列下方空出的位置。两列宽度必须相同，不要一大一小，也不要当规整四格。
 - bleed：一整张照片铺满页面，文字全部落在左下角的不透明纸卡里；选画面本身有安静区域、压上纸卡也不心疼主体的照片。
 - contrast：上方一条宽幅横图（约 2:1），下方左侧一张竖图（约 0.5），右侧是文字区；适合同一组里一横一竖两张主力照片。
 - band：上方一条宽幅横图，中间是标题带，下方两张接近方形的小图；适合「远景—主题—细节」的叙事。
@@ -332,10 +332,10 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 ${JSON.stringify(AI_TEMPLATE_BLUEPRINT)}
 
 - 每页必须返回 frames 数组，按该模板的全部 slot 逐一给出对象：{"slot":"...","assetIndex":0,"crop":{"x":50,"y":50,"scale":1}}。不要再用 assetIndexes。
-- 细长画框：essay≈0.38、diptych≈0.4、triptych≈0.25、mosaic lead≈0.45、contrast lead≈0.53、strip 三联≈0.6。不要把横向主体硬塞进去；如果必须使用，请选择主体本身竖向、或主体可被完整容纳的照片，并用 crop 把主体放在可见区域。
-- 横向画框：panorama≈1.63、contrast wide≈2.15、band hero≈1.46、strip lead≈1.44、stack 上框≈1.41。不要把竖向主体硬塞进去，除非主体在横向裁切后仍完整、可读。
+- 细长画框：essay≈0.38、diptych≈0.4、triptych≈0.25、mosaic lead≈0.48、contrast lead≈0.53、strip 三联≈0.6。不要把横向主体硬塞进去；如果必须使用，请选择主体本身竖向、或主体可被完整容纳的照片，并用 crop 把主体放在可见区域。
+- 横向画框：panorama≈1.63、contrast wide≈2.15、band hero≈1.51、strip lead≈1.44、stack 上框≈1.35。不要把竖向主体硬塞进去，除非主体在横向裁切后仍完整、可读。
 - 竖向窄画框：contrast lead≈0.53、strip 三联≈0.6。适合竖构图或可居中裁切的主体。
-- 近方形/竖向画框：cover≈0.82、folio≈0.8、grid≈0.82、mosaic support≈0.79、feature 两小图≈1.01，适合大多数照片。
+- 近方形/竖向画框：cover≈0.82、folio≈0.8、grid≈0.82、mosaic support≈0.84、feature 两小图≈1.01、contact 四图≈0.83，适合大多数照片。
 - crop.x / crop.y 是裁剪中心在原图中的百分比（0 最左/最上，50 居中，100 最右/最下）；crop.scale 是相对 cover 基准的放大倍数，通常 1–2，任何时候不得超过 4。根据缩略图或档案中的主体框位置设置 x/y，让主体完整留在画框内。
 - 每页文字必须能放进对应模板的 text 容量；宁可短，不要顶满。没有该字段时输出空字符串。
 
