@@ -2403,6 +2403,7 @@ try {
     const guidedModel = await fs.readFile(path.join(rootDir, 'src/routes/editor/guided/guidedModel.ts'), 'utf8');
     assert.match(guidedModel, /recommendTemplates/);
     assert.match(guidedModel, /function suggestCombinations/);
+    assert.match(guidedModel, /templatesForSlotCount/);
     assert.match(guidedModel, /buildGuidedPages/);
     // The old recursive enumerator froze the tab on large selections.
     assert.doesNotMatch(guidedModel, /function compositions/);
@@ -2413,6 +2414,9 @@ try {
     // Chapter names are per arranged card, and remove controls are square icons.
     assert.match(guidedStudio, /guided-result-card__section/);
     assert.match(guidedStudio, /guided-icon-button/);
+    assert.match(guidedStudio, /Swap photos/);
+    assert.match(guidedStudio, /Swap template/);
+    assert.match(guidedStudio, /guided-inline-picker/);
     assert.doesNotMatch(guidedStudio, /guided-results__section/);
     assert.match(guidedStudio, /guided-pool/);
     assert.match(guidedStudio, /Set as cover/);
@@ -2439,6 +2443,11 @@ try {
     assert.match(guidedStudio, /label: ''/);
     assert.match(guidedStudio, /Upload photographs, shape the sequence page by page/);
     assert.match(serverApp, /\/api\/ai\/copy/);
+    // New templates must be usable end to end: project sanitizer, planner, CSS.
+    assert.match(serverApp, /plate: \['hero'\]/);
+    assert.match(serverAi, /plate: \{/);
+    assert.match(styles, /\.magazine-plate/);
+    assert.match(styles, /\.guided-inline-picker/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
     assert.match(security, /Captcha answer is incorrect\./);

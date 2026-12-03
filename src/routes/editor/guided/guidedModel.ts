@@ -18,10 +18,10 @@ export type GuidedStep = (typeof GUIDED_STEPS)[number];
 
 /** Templates that can be generated from a photo count, in editorial order. */
 const TEMPLATE_PREFERENCE: Record<number, TemplateId[]> = {
-  1: ['folio', 'essay', 'cover'],
-  2: ['diptych', 'panorama'],
-  3: ['triptych', 'mosaic'],
-  4: ['grid'],
+  1: ['folio', 'plate', 'essay'],
+  2: ['diptych', 'panorama', 'stack'],
+  3: ['triptych', 'mosaic', 'feature'],
+  4: ['grid', 'contact'],
 };
 
 /** Cover openers by photo count; a cover is usually one photo, two at most. */
@@ -31,6 +31,8 @@ const COVER_PREFERENCE: Record<number, TemplateId> = {
 };
 
 export type GuidedPageSpec = {
+  /** Studio-side identity so a page can be edited or removed in place. */
+  id?: string;
   template: TemplateId;
   assetIds: string[];
   /** Optional chapter label; pages with the same label form a group. */
@@ -58,6 +60,15 @@ export function recommendTemplates(photoCount: number): TemplateId[] {
     return [];
   }
   return (TEMPLATE_PREFERENCE[photoCount] ?? []).filter((template) => templateSlotCount(template) === photoCount);
+}
+
+/** Every built-in template that holds `photoCount` photos, preferred first. */
+export function templatesForSlotCount(photoCount: number): TemplateId[] {
+  const preferred = recommendTemplates(photoCount);
+  const rest = (Object.keys(templateMeta) as TemplateId[]).filter(
+    (template) => template !== 'custom' && templateSlotCount(template) === photoCount && !preferred.includes(template),
+  );
+  return [...preferred, ...rest];
 }
 
 export function bestTemplateFor(photoCount: number): TemplateId | null {

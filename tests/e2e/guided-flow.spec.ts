@@ -50,6 +50,17 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await sectionInput.fill('Coastline');
   await expect(sectionInput).toHaveValue('Coastline');
 
+  // Each card can swap its template and its photos in place.
+  const pageCard = studio.locator('.guided-result-card').nth(1);
+  await pageCard.getByRole('button', { name: 'Swap template' }).click();
+  await pageCard.locator('.guided-inline-picker__templates').getByRole('button', { name: 'Plate', exact: true }).click();
+  await expect(pageCard).toContainText('Plate');
+  await pageCard.getByRole('button', { name: 'Swap photos' }).click();
+  await expect(pageCard.locator('.guided-inline-picker__photos')).toBeVisible();
+  await pageCard.locator('.guided-inline-photo').nth(0).click();
+  await pageCard.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(pageCard.locator('.guided-inline-picker__photos')).toHaveCount(0);
+
   await studio.getByRole('button', { name: 'Continue' }).click();
 
   // One text card per page; AI copy fills the fields from the photo context.

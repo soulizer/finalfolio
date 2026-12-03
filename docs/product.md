@@ -35,8 +35,10 @@ A project (`ProjectState`) contains:
 - a share record (`enabled`, `id`, `path`, timestamps)
 
 Each page is a template (`cover`, `essay`, `folio`, `grid`, `diptych`,
-`panorama`, `mosaic`, `triptych`, or a saved custom layout) plus theme, copy,
-slot assignments and crops.
+`panorama`, `mosaic`, `triptych`, `plate`, `stack`, `feature`, `contact`, or a
+saved custom layout) plus theme, copy, slot assignments and crops. New templates
+follow the same slot/field-capacity contract, so the AI planner, preflight and
+export handle them like the originals.
 
 Editing rules:
 
@@ -70,15 +72,20 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   containers underneath, and **Arranged pages** on the right. Selecting N photos
   shows the containers that hold exactly N; selections above four become
   combination cards whose pages render side by side in one box. Choosing one
-  moves the photos + template to Arranged pages, in reading order, with the
-  template schematic *and* the real photo thumbnails, and starts a new round.
-  Used photos collapse into "Used photos" and can be expanded for reuse; unused
-  photos do not block Continue, and the footer says how many are left.
-  "Arrange the rest" fills everything with the fewest pages. Chapters are an
-  optional label stored as `page.section`.
-- **Copy**: every page shows its photos and only the fields its template
-  renders, with the field length budget. "Write with AI" (or per-page "Rewrite")
-  calls `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
+  appends pages to Arranged pages in reading order. Every arranged page is a
+  single card with its number (`01`, `02`, …) in the top-left, the template
+  schematic aligned with its real photo thumbnails, and two in-place actions:
+  **Swap template** (any template with the same photo count) and **Swap photos**
+  (re-pick that page's photos from the set), plus its own chapter name stored as
+  `page.section`. Used photos collapse into "Used photos" and can be expanded for
+  reuse; unused photos do not block Continue, and the footer says how many are
+  left. "Arrange the rest" fills everything with the fewest pages.
+- **Copy**: pages flow as a masonry of cards (each keeps its natural height,
+  numbered in reading order) inside a single vertical scroller — no horizontal
+  scrollbar. Focusing a field scrolls it to the middle of the pane. Every page
+  shows its photos and only the fields its template renders, with the field
+  length budget. "Write with AI" (or per-page "Rewrite") calls
+  `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing.
 - Finishing replaces the project pages, merges newly created assets, and resets
   the studio. "Start from a template" remembers `finalfolio-editor-entry=classic`

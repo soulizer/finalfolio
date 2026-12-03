@@ -2156,6 +2156,37 @@ const zh: Record<string, string> = {
   '%s photos are still unused. You can keep matching, or continue without them.':
     '还有 %s 张照片没用上，可以继续配，也可以直接下一步。',
   'Select photos above to see the layouts that fit them.': '在上方选中照片，这里会给出能装下的版式。',
+  'Plate': '整幅',
+  'Stack': '叠放',
+  'Full-bleed image': '整幅大图',
+  'Two wide frames': '上下宽幅',
+  'Lead + pair': '主图加两张',
+  'Four-up sheet': '四格联系表',
+  'One full-page photo': '一张整页照片',
+  'Vertical pair': '上下成对',
+  'Lead with details': '主图配细节',
+  'Contact-sheet rhythm': '联系表节奏',
+  'A full-bleed photo with the title and caption laid over the bottom of the page.':
+    '整幅照片铺满页面，标题和图注压在下缘。',
+  'Two wide frames stacked down the page with a slim header and caption band.':
+    '两条宽幅横图上下叠放，配细标题带与图注。',
+  'One large lead image with two supporting frames underneath and a short caption band.':
+    '一张大幅主图，下方两张小图补充细节，配短图注。',
+  'Four equal frames in a two-by-two grid with a compact header and caption.':
+    '四张等大的图排成两行两列，配紧凑标题与图注。',
+  'Let one image hold the page': '让一张照片撑满整页',
+  'A single frame, edge to edge.': '一张图，铺到边缘。',
+  'Two wide frames, one after the other.': '两条宽幅画面，一上一下。',
+  'Lead with two supporting frames': '主图带两张小图',
+  'One large frame anchors the page; two smaller ones carry the details.':
+    '一张大图定住页面，两张小图补充细节。',
+  'The lead image sets the tone.': '主图决定这一页的语气。',
+  'Contact sheet': '联系表',
+  'Four frames, one rhythm': '四格，一个节奏',
+  'Four equal frames.': '四张等大的画面。',
+  'Swap photos': '换图片',
+  'Swap template': '换模板',
+  'Chapter': '章节',
   'Exit': '退出',
   'Click a photo to select it, click again to remove it. Use “Set as cover” on one of them; if you skip it, the first photo opens the folio.':
     '点一下选中，再点一下取消。可以在选中的照片上点「设为封面」；不选的话，第一张照片会作为封面。',
@@ -2163,6 +2194,11 @@ const zh: Record<string, string> = {
     '点一下选中，再点一下取消；按住 Shift 可以连续选择。',
   'Arranged pages': '已排页面',
   'Matched pages appear here, in reading order.': '配好的页面会按阅读顺序出现在这里。',
+  'How it works': '怎么用',
+  'Select photos in the window on the left.': '在左侧窗口里选中照片。',
+  'Pick a layout that holds that many photos.': '挑一个能装下这些照片的版式。',
+  'The matched page lands here and can be adjusted at any time.':
+    '配好的页面会出现在这里，随时可以换模板、换图片或改章节名。',
   'Remove from arranged pages': '从已排页面移除',
   '%s selected — choose a layout to add it to the pages.':
     '已选 %s 张——挑一个版式加入已排页面。',

@@ -32,7 +32,8 @@ import {
   suggestCombinations,
   templateSlotCount,
   templatesForSizes,
-  type GuidedGroup,
+  templatesForSlotCount,
+  type GuidedPageSpec,
   type GuidedStep,
 } from './guidedModel';
 
@@ -119,7 +120,7 @@ function ResultPhoto({ asset }: { asset: Asset | undefined }) {
   );
 }
 
-function makeGroupId() {
+function makePageId() {
   return `guided-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -147,7 +148,11 @@ export function GuidedStudio({
   const [step, setStep] = useState<GuidedStep>('photos');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [coverIds, setCoverIds] = useState<string[]>([]);
-  const [groups, setGroups] = useState<GuidedGroup[]>([]);
+  const [coverTemplateOverride, setCoverTemplateOverride] = useState<TemplateId | null>(null);
+  const [arrangedPages, setArrangedPages] = useState<GuidedPageSpec[]>([]);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [editingPhotosId, setEditingPhotosId] = useState<string | null>(null);
+  const [photoDraft, setPhotoDraft] = useState<string[]>([]);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [usedOpen, setUsedOpen] = useState(false);
   const [copyPages, setCopyPages] = useState<PageData[] | null>(null);
@@ -189,9 +194,9 @@ export function GuidedStudio({
 
   const usedIds = useMemo(() => {
     const used = new Set<string>(coverIds);
-    groups.forEach((group) => group.pages.forEach((page) => page.assetIds.forEach((id) => used.add(id))));
+    arrangedPages.forEach((page) => page.assetIds.forEach((id) => used.add(id)));
     return used;
-  }, [coverIds, groups]);
+  }, [arrangedPages, coverIds]);
 
   const unusedIds = useMemo(() => selectedIds.filter((id) => !usedIds.has(id)), [selectedIds, usedIds]);
   const usedPhotoIds = useMemo(() => selectedIds.filter((id) => usedIds.has(id)), [selectedIds, usedIds]);
@@ -208,14 +213,14 @@ export function GuidedStudio({
     () => ({
       cover:
         coverIds.length > 0
-          ? { template: coverTemplateFor(coverIds.length) ?? 'cover', assetIds: coverIds }
+          ? { template: coverTemplateOverride ?? coverTemplateFor(coverIds.length) ?? 'cover', assetIds: coverIds }
           : null,
-      pages: groups.flatMap((group) => group.pages),
+      pages: arrangedPages,
     }),
-    [coverIds, groups],
+    [arrangedPages, coverIds],
   );
 
-  const pageCount = (coverIds.length ? 1 : 0) + groups.reduce((total, group) => total + group.pages.length, 0);
+  const pageCount = (coverIds.length ? 1 : 0) + arrangedPages.length;
   const usedCount = usedIds.size;
   const pendingImports = importingIds.size;
 
@@ -305,15 +310,10 @@ export function GuidedStudio({
       if (!selecting) {
         setCoverIds((current) => current.filter((id) => id !== item.asset.id));
         setPickedIds((current) => current.filter((id) => id !== item.asset.id));
-        setGroups((current) =>
+        setArrangedPages((current) =>
           current
-            .map((group) => ({
-              ...group,
-              pages: group.pages
-                .map((page) => ({ ...page, assetIds: page.assetIds.filter((id) => id !== item.asset.id) }))
-                .filter((page) => page.assetIds.length > 0),
-            }))
-            .filter((group) => group.pages.length > 0),
+            .map((page) => ({ ...page, assetIds: page.assetIds.filter((id) => id !== item.asset.id) }))
+            .filter((page) => page.assetIds.length > 0),
         );
       }
     },
@@ -372,15 +372,23 @@ export function GuidedStudio({
 
   function toggleCover(assetId: string) {
     setCoverIds((current) => {
-      if (current.includes(assetId)) {
-        return current.filter((id) => id !== assetId);
+      const next = current.includes(assetId)
+        ? current.filter((id) => id !== assetId)
+        : current.length >= 2
+          ? [current[0], assetId]
+          : [...current, assetId];
+      if (coverTemplateOverride && templateSlotCount(coverTemplateOverride) !== next.length) {
+        setCoverTemplateOverride(null);
       }
-      if (current.length >= 2) {
-        return [current[0], assetId];
-      }
-      return [...current, assetId];
+      return next;
     });
   }
+
+  function setCoverTemplate(template: TemplateId) {
+    setCoverTemplateOverride(template);
+  }
+
+  const coverTemplate = coverTemplateOverride ?? coverTemplateFor(coverIds.length) ?? 'cover';
 
   /** Plain click toggles, Shift selects a range. No modifier is needed for multi-select. */
   function pickPhoto(assetId: string, event: { shiftKey: boolean }) {
@@ -410,7 +418,7 @@ export function GuidedStudio({
     if (!photos.length) {
       return;
     }
-    setGroups((current) => [...current, { id: makeGroupId(), pages: [{ template, assetIds: photos }] }]);
+    setArrangedPages((current) => [...current, { id: makePageId(), template, assetIds: photos }]);
     setPickedIds([]);
     setError(null);
   }
@@ -430,13 +438,18 @@ export function GuidedStudio({
     if (!pages.length) {
       return;
     }
-    setGroups((current) => [...current, { id: makeGroupId(), pages }]);
+    setArrangedPages((current) => [
+      ...current,
+      ...pages.map((page) => ({ ...page, id: makePageId() })),
+    ]);
     setPickedIds([]);
     setError(null);
   }
 
-  function removeGroup(groupId: string) {
-    setGroups((current) => current.filter((group) => group.id !== groupId));
+  function removeArrangedPage(pageId: string) {
+    setArrangedPages((current) => current.filter((page) => page.id !== pageId));
+    setEditingTemplateId((current) => (current === pageId ? null : current));
+    setEditingPhotosId((current) => (current === pageId ? null : current));
   }
 
   function autoArrange() {
@@ -456,7 +469,10 @@ export function GuidedStudio({
         assetIds: chunks[index] ?? [],
       }))
       .filter((page) => page.assetIds.length > 0);
-    setGroups((current) => [...current, ...pages.map((page) => ({ id: makeGroupId(), pages: [page] }))]);
+    setArrangedPages((current) => [
+      ...current,
+      ...pages.map((page) => ({ ...page, id: makePageId() })),
+    ]);
     setPickedIds([]);
     setError(null);
     setNotice(
@@ -466,16 +482,56 @@ export function GuidedStudio({
     );
   }
 
-  /** Chapter names belong to one arranged card, not to the whole folio. */
-  function renameGroup(groupId: string, next: string) {
+  /** Everything on the shelf edits one page at a time. */
+  function renameArrangedPage(pageId: string, next: string) {
     const value = next.trim() || undefined;
-    setGroups((current) =>
-      current.map((group) =>
-        group.id === groupId
-          ? { ...group, pages: group.pages.map((page) => ({ ...page, section: value })) }
-          : group,
-      ),
+    setArrangedPages((current) =>
+      current.map((page) => (page.id === pageId ? { ...page, section: value } : page)),
     );
+  }
+
+  function applyTemplateToPage(pageId: string, template: TemplateId) {
+    if (pageId === 'cover') {
+      // The cover keeps its photos; only the opener layout changes.
+      setCoverTemplate(template);
+      setEditingTemplateId(null);
+      return;
+    }
+    setArrangedPages((current) =>
+      current.map((page) => (page.id === pageId ? { ...page, template } : page)),
+    );
+    setEditingTemplateId(null);
+  }
+
+  function toggleDraftPhoto(assetId: string, limit: number) {
+    setPhotoDraft((current) => {
+      if (current.includes(assetId)) {
+        return current.filter((id) => id !== assetId);
+      }
+      if (current.length >= limit) {
+        return [...current.slice(1), assetId];
+      }
+      return [...current, assetId];
+    });
+  }
+
+  function applyPhotosToPage(pageId: string) {
+    const slotCount =
+      pageId === 'cover'
+        ? coverIds.length
+        : templateSlotCount(arrangedPages.find((page) => page.id === pageId)?.template ?? 'cover');
+    if (!photoDraft.length || photoDraft.length !== slotCount) {
+      return;
+    }
+    if (pageId === 'cover') {
+      setCoverIds(photoDraft);
+    } else {
+      setArrangedPages((current) =>
+        current.map((page) => (page.id === pageId ? { ...page, assetIds: photoDraft } : page)),
+      );
+    }
+    setEditingPhotosId(null);
+    setPhotoDraft([]);
   }
 
   function updateCopy(pageId: string, field: PageCopyField, value: string) {
@@ -600,6 +656,91 @@ export function GuidedStudio({
     );
   }
 
+  function startEditPhotos(targetId: string, currentIds: string[]) {
+    setEditingTemplateId(null);
+    setPhotoDraft(currentIds);
+    setEditingPhotosId((current) => (current === targetId ? null : targetId));
+  }
+
+  function startEditTemplate(targetId: string) {
+    setEditingPhotosId(null);
+    setEditingTemplateId((current) => (current === targetId ? null : targetId));
+  }
+
+  function removeCover() {
+    setCoverIds([]);
+    setCoverTemplateOverride(null);
+  }
+
+  function renderPhotoPicker(targetId: string, slotCount: number) {
+    return (
+      <div className="guided-inline-picker">
+        <div className="guided-inline-picker__photos">
+          {selectedIds.map((id) => {
+            const asset = assetsById.get(id);
+            if (!asset) {
+              return null;
+            }
+            const selected = photoDraft.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`guided-inline-photo${selected ? ' is-selected' : ''}`}
+                aria-pressed={selected}
+                title={asset.name}
+                onClick={() => toggleDraftPhoto(id, slotCount)}
+              >
+                <img src={getAssetSource(asset, 'thumb')} alt="" loading="lazy" />
+              </button>
+            );
+          })}
+        </div>
+        <div className="guided-inline-picker__actions">
+          <span className="panel-note">{photoDraft.length}/{slotCount}</span>
+          <button
+            type="button"
+            className="button button--ghost button--micro"
+            onClick={() => {
+              setEditingPhotosId(null);
+              setPhotoDraft([]);
+            }}
+          >
+            {t('Cancel')}
+          </button>
+          <button
+            type="button"
+            className="button button--primary button--micro"
+            disabled={photoDraft.length !== slotCount}
+            onClick={() => applyPhotosToPage(targetId)}
+          >
+            {t('Apply')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  function renderTemplatePicker(targetId: string, slotCount: number, current: TemplateId) {
+    return (
+      <div className="guided-inline-picker">
+        <div className="guided-inline-picker__templates">
+          {templatesForSlotCount(slotCount).map((template) => (
+            <button
+              key={template}
+              type="button"
+              className={`guided-inline-template${template === current ? ' is-active' : ''}`}
+              onClick={() => applyTemplateToPage(targetId, template)}
+            >
+              <LayoutThumbnail templateId={template} />
+              <span>{t(getTemplateLabel(template))}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   function goTo(next: GuidedStep) {
     if (next === 'layout') {
       if (!coverIds.length && selectedIds.length) {
@@ -619,9 +760,13 @@ export function GuidedStudio({
     setStep('photos');
     setSelectedIds([]);
     setCoverIds([]);
-    setGroups([]);
+    setCoverTemplateOverride(null);
+    setArrangedPages([]);
     setPickedIds([]);
     setUsedOpen(false);
+    setEditingTemplateId(null);
+    setEditingPhotosId(null);
+    setPhotoDraft([]);
     setCopyPages(null);
     setError(null);
     setNotice(null);
@@ -985,6 +1130,7 @@ export function GuidedStudio({
                 {coverIds.length ? (
                   <article className="guided-result-card is-cover">
                     <header className="guided-result-card__head">
+                      <span className="guided-result-card__index">01</span>
                       <strong>{t('Cover')}</strong>
                       <span className="guided-result-card__meta">
                         {countLabel(coverIds.length, '1 photo', '%s photos')}
@@ -994,76 +1140,117 @@ export function GuidedStudio({
                         className="guided-icon-button"
                         aria-label={t('Remove cover')}
                         title={t('Remove cover')}
-                        onClick={() => setCoverIds([])}
+                        onClick={removeCover}
                       >
                         ×
                       </button>
                     </header>
-                    <div className="guided-result-card__pages">
-                      <div className="guided-result-page">
-                        <span className="guided-result-page__layout">
-                          <LayoutThumbnail templateId={coverTemplateFor(coverIds.length) ?? 'cover'} />
+                    <div className="guided-result-card__media">
+                      <span className="guided-result-card__layout">
+                        <LayoutThumbnail templateId={coverTemplate} />
+                      </span>
+                      <span className="guided-result-card__photos">
+                        {coverIds.map((id) => (
+                          <ResultPhoto key={id} asset={assetsById.get(id)} />
+                        ))}
+                      </span>
+                    </div>
+                    <div className="guided-result-card__actions">
+                      <button
+                        type="button"
+                        className="button button--ghost button--micro"
+                        onClick={() => startEditPhotos('cover', coverIds)}
+                      >
+                        {t('Swap photos')}
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--ghost button--micro"
+                        onClick={() => startEditTemplate('cover')}
+                      >
+                        {t('Swap template')}
+                      </button>
+                    </div>
+                    {editingPhotosId === 'cover' ? renderPhotoPicker('cover', coverIds.length) : null}
+                    {editingTemplateId === 'cover' ? renderTemplatePicker('cover', coverIds.length, coverTemplate) : null}
+                  </article>
+                ) : null}
+
+                {arrangedPages.map((page, index) => {
+                  const pageId = page.id ?? `page-${index}`;
+                  return (
+                    <article className="guided-result-card" key={pageId}>
+                      <header className="guided-result-card__head">
+                        <span className="guided-result-card__index">
+                          {String(index + (coverIds.length ? 2 : 1)).padStart(2, '0')}
                         </span>
-                        <span className="guided-result-page__photos">
-                          {coverIds.map((id) => (
+                        <strong>{t(getTemplateLabel(page.template))}</strong>
+                        <span className="guided-result-card__meta">
+                          {countLabel(page.assetIds.length, '1 photo', '%s photos')}
+                        </span>
+                        <button
+                          type="button"
+                          className="guided-icon-button"
+                          aria-label={t('Remove from arranged pages')}
+                          title={t('Remove from arranged pages')}
+                          onClick={() => removeArrangedPage(pageId)}
+                        >
+                          ×
+                        </button>
+                      </header>
+                      <div className="guided-result-card__media">
+                        <span className="guided-result-card__layout">
+                          <LayoutThumbnail templateId={page.template} />
+                        </span>
+                        <span className="guided-result-card__photos">
+                          {page.assetIds.map((id) => (
                             <ResultPhoto key={id} asset={assetsById.get(id)} />
                           ))}
                         </span>
                       </div>
-                    </div>
-                  </article>
-                ) : null}
+                      <div className="guided-result-card__actions">
+                        <button
+                          type="button"
+                          className="button button--ghost button--micro"
+                          onClick={() => startEditPhotos(pageId, page.assetIds)}
+                        >
+                          {t('Swap photos')}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--ghost button--micro"
+                          onClick={() => startEditTemplate(pageId)}
+                        >
+                          {t('Swap template')}
+                        </button>
+                      </div>
+                      <label className="guided-result-card__section">
+                        <span>{t('Chapter')}</span>
+                        <input
+                          value={page.section ?? ''}
+                          maxLength={60}
+                          placeholder={t('Chapter name (optional)')}
+                          aria-label={t('Chapter name (optional)')}
+                          onChange={(event) => renameArrangedPage(pageId, event.target.value)}
+                        />
+                      </label>
+                      {editingPhotosId === pageId ? renderPhotoPicker(pageId, page.assetIds.length) : null}
+                      {editingTemplateId === pageId
+                        ? renderTemplatePicker(pageId, page.assetIds.length, page.template)
+                        : null}
+                    </article>
+                  );
+                })}
 
-                {groups.map((group) => (
-                  <article className="guided-result-card" key={group.id}>
-                    <header className="guided-result-card__head">
-                      <strong>{group.pages.map((page) => t(getTemplateLabel(page.template))).join(' + ')}</strong>
-                      <span className="guided-result-card__meta">
-                        {countLabel(
-                          group.pages.reduce((total, page) => total + page.assetIds.length, 0),
-                          '1 photo',
-                          '%s photos',
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        className="guided-icon-button"
-                        aria-label={t('Remove from arranged pages')}
-                        title={t('Remove from arranged pages')}
-                        onClick={() => removeGroup(group.id)}
-                      >
-                        ×
-                      </button>
-                    </header>
-                    <div className="guided-result-card__pages">
-                      {group.pages.map((page, index) => (
-                        <div className="guided-result-page" key={`${page.template}-${index}`}>
-                          <span className="guided-result-page__layout">
-                            <LayoutThumbnail templateId={page.template} />
-                          </span>
-                          <span className="guided-result-page__photos">
-                            {page.assetIds.map((id) => (
-                              <ResultPhoto key={id} asset={assetsById.get(id)} />
-                            ))}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <label className="guided-result-card__section">
-                      <span>{t('Chapter')}</span>
-                      <input
-                        value={group.pages[0]?.section ?? ''}
-                        maxLength={60}
-                        placeholder={t('Chapter name (optional)')}
-                        aria-label={t('Chapter name (optional)')}
-                        onChange={(event) => renameGroup(group.id, event.target.value)}
-                      />
-                    </label>
-                  </article>
-                ))}
-
-                {!groups.length && !coverIds.length ? (
-                  <p className="panel-note">{t('Matched pages appear here, in reading order.')}</p>
+                {!arrangedPages.length && !coverIds.length ? (
+                  <div className="guided-empty-hint">
+                    <strong>{t('How it works')}</strong>
+                    <ol>
+                      <li>{t('Select photos in the window on the left.')}</li>
+                      <li>{t('Pick a layout that holds that many photos.')}</li>
+                      <li>{t('The matched page lands here and can be adjusted at any time.')}</li>
+                    </ol>
+                  </div>
                 ) : null}
 
                 {pickedCount ? (
@@ -1092,8 +1279,26 @@ export function GuidedStudio({
                 {copyBusy ? t('Writing…') : t('Write with AI')}
               </button>
             </div>
-            <div className="guided-text-list">
-              {(copyPages ?? []).map((page, index) => {
+            <div
+              className="guided-text-scroll"
+              onFocusCapture={(event) => {
+                const container = event.currentTarget;
+                const field = (event.target as HTMLElement).closest('.field') as HTMLElement | null;
+                if (!field) {
+                  return;
+                }
+                // Keep the focused field in the middle of the copy area so the
+                // form can be filled without dragging a scrollbar.
+                const containerRect = container.getBoundingClientRect();
+                const fieldRect = field.getBoundingClientRect();
+                container.scrollBy({
+                  top: fieldRect.top - containerRect.top - (containerRect.height - fieldRect.height) / 2,
+                  behavior: 'smooth',
+                });
+              }}
+            >
+              <div className="guided-text-list">
+                {(copyPages ?? []).map((page, index) => {
                 const fields = copyFieldsForTemplate(page.template);
                 return (
                   <article className="guided-text-card" key={page.id}>
@@ -1155,7 +1360,8 @@ export function GuidedStudio({
                     </div>
                   </article>
                 );
-              })}
+                })}
+              </div>
             </div>
           </div>
         ) : null}

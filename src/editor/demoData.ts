@@ -402,6 +402,34 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     description: 'Three tall frames with a restrained editorial rail for portrait runs and repeated subjects.',
     slots: ['a', 'b', 'c'],
   },
+  plate: {
+    label: 'Plate',
+    summary: 'Full-bleed image',
+    useCase: 'One full-page photo',
+    description: 'A full-bleed photo with the title and caption laid over the bottom of the page.',
+    slots: ['hero'],
+  },
+  stack: {
+    label: 'Stack',
+    summary: 'Two wide frames',
+    useCase: 'Vertical pair',
+    description: 'Two wide frames stacked down the page with a slim header and caption band.',
+    slots: ['a', 'b'],
+  },
+  feature: {
+    label: 'Feature',
+    summary: 'Lead + pair',
+    useCase: 'Lead with details',
+    description: 'One large lead image with two supporting frames underneath and a short caption band.',
+    slots: ['lead', 'left', 'right'],
+  },
+  contact: {
+    label: 'Contact',
+    summary: 'Four-up sheet',
+    useCase: 'Contact-sheet rhythm',
+    description: 'Four equal frames in a two-by-two grid with a compact header and caption.',
+    slots: ['a', 'b', 'c', 'd'],
+  },
   custom: {
     label: 'Custom',
     summary: 'User-defined',
@@ -420,6 +448,10 @@ export const templateOrder: TemplateId[] = [
   'panorama',
   'mosaic',
   'triptych',
+  'plate',
+  'stack',
+  'feature',
+  'contact',
   'custom',
 ];
 
@@ -470,6 +502,26 @@ const templateFieldSupport: Record<
     kicker: true,
     deck: true,
     body: true,
+  },
+  plate: {
+    kicker: true,
+    deck: false,
+    body: false,
+  },
+  stack: {
+    kicker: true,
+    deck: false,
+    body: false,
+  },
+  feature: {
+    kicker: true,
+    deck: true,
+    body: false,
+  },
+  contact: {
+    kicker: true,
+    deck: false,
+    body: false,
   },
   custom: {
     kicker: true,
@@ -558,6 +610,34 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
     deck: 'Triptychs keep repeated subjects or portrait runs evenly paced beside a narrow editorial rail.',
     body: '',
     caption: 'The first three assigned images stay in order when applying this preset.',
+  },
+  plate: {
+    kicker: 'Plate',
+    title: 'Let one image hold the page',
+    deck: '',
+    body: '',
+    caption: 'A single frame, edge to edge.',
+  },
+  stack: {
+    kicker: 'Sequence',
+    title: 'Stack two wide frames',
+    deck: '',
+    body: '',
+    caption: 'Two wide frames, one after the other.',
+  },
+  feature: {
+    kicker: 'Feature',
+    title: 'Lead with two supporting frames',
+    deck: 'One large frame anchors the page; two smaller ones carry the details.',
+    body: '',
+    caption: 'The lead image sets the tone.',
+  },
+  contact: {
+    kicker: 'Contact sheet',
+    title: 'Four frames, one rhythm',
+    deck: '',
+    body: '',
+    caption: 'Four equal frames.',
   },
   custom: {
     kicker: 'Custom layout',

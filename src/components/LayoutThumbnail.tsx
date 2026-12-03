@@ -172,6 +172,66 @@ export function LayoutThumbnail({
             </>
           ) : null}
 
+          {templateId === 'plate' ? (
+            <>
+              <ImageBlock />
+              <div className="layout-thumb__stack layout-thumb__stack--tight">
+                <span className="layout-thumb__line layout-thumb__line--title" />
+                <TextLines count={1} short />
+              </div>
+            </>
+          ) : null}
+
+          {templateId === 'stack' ? (
+            <>
+              <div className="layout-thumb__stack layout-thumb__stack--tight">
+                <TextLines count={1} short />
+                <span className="layout-thumb__line layout-thumb__line--title" />
+              </div>
+              <div className="layout-thumb__frames layout-thumb__frames--rows">
+                <ImageBlock />
+                <ImageBlock />
+              </div>
+              <TextLines count={1} short />
+            </>
+          ) : null}
+
+          {templateId === 'feature' ? (
+            <>
+              <div className="layout-thumb__row">
+                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                  <TextLines count={1} short />
+                  <span className="layout-thumb__line layout-thumb__line--title" />
+                </div>
+                <TextLines count={2} />
+              </div>
+              <div className="layout-thumb__frames layout-thumb__frames--mosaic">
+                <ImageBlock />
+                <div className="layout-thumb__frames layout-thumb__frames--rows">
+                  <ImageBlock />
+                  <ImageBlock />
+                </div>
+              </div>
+              <TextLines count={1} short />
+            </>
+          ) : null}
+
+          {templateId === 'contact' ? (
+            <>
+              <div className="layout-thumb__stack layout-thumb__stack--tight">
+                <TextLines count={1} short />
+                <span className="layout-thumb__line layout-thumb__line--title" />
+              </div>
+              <div className="layout-thumb__frames layout-thumb__frames--2x2">
+                <ImageBlock />
+                <ImageBlock />
+                <ImageBlock />
+                <ImageBlock />
+              </div>
+              <TextLines count={1} short />
+            </>
+          ) : null}
+
           {templateId === 'custom' ? (
             <div className="layout-thumb__custom">
               {customTemplate

@@ -81,6 +81,10 @@ const DEFAULT_TEMPLATE_GOVERNANCE = {
     panorama: { enabled: true, order: 60, category: 'Rhythm', tag: 'Wide' },
     mosaic: { enabled: true, order: 70, category: 'Details', tag: 'Lead + details' },
     triptych: { enabled: true, order: 80, category: 'Details', tag: 'Series' },
+    plate: { enabled: true, order: 45, category: 'Foundations', tag: 'Full bleed' },
+    stack: { enabled: true, order: 55, category: 'Rhythm', tag: 'Stack' },
+    feature: { enabled: true, order: 75, category: 'Details', tag: 'Lead + pair' },
+    contact: { enabled: true, order: 85, category: 'Details', tag: 'Four-up' },
     custom: { enabled: true, order: 90, category: 'Custom', tag: 'User layout' },
   },
   packs: {

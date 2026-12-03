@@ -63,6 +63,10 @@ export const templateSlots = {
   panorama: ['top', 'bottom'],
   mosaic: ['lead', 'top', 'bottom'],
   triptych: ['a', 'b', 'c'],
+  plate: ['hero'],
+  stack: ['a', 'b'],
+  feature: ['lead', 'left', 'right'],
+  contact: ['a', 'b', 'c', 'd'],
 };
 const allowedImageFits = new Set(['cover', 'contain']);
 const allowedPageThemes = new Set([

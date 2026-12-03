@@ -868,6 +868,71 @@ export function MagazinePreview({
         </div>
       ) : null}
 
+      {page.template === 'plate' ? (
+        <div className="magazine-plate">
+          <div className="magazine-plate__visual">{renderSlot('hero', { hintLabel: t('Hero') })}</div>
+          <div className="magazine-plate__copy magazine-heading-block">
+            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            {hasCaption ? <p className="magazine-text magazine-text--caption">{renderText('caption')}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {page.template === 'stack' ? (
+        <div className="magazine-stack">
+          <div className="magazine-stack__header">
+            <div className="magazine-heading-block">
+              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            </div>
+          </div>
+          <div className="magazine-stack__frames">
+            {renderSlot('a', { hintLabel: t('Top frame') })}
+            {renderSlot('b', { hintLabel: t('Bottom frame') })}
+          </div>
+          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+        </div>
+      ) : null}
+
+      {page.template === 'feature' ? (
+        <div className="magazine-feature">
+          <div className="magazine-feature__header">
+            <div className="magazine-heading-block">
+              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            </div>
+            {hasDeck ? <p className="magazine-feature__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+          </div>
+          <div className="magazine-feature__frames">
+            {renderSlot('lead', { hintLabel: t('Lead frame') })}
+            <div className="magazine-feature__pair">
+              {renderSlot('left', { hintLabel: t('Left frame') })}
+              {renderSlot('right', { hintLabel: t('Right frame') })}
+            </div>
+          </div>
+          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+        </div>
+      ) : null}
+
+      {page.template === 'contact' ? (
+        <div className="magazine-contact">
+          <div className="magazine-contact__header">
+            <div className="magazine-heading-block">
+              {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+              <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            </div>
+          </div>
+          <div className="magazine-contact__frames">
+            {renderSlot('a', { hintLabel: t('Frame A') })}
+            {renderSlot('b', { hintLabel: t('Frame B') })}
+            {renderSlot('c', { hintLabel: t('Frame C') })}
+            {renderSlot('d', { hintLabel: t('Frame D') })}
+          </div>
+          {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
+        </div>
+      ) : null}
+
       {page.template === 'custom' && customTemplate ? (
         <div className="magazine-custom">
           <div className="magazine-custom__canvas">

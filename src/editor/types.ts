@@ -1,4 +1,16 @@
-export type BuiltInTemplateId = 'cover' | 'essay' | 'folio' | 'grid' | 'diptych' | 'panorama' | 'mosaic' | 'triptych';
+export type BuiltInTemplateId =
+  | 'cover'
+  | 'essay'
+  | 'folio'
+  | 'grid'
+  | 'diptych'
+  | 'panorama'
+  | 'mosaic'
+  | 'triptych'
+  | 'plate'
+  | 'stack'
+  | 'feature'
+  | 'contact';
 export type TemplateId = BuiltInTemplateId | 'custom';
 export type UserTemplateKind = 'page' | 'project';
 export type PageThemeId =

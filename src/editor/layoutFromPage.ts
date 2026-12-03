@@ -19,6 +19,10 @@ const textContainerByTemplate: Partial<Record<TemplateId, string>> = {
   panorama: '.magazine-panorama__header',
   mosaic: '.magazine-mosaic__band',
   triptych: '.magazine-triptych__footer',
+  plate: '.magazine-plate__copy',
+  stack: '.magazine-stack__header',
+  feature: '.magazine-feature__header',
+  contact: '.magazine-contact__header',
 };
 
 function areaFromRect(rect: DOMRect, base: DOMRect): LayoutArea {

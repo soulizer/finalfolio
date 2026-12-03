@@ -24,7 +24,7 @@ const AI_IDLE_TIMEOUT_MS = 60_000;
 const AI_SLOW_PROVIDER_HEDGE_MS = 100_000;
 // Hard ceiling for one whole generation (client polls for 5 minutes).
 const AI_TOTAL_BUDGET_MS = 280_000;
-const AI_PAGE_TEMPLATES = new Set(['cover', 'essay', 'folio', 'grid', 'diptych', 'panorama', 'mosaic', 'triptych']);
+const AI_PAGE_TEMPLATES = new Set(['cover', 'essay', 'folio', 'grid', 'diptych', 'panorama', 'mosaic', 'triptych', 'plate', 'stack', 'feature', 'contact']);
 const AI_PAGE_CAPACITY = {
   cover: 1,
   essay: 1,
@@ -34,6 +34,10 @@ const AI_PAGE_CAPACITY = {
   panorama: 2,
   mosaic: 3,
   triptych: 3,
+  plate: 1,
+  stack: 2,
+  feature: 3,
+  contact: 4,
 };
 
 // Paper colours used by the client. A model that ignores the enum and emits a
@@ -137,6 +141,34 @@ const AI_TEMPLATE_BLUEPRINT = {
     ],
     text: { kicker: 10, title: 16, deck: 40, body: 80, caption: 22 },
   },
+  plate: {
+    frames: [{ slot: 'hero', aspect: 0.78 }],
+    text: { kicker: 10, title: 16, deck: 0, caption: 24, body: 0 },
+  },
+  stack: {
+    frames: [
+      { slot: 'a', aspect: 1.9 },
+      { slot: 'b', aspect: 1.9 },
+    ],
+    text: { kicker: 10, title: 16, deck: 0, caption: 22, body: 0 },
+  },
+  feature: {
+    frames: [
+      { slot: 'lead', aspect: 1.6 },
+      { slot: 'left', aspect: 0.95 },
+      { slot: 'right', aspect: 0.95 },
+    ],
+    text: { kicker: 10, title: 16, deck: 34, caption: 22, body: 0 },
+  },
+  contact: {
+    frames: [
+      { slot: 'a', aspect: 0.87 },
+      { slot: 'b', aspect: 0.87 },
+      { slot: 'c', aspect: 0.87 },
+      { slot: 'd', aspect: 0.87 },
+    ],
+    text: { kicker: 10, title: 14, deck: 0, caption: 22, body: 0 },
+  },
 };
 
 function normalizeAiCrop(value) {
@@ -178,7 +210,7 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
       "frameRadius": 14,
       "pages": [
         {
-          "template": "cover|essay|folio|grid|diptych|panorama|mosaic|triptych",
+          "template": "cover|essay|folio|grid|diptych|panorama|mosaic|triptych|plate|stack|feature|contact",
           "theme": "warm-beige|butter-cream|pale-blue|sea-glass|pure-white|light-gray|sandstone|sage-mist|dusty-rose|pearl-blush",
           "kicker": "引题",
           "title": "标题",
@@ -200,9 +232,9 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
 2. 每套方案必须是偶数页：4-10 页；照片超过 24 张时可扩展到 12-16 页，优先保证每张照片落在合适的版式里。第一页用 cover 或 folio 开场，最后一页安静收束。
 3. 页数必须是偶数，方便双页翻页；不要输出奇数页方案。
 4. 每个页面只使用上面列出的 template。每个 template 的图片数量必须匹配：
-   cover=1, essay=1, folio=1, grid=4, diptych=2, panorama=2, mosaic=3, triptych=3。
+   cover=1, essay=1, folio=1, grid=4, diptych=2, panorama=2, mosaic=3, triptych=3, plate=1, stack=2, feature=3, contact=4。
 5. 每页必须用 frames 数组覆盖该模板的全部画框；slot 必须来自模板蓝图，assetIndex 使用上传顺序的编号，不能越界。尽量让每张照片至少出现一次，但不要为了用完而重复堆砌。
-6. 主图放在 cover、folio、mosaic 的 lead 或大幅页面；次图、细节图放在 grid、diptych、triptych、panorama。
+6. 主图放在 cover、folio、plate、feature 的 lead 或 mosaic 的 lead 等大幅页面；次图、细节图放在 grid、contact、diptych、triptych、panorama、stack。
 7. 每页只填写该版式需要的文字；没有导语或正文时用空字符串。文字使用中文，简洁、有编辑感，不要空泛营销语。每一页的 title 必须是针对该页照片、版式和叙事位置写的具体短标题，不能为空，也不能复用模板默认句（例如「构建内页节奏」「给一张图整页」）。所有文字都必须写照片里的具体内容；严禁描述排版、版式、页数、照片数量或编辑流程，禁止出现「这一页」「先……再……」「接下来」「几张照片」这类元叙述。
 8. theme 必须从列表中选择，同一套方案可以有 1-3 个主色，不要每页都换色。
 9. frameRadius 为 0-24 的整数，整套方案统一。
@@ -225,6 +257,10 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 - panorama（2 图，上下宽幅）：引题 ≤12，标题 ≤16，导语 ≤40，图注 ≤22；不用正文。
 - mosaic（3 图，主图+两细节）：引题 ≤10，标题 ≤14，导语 ≤34，正文 ≤70，图注 ≤22。
 - triptych（3 图，三联）：引题 ≤10，标题 ≤16，导语 ≤40，正文 ≤80，图注 ≤22。
+- plate（1 图，整幅压字）：引题 ≤10，标题 ≤16，图注 ≤24；不用导语和正文。
+- stack（2 图，上下宽幅）：引题 ≤10，标题 ≤16，图注 ≤22；不用导语和正文。
+- feature（3 图，主图+两张小图）：引题 ≤10，标题 ≤16，导语 ≤34，图注 ≤22；不用正文。
+- contact（4 图，四格联系表）：引题 ≤10，标题 ≤14，图注 ≤22；不用导语和正文。
 某一页不使用某字段时，请输出空字符串，不要省略键。
 
 【画框形状与选图】
@@ -236,6 +272,10 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 - panorama：上下两条宽幅横框（约 16:9 / 2:1）；只放真正的横构图、远景或全景，不要把竖构图硬塞进去。
 - mosaic：一张大幅主图 + 两张小细节；主图必须是最强画面，另外两张补充质感或局部，不要三张平权。
 - triptych：三张高竖向框（约 2:3）；适合同一人物/主体的连续状态、三联节奏或重复母题。
+- plate：一张接近 4:5 的大图铺满页面，文字压在图下方；选最有力量、主体完整的画面，不要选杂乱背景的细节图。
+- stack：上下两条宽幅横框（约 2:1）；适合同一场景的远近两层、时序或上下呼应。
+- feature：一张横向主图（约 3:2）+ 两张接近方形的小图；主图承担叙事，两张小图补充细节。
+- contact：四个接近方形的小框；适合同一场景的多种细节，不要四张都放同一构图。
 
 【页面文字必须贴合本页图片】
 1. 每一页的 title、deck、body、caption 只能描述该页 assetIndexes 指向的照片，不能把别的照片的物种、人物、地点或情节写进来。
@@ -517,7 +557,7 @@ function validatePlanBundle(parsed, images = []) {
       if (!AI_PAGE_TEMPLATES.has(template)) {
         throw new PlanValidationError(
           `Plan ${planIndex + 1} used an unknown page template: ${String(page?.template ?? '').slice(0, 20)}.`,
-          `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 template「${String(page?.template ?? '').slice(0, 20)}」不在允许列表 cover|essay|folio|grid|diptych|panorama|mosaic|triptych 内。`,
+          `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 template「${String(page?.template ?? '').slice(0, 20)}」不在允许列表 cover|essay|folio|grid|diptych|panorama|mosaic|triptych|plate|stack|feature|contact 内。`,
         );
       }
       const blueprint = AI_TEMPLATE_BLUEPRINT[template];
@@ -1472,7 +1512,7 @@ function recoverChatContent(raw) {
               content:
                 `你上一条回复无法使用：${invalid.detail}\n` +
                 '请重新输出一份完整、严格符合系统要求的 JSON：必须包含非空 plans 数组，' +
-                '每页 template 只能在 cover|essay|folio|grid|diptych|panorama|mosaic|triptych 中选择，' +
+                '每页 template 只能在 cover|essay|folio|grid|diptych|panorama|mosaic|triptych|plate|stack|feature|contact 中选择，' +
                 'theme 只能使用给定纸色，assetIndexes 必须是数组。只输出 JSON 本身，不要 Markdown，不要解释。',
             },
           ],

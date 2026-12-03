@@ -22,6 +22,10 @@ export const AI_PAGE_TEMPLATES: TemplateId[] = [
   'panorama',
   'mosaic',
   'triptych',
+  'plate',
+  'stack',
+  'feature',
+  'contact',
 ];
 
 export const AI_PAGE_THEMES: PageThemeId[] = [
@@ -100,6 +104,10 @@ const AI_FALLBACK_ROLE: Record<TemplateId, string> = {
   panorama: 'AI wide view',
   mosaic: 'AI details',
   triptych: 'AI sequence',
+  plate: 'AI plate',
+  stack: 'AI stack',
+  feature: 'AI feature',
+  contact: 'AI contact',
   custom: 'AI details',
 };
 
