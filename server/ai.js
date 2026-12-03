@@ -203,7 +203,7 @@ export const DEFAULT_AI_PROMPT = `你是一位资深摄影画册编辑与图片�
    cover=1, essay=1, folio=1, grid=4, diptych=2, panorama=2, mosaic=3, triptych=3。
 5. 每页必须用 frames 数组覆盖该模板的全部画框；slot 必须来自模板蓝图，assetIndex 使用上传顺序的编号，不能越界。尽量让每张照片至少出现一次，但不要为了用完而重复堆砌。
 6. 主图放在 cover、folio、mosaic 的 lead 或大幅页面；次图、细节图放在 grid、diptych、triptych、panorama。
-7. 每页只填写该版式需要的文字；没有导语或正文时用空字符串。文字使用中文，简洁、有编辑感，不要空泛营销语。每一页的 title 必须是针对该页照片、版式和叙事位置写的具体短标题，不能为空，也不能复用模板默认句（例如「构建内页节奏」「给一张图整页」）。
+7. 每页只填写该版式需要的文字；没有导语或正文时用空字符串。文字使用中文，简洁、有编辑感，不要空泛营销语。每一页的 title 必须是针对该页照片、版式和叙事位置写的具体短标题，不能为空，也不能复用模板默认句（例如「构建内页节奏」「给一张图整页」）。所有文字都必须写照片里的具体内容；严禁描述排版、版式、页数、照片数量或编辑流程，禁止出现「这一页」「先……再……」「接下来」「几张照片」这类元叙述。
 8. theme 必须从列表中选择，同一套方案可以有 1-3 个主色，不要每页都换色。
 9. frameRadius 为 0-24 的整数，整套方案统一。
 10. 每套方案都要给出自己的 folioTitle、folioSubtitle、issue、frameRadius，三者要互相契合；切换方案时作品集标识也应随之变化。
@@ -486,6 +486,12 @@ function extractJson(text) {
  * Returns null when valid, otherwise { reason, detail } where `reason` is the
  * user-facing (localizable) English text and `detail` is what the model sees.
  */
+// Copy that talks about the layout instead of the photo is the failure mode
+// behind lines like "先排三张，再谈它们是什么". It is rejected in both the
+// whole-folio planner and the per-page copy writer.
+const META_COPY_PATTERN =
+  /(这一页|本页|此页|这组|本组|排版|版式|模板|布局|页数|张照片|几张照片|照片数量|接下来|下面(?:将|会)|先排|再谈|占位|待补充|未命名|this page|the layout|this template)/i;
+
 function validatePlanBundle(parsed, images = []) {
   const imageList = Array.isArray(images) ? images : [];
   const imageCount = Array.isArray(images) ? images.length : Number(images) || 0;
@@ -580,6 +586,15 @@ function validatePlanBundle(parsed, images = []) {
       const title = typeof page?.title === 'string' ? page.title.trim() : '';
       if (title) {
         titledPages += 1;
+      }
+      const metaField = ['title', 'kicker', 'deck', 'body', 'caption'].find(
+        (field) => typeof page?.[field] === 'string' && META_COPY_PATTERN.test(page[field]),
+      );
+      if (metaField) {
+        throw new PlanValidationError(
+          'The AI wrote about the layout instead of the photos.',
+          `第 ${planIndex + 1} 套方案第 ${pageIndex + 1} 页的 ${metaField} 写成了关于排版/页数/照片数量的说明：「${String(page[metaField]).slice(0, 40)}」。请改写为照片里的具体内容，不要描述版式或制作过程。`,
+        );
       }
       page.theme = normalizePlanTheme(page?.theme);
       if (!Array.isArray(page.assetIndexes)) {
@@ -1569,7 +1584,6 @@ function recoverChatContent(raw) {
 
   const COPY_FIELD_LIMITS = { kicker: 48, title: 120, deck: 220, body: 1200, caption: 220 };
   const AI_COPY_TIMEOUT_MS = 90_000;
-
   function validatePageCopy(parsed, pages) {
     const list = Array.isArray(parsed?.pages) ? parsed.pages : null;
     if (!list || list.length === 0) {
@@ -1588,10 +1602,34 @@ function recoverChatContent(raw) {
     });
   }
 
+  function copyDescribesLayout(copy) {
+    return copy.some((row) =>
+      Object.values(row).some((value) => typeof value === 'string' && value && META_COPY_PATTERN.test(value)),
+    );
+  }
+
+  /** Last resort: drop the offending sentences instead of shipping meta copy. */
+  function stripLayoutSentences(copy) {
+    return copy.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).map(([field, value]) => [
+          field,
+          typeof value === 'string'
+            ? value
+                .split(/(?<=[。！？!?；;\n])/)
+                .filter((sentence) => !META_COPY_PATTERN.test(sentence))
+                .join('')
+                .trim()
+            : value,
+        ]),
+      ),
+    );
+  }
+
   /**
    * Writes the copy for pages that are already laid out. Layout is the user's
    * decision here; the model only fills the text areas the template renders,
-   * inside each field's length budget.
+   * inside each field's length budget, using the page's photos as ground truth.
    */
   async function generatePageCopy({ userId, brief, pages }) {
     const config = await assertQuota(userId);
@@ -1602,20 +1640,43 @@ function recoverChatContent(raw) {
       throw createBadRequest('Write copy for at most 24 pages at once.');
     }
 
-    const normalizedPages = pages.map((page, index) => ({
-      index,
-      label: typeof page?.label === 'string' ? page.label.slice(0, 60) : `Page ${index + 1}`,
-      templateLabel: typeof page?.templateLabel === 'string' ? page.templateLabel.slice(0, 40) : `Page ${index + 1}`,
-      slotCount: Number.isFinite(page?.slotCount) ? Math.max(1, Math.min(4, Math.round(page.slotCount))) : 1,
-      fields: (Array.isArray(page?.fields) ? page.fields : ['title']).filter((field) => field in COPY_FIELD_LIMITS),
-      photos: (Array.isArray(page?.photos) ? page.photos : []).slice(0, 4).map((photo) => ({
-        name: typeof photo?.name === 'string' ? photo.name.slice(0, 80) : '',
-        description: typeof photo?.description === 'string' ? photo.description.slice(0, 300) : '',
-        tags: Array.isArray(photo?.tags) ? photo.tags.slice(0, 8).map((tag) => String(tag).slice(0, 24)) : [],
-      })),
-    }));
+    let totalImageChars = 0;
+    const normalizedPages = pages.map((page, index) => {
+      const photos = (Array.isArray(page?.photos) ? page.photos : []).slice(0, 4).map((photo) => {
+        const rawDataUrl = typeof photo?.dataUrl === 'string' ? photo.dataUrl : '';
+        const dataUrl =
+          rawDataUrl &&
+          rawDataUrl.length <= MAX_THUMBNAIL_CHARS &&
+          /^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(rawDataUrl)
+            ? rawDataUrl
+            : '';
+        if (dataUrl) {
+          totalImageChars += dataUrl.length;
+        }
+        return {
+          name: typeof photo?.name === 'string' ? photo.name.slice(0, 80) : '',
+          description: typeof photo?.description === 'string' ? photo.description.slice(0, 300) : '',
+          tags: Array.isArray(photo?.tags) ? photo.tags.slice(0, 8).map((tag) => String(tag).slice(0, 24)) : [],
+          dataUrl,
+        };
+      });
+
+      return {
+        index,
+        label: typeof page?.label === 'string' ? page.label.slice(0, 60) : `Page ${index + 1}`,
+        templateLabel: typeof page?.templateLabel === 'string' ? page.templateLabel.slice(0, 40) : `Page ${index + 1}`,
+        slotCount: Number.isFinite(page?.slotCount) ? Math.max(1, Math.min(4, Math.round(page.slotCount))) : 1,
+        fields: (Array.isArray(page?.fields) ? page.fields : ['title']).filter((field) => field in COPY_FIELD_LIMITS),
+        photos,
+      };
+    });
+
+    if (totalImageChars > MAX_TOTAL_THUMBNAIL_CHARS) {
+      throw createBadRequest('The selected photo thumbnails are too large for one AI request.');
+    }
 
     const briefText = sanitizeText(brief, 'Brief', 2000, { allowEmpty: true });
+    const hasImages = normalizedPages.some((page) => page.photos.some((photo) => photo.dataUrl));
     const fieldGuide = normalizedPages
       .map(
         (page) =>
@@ -1624,35 +1685,72 @@ function recoverChatContent(raw) {
       )
       .join('\n');
 
-    const messages = [
-      {
-        role: 'system',
-        content:
-          '你是一位中文图片杂志编辑。请为已经排好版的页面撰写文案，让整本读起来像同一个作者写的。\n' +
-          '规则：\n' +
-          '1. 只依据给出的照片名称、描述和标签写作，不要编造照片里没有的人物姓名、地点、事件或年份。\n' +
-          '2. 每页的文字要自洽，但不要与其他页重复同样的句子或标题。\n' +
-          '3. 语气克制、具体、有画面感；避免“震撼”“绝美”“治愈”这类空泛形容词，不要用感叹号堆砌。\n' +
-          '4. 严格遵守每一页的字段和字数上限；字段未列出的，返回空字符串。\n' +
-          '5. 只输出 JSON，不要 Markdown，不要解释。格式：{"pages":[{"kicker":"","title":"","deck":"","body":"","caption":""}]}\n' +
-          '6. pages 数组的长度和顺序必须与输入完全一致。\n\n' +
-          `字段与上限：\n${fieldGuide}`,
-      },
-      {
-        role: 'user',
-        content: JSON.stringify(
+    const systemPrompt =
+      '你是一位中文图片杂志编辑，为已经排好版的页面撰写文案，让整本读起来像同一个作者写的。\n' +
+      '硬性要求：\n' +
+      '1. 每一句都必须落在照片里能看到的具体内容上：物体、人物、动作、材质、光线、颜色、天气、空间关系。\n' +
+      '2. 严禁描写排版、版式、模板、页数、照片数量、占位或编辑流程；不要出现“这一页”“本页”“这组”“这几张”“接下来”“先……再……”“最后”这类元叙述。你写的是照片，不是制作过程。\n' +
+      '3. 不要编造照片里没有的人名、地名、机构名、年份或事件；看不清就写可观察的细节。\n' +
+      '4. 语气克制、具体、有画面感；避免“震撼”“绝美”“治愈”这类空泛形容词，不要用感叹号堆砌。\n' +
+      '5. 各页之间不要重复同一句标题或同一段描述。\n' +
+      '6. 严格遵守每一页的字段和字数上限；字段未列出的，返回空字符串。\n' +
+      '7. 只输出 JSON，不要 Markdown，不要解释。格式：{"pages":[{"kicker":"","title":"","deck":"","body":"","caption":""}]}\n' +
+      '8. pages 数组的长度和顺序必须与输入完全一致。\n\n' +
+      `字段与上限：\n${fieldGuide}`;
+
+    const userContent = hasImages
+      ? [
           {
-            brief: briefText || '一本以照片为主的图片杂志。',
-            pages: normalizedPages.map((page) => ({
-              index: page.index,
-              template: page.templateLabel,
-              photos: page.photos,
-            })),
+            type: 'text',
+            text:
+              '下面是每一页的照片。文字标签给出照片名称、已有描述和标签，图片就是这张照片本身。' +
+              '以图片为事实来源；已有描述仅供参考，可能不准确。' +
+              (briefText ? `\n整本主题：${briefText}` : ''),
           },
-          null,
-          0,
-        ),
-      },
+          ...normalizedPages.flatMap((page) => [
+            {
+              type: 'text',
+              text: `第 ${page.index + 1} 页｜${page.templateLabel}｜${page.slotCount} 张｜字段：${page.fields.join('、')}`,
+            },
+            ...page.photos.flatMap((photo) => [
+              {
+                type: 'text',
+                text:
+                  `照片：${photo.name || '未命名'}` +
+                  (photo.description ? `｜描述：${photo.description}` : '') +
+                  (photo.tags.length ? `｜标签：${photo.tags.join('、')}` : ''),
+              },
+              ...(photo.dataUrl ? [{ type: 'image_url', image_url: { url: photo.dataUrl } }] : []),
+            ]),
+          ]),
+        ]
+      : [
+          {
+            type: 'text',
+            text:
+              '下面是每页照片的名称、描述和标签。描述来自此前的视觉分析，请只依据这些信息写作。\n' +
+              JSON.stringify(
+                {
+                  brief: briefText || '一本以照片为主的图片杂志。',
+                  pages: normalizedPages.map((page) => ({
+                    index: page.index,
+                    template: page.templateLabel,
+                    photos: page.photos.map((photo) => ({
+                      name: photo.name,
+                      description: photo.description,
+                      tags: photo.tags,
+                    })),
+                  })),
+                },
+                null,
+                0,
+              ),
+          },
+        ];
+
+    const messages = [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userContent },
     ];
 
     const providers = await selectProviders(config);
@@ -1667,7 +1765,29 @@ function recoverChatContent(raw) {
           timeoutMs: AI_COPY_TIMEOUT_MS,
           maxTokens: 6000,
         });
-        const copy = validatePageCopy(extractJson(result.content), normalizedPages);
+        let copy = validatePageCopy(extractJson(result.content), normalizedPages);
+
+        // Structured-output success is not enough: if the model talked about the
+        // layout, make it look at the photos again before giving up.
+        if (copyDescribesLayout(copy)) {
+          const corrected = await callProvider(
+            provider,
+            [
+              ...messages,
+              { role: 'assistant', content: result.content.slice(0, 4_000) },
+              {
+                role: 'user',
+                content:
+                  '你上一条回复写成了关于排版/页面的说明（出现“这一页”“排版”“几张照片”“接下来”等元叙述），与照片内容无关。' +
+                  '请重写：只写照片里能看到的具体事物与场景，不要提版式、页数、照片数量或制作过程。仍然只输出 JSON，页面数量与顺序保持不变。',
+              },
+            ],
+            { timeoutMs: AI_COPY_TIMEOUT_MS, maxTokens: 6000 },
+          );
+          const second = validatePageCopy(extractJson(corrected.content), normalizedPages);
+          copy = copyDescribesLayout(second) ? stripLayoutSentences(second) : second;
+        }
+
         await recordProviderStat(provider.id, { latencyMs: result.latencyMs, ok: true }).catch(() => null);
         await recordUsage(userId);
         return { pages: copy, providerName: provider.name };

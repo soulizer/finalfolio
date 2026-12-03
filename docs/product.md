@@ -142,7 +142,12 @@ Entry points are marked **Experimental / 实验功能**.
 - `POST /api/ai/copy` is the non-experimental companion used by the guided
   studio: it writes the copy for pages the user already laid out, one request per
   batch (or per page for "Rewrite"), grounded in each page's photos and the folio
-  brief, and clamped to the template's field limits.
+  brief, and clamped to the template's field limits. Each photo is sent with its
+  cached AI profile (or the thumbnail itself when no analysis exists), never as a
+  bare placeholder; the default folio subtitle and starter page titles are not
+  sent at all. Copy that talks about the layout ("这一页", "排版", "几张照片",
+  "接下来") is rejected: the model gets one correction round and any remaining
+  offending sentence is dropped instead of shipped.
 - Admin owns the provider pool, ordering, connection tests, default prompt,
   global switch, per-user total/daily limits and per-request photo cap.
 - Generation is a background job (`202` + `jobId`, polling) so long requests do

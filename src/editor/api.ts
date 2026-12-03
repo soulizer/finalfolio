@@ -1012,7 +1012,13 @@ export type PageCopyRequestPage = {
   templateLabel: string;
   slotCount: number;
   fields: PageCopyField[];
-  photos: Array<{ name: string; description: string; tags: string[] }>;
+  photos: Array<{
+    name: string;
+    description: string;
+    tags: string[];
+    /** Small JPEG data URL; only sent when there is no written analysis. */
+    dataUrl?: string;
+  }>;
 };
 
 export type PageCopyResult = Array<Partial<Record<PageCopyField, string>>>;

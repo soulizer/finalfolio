@@ -48,8 +48,17 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await studio.getByRole('button', { name: 'Continue' }).click();
 
   // One text card per page; AI copy fills the fields from the photo context.
+  type CopyRequest = {
+    brief?: string;
+    pages: Array<{
+      label?: string;
+      photos: Array<{ description?: string; tags?: string[]; dataUrl?: string }>;
+    }>;
+  };
+  let copyRequest: CopyRequest | null = null;
   await page.route('**/api/ai/copy', async (route) => {
-    const body = route.request().postDataJSON() as { pages: unknown[] };
+    copyRequest = route.request().postDataJSON() as CopyRequest;
+    const body = copyRequest;
     await route.fulfill({
       json: { pages: body.pages.map((_page, index) => ({ title: `AI title ${index + 1}`, deck: 'AI deck' })) },
     });
@@ -60,6 +69,22 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
 
   await studio.getByRole('button', { name: 'Write with AI' }).click();
   await expect(studio.locator('.guided-text-card').first().getByLabel('Title')).toHaveValue('AI title 1');
+
+  // The model must never receive placeholder copy or metadata about the layout:
+  // that is what made it write "先排三张，再谈它们是什么".
+  expect(copyRequest).not.toBeNull();
+  const request = copyRequest as unknown as CopyRequest;
+  expect(request.brief ?? '').not.toContain('Upload photographs');
+  expect(request.pages.every((page) => (page.label ?? '') === '')).toBeTruthy();
+  const grounded = request.pages.every((page) =>
+    page.photos.every(
+      (photo) =>
+        (photo.description ?? '').trim().length > 0 ||
+        (photo.tags ?? []).length > 0 ||
+        (photo.dataUrl ?? '').startsWith('data:image/'),
+    ),
+  );
+  expect(grounded).toBeTruthy();
 
   await studio.getByRole('button', { name: 'Finish and edit' }).click();
   await expect(studio).toHaveCount(0);

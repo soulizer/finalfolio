@@ -2428,6 +2428,12 @@ try {
     assert.match(marqueeGrid, /requestAnimationFrame/);
     assert.doesNotMatch(marqueeGrid, /setRect/);
     assert.match(serverAi, /generatePageCopy/);
+    // Copy must stay grounded in the photos instead of describing the layout.
+    assert.match(serverAi, /META_COPY_PATTERN/);
+    assert.match(serverAi, /你上一条回复写成了关于排版/);
+    assert.match(guidedStudio, /buildPhotoContext/);
+    assert.match(guidedStudio, /label: ''/);
+    assert.match(guidedStudio, /Upload photographs, shape the sequence page by page/);
     assert.match(serverApp, /\/api\/ai\/copy/);
     assert.match(security, /issueCaptcha/);
     assert.match(security, /consumeRateLimit/);
@@ -2875,6 +2881,99 @@ try {
     } finally {
       await new Promise((resolve) => server.close(resolve));
       await fs.rm(copyRoot, { recursive: true, force: true });
+    }
+  });
+
+  await runCheck('AI page copy stays grounded in the photos instead of describing the layout', async () => {
+    const aiRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'finalfolio-ai-copy-grounding-'));
+    const requests = [];
+    let alwaysMeta = false;
+    const fake = http.createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk) => {
+        body += chunk;
+      });
+      request.on('end', () => {
+        let parsed = null;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          parsed = null;
+        }
+        requests.push(parsed);
+        const meta = alwaysMeta || requests.length === 1;
+        const answer = meta
+          ? { pages: [{ title: '先排三张，再谈它们是什么' }] }
+          : { pages: [{ title: '潮水退去后的礁石' }] };
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }));
+      });
+    });
+    await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
+
+    const { createAiStore } = await import('../server/ai.js');
+    const aiStore = createAiStore({ dataRoot: aiRoot });
+    try {
+      await aiStore.updateConfig({
+        enabled: true,
+        providers: [
+          {
+            name: 'Mock vision',
+            model: 'mock-vision',
+            baseUrl: `http://127.0.0.1:${fake.address().port}`,
+            apiKey: 'test-key',
+            enabled: true,
+          },
+        ],
+      });
+
+      const result = await aiStore.generatePageCopy({
+        userId: 'user-copy-grounding',
+        brief: '',
+        pages: [
+          {
+            templateLabel: 'Cover',
+            slotCount: 1,
+            fields: ['title'],
+            photos: [{ name: 'reef.jpg', description: '', tags: [], dataUrl: 'data:image/png;base64,AAAA' }],
+          },
+        ],
+      });
+
+      // Meta copy is corrected once, then the grounded answer wins.
+      assert.equal(result.pages[0].title, '潮水退去后的礁石');
+      assert.equal(requests.length, 2, 'meta copy should trigger one correction round');
+
+      const firstMessages = requests[0]?.messages ?? [];
+      const system = firstMessages.find((message) => message.role === 'system')?.content ?? '';
+      assert.match(system, /严禁描写排版/);
+      const userParts = firstMessages.find((message) => message.role === 'user')?.content;
+      assert.ok(Array.isArray(userParts), 'the photo context should be sent as multimodal parts');
+      assert.ok(
+        userParts.some((part) => part.type === 'image_url'),
+        'a photo without analysis should be sent as an image',
+      );
+
+      // Still meta after the retry: drop the sentence instead of shipping it.
+      alwaysMeta = true;
+      requests.length = 0;
+      const stripped = await aiStore.generatePageCopy({
+        userId: 'user-copy-grounding',
+        brief: '',
+        pages: [
+          {
+            templateLabel: 'Cover',
+            slotCount: 1,
+            fields: ['title'],
+            photos: [{ name: 'reef.jpg', description: '礁石和退潮的水痕', tags: [] }],
+          },
+        ],
+      });
+      assert.equal(requests.length, 2);
+      assert.equal(stripped.pages[0].title, '');
+    } finally {
+      await new Promise((resolve) => fake.close(resolve));
+      await fs.rm(aiRoot, { recursive: true, force: true });
     }
   });
 

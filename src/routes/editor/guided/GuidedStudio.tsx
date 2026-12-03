@@ -9,6 +9,8 @@ import {
 } from '../../../editor/api';
 import { getAssetSource } from '../../../editor/assetResources';
 import { getTemplateLabel } from '../../../editor/demoData';
+import { assetCacheKey, readCachedProfile, readCachedThumbnail } from '../../../editor/aiCache';
+import { createThumbnail, loadImageElement } from '../../../editor/thumbnails';
 import {
   PAGE_BODY_LIMIT,
   PAGE_CAPTION_LIMIT,
@@ -491,25 +493,68 @@ export function GuidedStudio({
     );
   }
 
-  function buildCopyRequest(target: PageData[]): PageCopyRequestPage[] {
-    return target.map((page) => {
+  /**
+   * Gives the copy model something real to look at: the cached AI profile from
+   * background pre-analysis, the imported tags, or the photo itself. Sending
+   * only an empty label is what produced copy about the layout.
+   */
+  async function buildPhotoContext(asset: Asset, allowImage: boolean) {
+    const key = assetCacheKey(asset);
+    const [profile, cachedThumbnail] = await Promise.all([readCachedProfile(key), readCachedThumbnail(key)]);
+    const description = (asset.analysis?.description ?? '').trim() || profile?.description?.trim() || '';
+    const tags = asset.analysis?.tags?.length ? asset.analysis.tags : (profile?.tags ?? []);
+    let dataUrl = cachedThumbnail?.thumbnail ?? '';
+
+    if (!description && !dataUrl && allowImage) {
+      try {
+        const source = getAssetSource(asset, 'thumb') || getAssetSource(asset, 'preview') || asset.src;
+        if (source) {
+          const image = await loadImageElement(source, /^https?:\/\//i.test(source));
+          dataUrl = createThumbnail(image).thumbnail;
+        }
+      } catch {
+        // A tainted canvas or a slow image only costs the visual fallback.
+        dataUrl = '';
+      }
+    }
+
+    return {
+      name: asset.name,
+      description,
+      tags,
+      ...(dataUrl ? { dataUrl } : {}),
+    };
+  }
+
+  async function buildCopyRequest(target: PageData[]): Promise<PageCopyRequestPage[]> {
+    const requests: PageCopyRequestPage[] = [];
+    // Vision fallback is a safety net, not the norm: profiles cover most photos.
+    let imageBudget = 24;
+    for (const page of target) {
       const fields = copyFieldsForTemplate(page.template);
       const photoIds = Object.values(page.slots).filter((id): id is string => typeof id === 'string');
-      return {
-        label: page.title || getTemplateLabel(page.template),
+      const photos = [];
+      for (const id of photoIds) {
+        const asset = assetsById.get(id);
+        if (asset) {
+          const context = await buildPhotoContext(asset, imageBudget > 0);
+          if (context.dataUrl) {
+            imageBudget -= 1;
+          }
+          photos.push(context);
+        }
+      }
+      requests.push({
+        // The starter page title is layout advice ("Use a two-image page"),
+        // never content, so it must not reach the model.
+        label: '',
         templateLabel: getTemplateLabel(page.template),
         slotCount: Math.max(1, photoIds.length),
         fields,
-        photos: photoIds
-          .map((id) => assetsById.get(id))
-          .filter((asset): asset is Asset => Boolean(asset))
-          .map((asset) => ({
-            name: asset.name,
-            description: asset.analysis?.description ?? '',
-            tags: asset.analysis?.tags ?? [],
-          })),
-      };
-    });
+        photos,
+      });
+    }
+    return requests;
   }
 
   async function writeCopy(targetIds?: string[]) {
@@ -524,8 +569,15 @@ export function GuidedStudio({
     setCopyBusy(true);
     setError(null);
     try {
-      const brief = [projectTitle, projectSubtitle].filter(Boolean).join(' · ');
-      const result = await generatePageCopy(brief, buildCopyRequest(target));
+      // Placeholder copy describes the editing workflow, not the folio.
+      const briefParts = [
+        projectTitle.trim() === t('Untitled Project') ? '' : projectTitle.trim(),
+        projectSubtitle.trim() ===
+        t('Upload photographs, shape the sequence page by page, then print only the finished magazine pages.')
+          ? ''
+          : projectSubtitle.trim(),
+      ].filter(Boolean);
+      const result = await generatePageCopy(briefParts.join(' · '), await buildCopyRequest(target));
       applyCopyResult(result.pages, target, source);
       setNotice(t('Copy generated for %s pages.').replace('%s', String(target.length)));
     } catch (copyFailure) {
