@@ -11669,9 +11669,6 @@ html[lang='zh-CN'] body {
   letter-spacing: 0.04em;
 }
 
-.guided-section-field {
-  max-width: 320px;
-}
 
 /* Arranged pages: template thumbnail + the real photos on each page. */
 .guided-results {
@@ -11683,6 +11680,19 @@ html[lang='zh-CN'] body {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.5);
+}
+
+.guided-results__head {
+  display: grid;
+  gap: 8px;
+}
+
+.guided-results__section {
+  margin: 0;
+}
+
+.guided-results__section input {
+  min-height: var(--control-height-sm);
 }
 
 .guided-results__list {
@@ -11776,10 +11786,11 @@ html[lang='zh-CN'] body {
 }
 
 .guided-text-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-  align-content: start;
-  gap: 12px;
+  /* Masonry: each card keeps its own height instead of stretching to the
+     tallest card in a grid row. */
+  display: block;
+  column-width: 420px;
+  column-gap: 12px;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -11787,6 +11798,8 @@ html[lang='zh-CN'] body {
 .guided-text-card {
   display: grid;
   gap: 10px;
+  break-inside: avoid;
+  margin: 0 0 12px;
   padding: 12px;
   border: var(--field-border);
   border-radius: var(--radius-md);
@@ -11797,6 +11810,18 @@ html[lang='zh-CN'] body {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.guided-text-card__index {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: rgba(17, 17, 17, 0.06);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .guided-page-card__thumb {

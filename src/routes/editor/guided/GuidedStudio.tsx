@@ -470,17 +470,14 @@ export function GuidedStudio({
   }
 
   function renameSection(next: string) {
-    const previous = section.trim();
     setSection(next);
-    if (!previous) {
-      return;
-    }
+    const value = next.trim() || undefined;
+    // The field sits with the arranged pages, so it names what is on the shelf;
+    // later matches inherit it until it changes.
     setGroups((current) =>
       current.map((group) => ({
         ...group,
-        pages: group.pages.map((page) =>
-          page.section === previous ? { ...page, section: next.trim() || undefined } : page,
-        ),
+        pages: group.pages.map((page) => ({ ...page, section: value })),
       })),
     );
   }
@@ -975,27 +972,29 @@ export function GuidedStudio({
                     </div>
                   ) : null}
 
-                  <label className="field guided-section-field">
-                    <span>{t('Chapter name (optional)')}</span>
-                    <input
-                      value={section}
-                      maxLength={60}
-                      onChange={(event) => renameSection(event.target.value)}
-                      placeholder={t('For example: Coastline')}
-                    />
-                  </label>
                 </div>
               </section>
             </div>
 
             <aside className="guided-results" aria-label={t('Arranged pages')}>
-              <div className="guided-section-heading">
-                <div>
-                  <h2>{t('Arranged pages')}</h2>
-                  <p className="panel-note">
-                    {countLabel(pageCount, '1 page', '%s pages')} · {t('%s used').replace('%s', String(usedCount))}
-                  </p>
+              <div className="guided-results__head">
+                <div className="guided-section-heading">
+                  <div>
+                    <h2>{t('Arranged pages')}</h2>
+                    <p className="panel-note">
+                      {countLabel(pageCount, '1 page', '%s pages')} · {t('%s used').replace('%s', String(usedCount))}
+                    </p>
+                  </div>
                 </div>
+                <label className="field guided-results__section">
+                  <span>{t('Chapter name (optional)')}</span>
+                  <input
+                    value={section}
+                    maxLength={60}
+                    onChange={(event) => renameSection(event.target.value)}
+                    placeholder={t('For example: Coastline')}
+                  />
+                </label>
               </div>
 
               <div className="guided-results__list">
@@ -1094,11 +1093,12 @@ export function GuidedStudio({
               </button>
             </div>
             <div className="guided-text-list">
-              {(copyPages ?? []).map((page) => {
+              {(copyPages ?? []).map((page, index) => {
                 const fields = copyFieldsForTemplate(page.template);
                 return (
                   <article className="guided-text-card" key={page.id}>
                     <div className="guided-text-card__head">
+                      <span className="guided-text-card__index">{String(index + 1).padStart(2, '0')}</span>
                       <div className="guided-page-card__thumb">
                         <LayoutThumbnail templateId={page.template} />
                       </div>

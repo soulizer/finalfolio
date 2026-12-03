@@ -45,6 +45,10 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(studio.locator('.guided-result-card')).toHaveCount(2);
   await expect(studio.locator('.guided-result-card.is-cover')).toHaveCount(1);
 
+  // The chapter field lives on the arranged pages and labels them.
+  await studio.locator('.guided-results__section input').fill('Coastline');
+  await expect(studio.locator('.guided-result-card .panel-tag').first()).toHaveText('Coastline');
+
   await studio.getByRole('button', { name: 'Continue' }).click();
 
   // One text card per page; AI copy fills the fields from the photo context.
