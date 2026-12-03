@@ -218,6 +218,8 @@ export function GuidedStudio({
   const [arrangedPages, setArrangedPages] = useState<GuidedPageSpec[]>([]);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingPhotosId, setEditingPhotosId] = useState<string | null>(null);
+  const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null);
   const [photoDraft, setPhotoDraft] = useState<string[]>([]);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [usedOpen, setUsedOpen] = useState(false);
@@ -557,6 +559,27 @@ export function GuidedStudio({
         .replace('%s', String(unusedIds.length))
         .replace('%s', String(pages.length)),
     );
+  }
+
+  /** Drop reorders the shelf: the dragged page lands before/after the target. */
+  function dropArrangedPage(draggedId: string, targetId: string, after: boolean) {
+    if (draggedId === targetId) {
+      return;
+    }
+    setArrangedPages((current) => {
+      const dragged = current.find((page) => page.id === draggedId);
+      if (!dragged) {
+        return current;
+      }
+      const rest = current.filter((page) => page.id !== draggedId);
+      const targetIndex = rest.findIndex((page) => page.id === targetId);
+      if (targetIndex < 0) {
+        return current;
+      }
+      rest.splice(targetIndex + (after ? 1 : 0), 0, dragged);
+      const changed = rest.some((page, index) => page.id !== current[index]?.id);
+      return changed ? rest : current;
+    });
   }
 
   /** Reading order is export order, so a page can be nudged up or down. */
@@ -1369,7 +1392,9 @@ export function GuidedStudio({
                         title={t('Remove cover')}
                         onClick={removeCover}
                       >
-                        ×
+                        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+                        </svg>
                       </button>
                     </header>
                     <div className="guided-result-card__media">
@@ -1407,9 +1432,77 @@ export function GuidedStudio({
 
                 {arrangedPages.map((page, index) => {
                   const pageId = page.id ?? `page-${index}`;
+                  const dropState =
+                    dropTarget?.id === pageId
+                      ? dropTarget.after
+                        ? ' is-drop-after'
+                        : ' is-drop-before'
+                      : '';
                   return (
-                    <article className="guided-result-card" key={pageId}>
+                    <article
+                      className={`guided-result-card${draggedPageId === pageId ? ' is-dragging' : ''}${dropState}`}
+                      key={pageId}
+                      onDragOver={(event) => {
+                        if (!draggedPageId) {
+                          return;
+                        }
+                        event.preventDefault();
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const after = event.clientY > rect.top + rect.height / 2;
+                        if (dropTarget?.id !== pageId || dropTarget.after !== after) {
+                          setDropTarget({ id: pageId, after });
+                        }
+                      }}
+                      onDragLeave={() => {
+                        setDropTarget((current) => (current?.id === pageId ? null : current));
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const fromId = draggedPageId || event.dataTransfer.getData('text/plain');
+                        if (fromId && fromId !== pageId) {
+                          dropArrangedPage(fromId, pageId, dropTarget?.after ?? false);
+                        }
+                        setDraggedPageId(null);
+                        setDropTarget(null);
+                      }}
+                    >
                       <header className="guided-result-card__head">
+                        <span
+                          className="guided-drag-handle"
+                          draggable
+                          role="button"
+                          tabIndex={0}
+                          aria-label={t('Drag to reorder pages')}
+                          title={t('Drag to reorder pages')}
+                          onDragStart={(event) => {
+                            setDraggedPageId(pageId);
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData('text/plain', pageId);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedPageId(null);
+                            setDropTarget(null);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'ArrowUp' && (event.altKey || event.metaKey)) {
+                              event.preventDefault();
+                              moveArrangedPage(pageId, -1);
+                            }
+                            if (event.key === 'ArrowDown' && (event.altKey || event.metaKey)) {
+                              event.preventDefault();
+                              moveArrangedPage(pageId, 1);
+                            }
+                          }}
+                        >
+                          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                            <circle cx="6" cy="4" r="1" />
+                            <circle cx="10" cy="4" r="1" />
+                            <circle cx="6" cy="8" r="1" />
+                            <circle cx="10" cy="8" r="1" />
+                            <circle cx="6" cy="12" r="1" />
+                            <circle cx="10" cy="12" r="1" />
+                          </svg>
+                        </span>
                         <span className="guided-result-card__index">
                           {String(index + (coverIds.length ? 2 : 1)).padStart(2, '0')}
                         </span>
@@ -1425,7 +1518,9 @@ export function GuidedStudio({
                           disabled={index === 0}
                           onClick={() => moveArrangedPage(pageId, -1)}
                         >
-                          ↑
+                          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                            <path d="M4 10l4-4 4 4" />
+                          </svg>
                         </button>
                         <button
                           type="button"
@@ -1435,7 +1530,9 @@ export function GuidedStudio({
                           disabled={index === arrangedPages.length - 1}
                           onClick={() => moveArrangedPage(pageId, 1)}
                         >
-                          ↓
+                          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                            <path d="M4 6l4 4 4-4" />
+                          </svg>
                         </button>
                         <button
                           type="button"
@@ -1444,7 +1541,9 @@ export function GuidedStudio({
                           title={t('Remove from arranged pages')}
                           onClick={() => removeArrangedPage(pageId)}
                         >
-                          ×
+                          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+                          </svg>
                         </button>
                       </header>
                       <div className="guided-result-card__media">

@@ -1396,6 +1396,7 @@ try {
     const editorUseEditorUiState = await fs.readFile(path.join(rootDir, 'src/routes/editor/useEditorUiState.ts'), 'utf8');
     const editorContentSidebar = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorContentSidebar.tsx'), 'utf8');
     const editorOperationsSidebar = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorOperationsSidebar.tsx'), 'utf8');
+    const projectPrimaryPanel = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorProjectPrimaryPanel.tsx'), 'utf8');
     const editorExportCenter = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorExportCenter.tsx'), 'utf8');
     const editorShellStates = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorShellStates.tsx'), 'utf8');
     const accountConsoleHeader = await fs.readFile(path.join(rootDir, 'src/routes/account/AccountConsoleHeader.tsx'), 'utf8');
@@ -1781,7 +1782,9 @@ try {
     assert.match(editorPage, /layout-picker-dialog__footer/);
     assert.match(editorPage, /layoutDialogOpen/);
     assert.match(editorPage, /editor-stage__layout-chip/);
-    assert.match(editorPage, /editor-panel--share/);
+    assert.match(editorPage, /editor-project-share/);
+    assert.match(projectPrimaryPanel, /shareSlot/);
+    assert.match(projectPrimaryPanel, /guided-field__control/);
     assert.match(editorOperationsSidebar, /More project actions|share-more/);
     assert.match(editorPage, /Paper color/);
     assert.match(editorPage, /page-color-popover/);
@@ -1904,7 +1907,7 @@ try {
     assert.doesNotMatch(editorOperationsSidebar, /editor-project-url/);
     assert.match(editorOperationsSidebar, /editor-button-grid/);
     assert.match(editorPage, /Share project/);
-    assert.match(editorPage, /editor-panel--share/);
+    assert.match(editorPage, /editor-project-share/);
     assert.match(editorOperationsSidebar, /Save template/);
     assert.match(editorOperationsSidebar, /Folio details/);
     assert.match(editorOperationsSidebar, /Image corners/);

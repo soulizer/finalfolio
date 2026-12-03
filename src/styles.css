@@ -1779,9 +1779,43 @@ a:focus-visible {
 }
 
 .field {
+  /* Label inside the control box, shared with .guided-field: the caption sits
+     on the first line and the control itself is borderless inside the box. */
   display: grid;
-  gap: 8px;
+  gap: 2px;
   margin-top: 12px;
+  padding: 7px 10px 6px;
+  border-radius: var(--control-radius);
+  border: var(--field-border);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.field:focus-within {
+  border-color: rgba(17, 17, 17, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 0 0 3px rgba(17, 17, 17, 0.06);
+}
+
+.field > span {
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+
+/* Range rows keep their own bare control. */
+.field--range {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.field--range:focus-within {
+  box-shadow: none;
 }
 
 .field-note {
@@ -4002,7 +4036,9 @@ a:focus-visible {
 }
 
 .magazine-stack {
-  grid-template-rows: auto minmax(0, 1.15fr) minmax(0, 0.85fr);
+  /* A wide strip on top, then a tall frame beside the copy — the old 1.15/0.85
+     split left the second frame small and the page bottom-right empty. */
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.25fr);
 }
 
 .magazine-stack__hero {
@@ -4016,15 +4052,19 @@ a:focus-visible {
   min-height: 0;
 }
 
-/* Only the lower frame is offset: the note sits in the gap it leaves behind,
-   instead of shifting both frames for no reason. */
+/* The copy sits on the left and a tall portrait frame fills the right, so the
+   second frame is no longer the small one on the page. */
+.magazine-stack__alongside {
+  min-height: 0;
+}
+
 .magazine-stack__offset {
-  grid-column: 1 / 8;
+  grid-column: 6 / 13;
   min-height: 0;
 }
 
 .magazine-stack__aside {
-  grid-column: 8 / 13;
+  grid-column: 1 / 6;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -8260,7 +8300,7 @@ html[lang='zh-CN'] .admin-stat-card strong {
 }
 
 .layout-thumb--stack .layout-thumb__inner {
-  grid-template-rows: auto minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.25fr);
 }
 
 .layout-thumb--contact .layout-thumb__inner {
@@ -8443,6 +8483,11 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .layout-thumb__row--split {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: stretch;
+}
+
+.layout-thumb__row--stack {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   align-items: stretch;
 }
 
@@ -12229,15 +12274,17 @@ html[lang='zh-CN'] body {
 
 .guided-combos {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 8px;
 }
 
 .guided-combo {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
   border: var(--field-border);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.72);
@@ -12266,9 +12313,9 @@ html[lang='zh-CN'] body {
 }
 
 .guided-combo__meta {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   color: var(--muted);
   font-size: 0.74rem;
 }
@@ -12308,8 +12355,61 @@ html[lang='zh-CN'] body {
   background: rgba(255, 255, 255, 0.72);
 }
 
+.guided-result-card {
+  position: relative;
+}
+
 .guided-result-card.is-cover {
   border-color: rgba(17, 17, 17, 0.3);
+}
+
+.guided-drag-handle {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  margin-left: -2px;
+  border-radius: var(--radius-xs);
+  color: rgba(17, 17, 17, 0.34);
+  cursor: grab;
+}
+
+.guided-drag-handle:hover {
+  color: var(--ink);
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.guided-drag-handle:active {
+  cursor: grabbing;
+}
+
+.guided-drag-handle svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.guided-result-card.is-dragging {
+  opacity: 0.45;
+}
+
+.guided-result-card.is-drop-before::before,
+.guided-result-card.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.guided-result-card.is-drop-before::before {
+  top: -5px;
+}
+
+.guided-result-card.is-drop-after::after {
+  bottom: -5px;
 }
 
 .guided-result-card__head {
@@ -12330,6 +12430,16 @@ html[lang='zh-CN'] body {
 
 /* Square icon button: a text button with padding turned the × into a
    rectangle. */
+.guided-icon-button svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .guided-icon-button {
   display: grid;
   place-items: center;
@@ -12982,8 +13092,33 @@ html[lang='zh-CN'] body {
   margin-left: auto;
 }
 
-/* Share lives with the project, not in the operations column. */
-.editor-panel--share .field {
+/* Start → keep → share: one project card, three clear groups. */
+.editor-project-start {
+  margin-top: 10px;
+}
+
+.editor-project-share {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.editor-project-share__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.editor-project-share__head .panel-tag {
+  margin-left: auto;
+}
+
+.editor-project-share .field {
   margin-top: 0;
 }
 
@@ -13087,4 +13222,49 @@ html[lang='zh-CN'] body {
     top: 10px;
     right: 10px;
   }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Inset fields: the .field container draws the box (label on top), so the
+   control inside stays bare. Declared last so it wins over the older base
+   control rules and the native-select arrow rule.
+   --------------------------------------------------------------------------- */
+.field > input,
+.field > select,
+.field > textarea {
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.92rem;
+}
+
+.field > textarea {
+  min-height: 52px;
+  padding: 0;
+  line-height: 1.5;
+}
+
+.field > select:not([multiple]) {
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%235f5a52' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 2px center;
+  background-size: 12px 12px;
+}
+
+/* The compact typography rows keep label-left, control-right inside the box. */
+.editor-font-fields .field {
+  gap: 8px;
+  align-items: center;
+}
+
+.editor-font-fields .field > select {
+  min-height: 24px;
+  height: auto;
+  padding-right: 26px;
 }

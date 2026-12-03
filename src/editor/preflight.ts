@@ -15,7 +15,7 @@ const builtInSlotAreaRatio: Record<string, Record<string, number>> = {
   triptych: { a: 0.15, b: 0.15, c: 0.15 },
   band: { hero: 0.34, left: 0.13, right: 0.13 },
   plate: { hero: 0.62 },
-  stack: { a: 0.37, b: 0.16 },
+  stack: { a: 0.29, b: 0.21 },
   feature: { lead: 0.3, left: 0.14, right: 0.14 },
   contact: { a: 0.12, b: 0.195, c: 0.195, d: 0.12 },
   strip: { lead: 0.22, a: 0.055, b: 0.055, c: 0.055 },

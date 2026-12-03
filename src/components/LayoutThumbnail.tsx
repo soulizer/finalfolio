@@ -194,12 +194,12 @@ export function LayoutThumbnail({
                 <span className="layout-thumb__line layout-thumb__line--title" />
               </div>
               <ImageBlock />
-              <div className="layout-thumb__row layout-thumb__row--split">
-                <ImageBlock />
+              <div className="layout-thumb__row layout-thumb__row--stack">
                 <div className="layout-thumb__stack layout-thumb__stack--tight">
                   <TextLines count={2} />
                   <TextLines count={1} short />
                 </div>
+                <ImageBlock />
               </div>
             </>
           ) : null}

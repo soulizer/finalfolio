@@ -434,7 +434,7 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     label: 'Stack',
     summary: 'Two wide frames',
     useCase: 'Vertical pair',
-    description: 'Two wide frames stacked down the page with a slim header and caption band.',
+    description: 'A wide frame on top, then a tall portrait frame beside the copy below.',
     slots: ['a', 'b'],
   },
   feature: {

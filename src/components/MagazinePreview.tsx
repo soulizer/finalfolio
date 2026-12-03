@@ -889,12 +889,12 @@ export function MagazinePreview({
           </div>
           <div className="magazine-stack__hero">{renderSlot('a', { hintLabel: t('Top frame') })}</div>
           <div className="magazine-stack__lower">
-            <div className="magazine-stack__offset">{renderSlot('b', { hintLabel: t('Bottom frame') })}</div>
             <div className="magazine-stack__aside">
               {hasDeck ? <p className="magazine-stack__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
               {hasBody ? <p className="magazine-stack__body magazine-text magazine-text--body">{renderText('body')}</p> : null}
               {hasCaption ? <footer className="magazine-text magazine-text--caption">{renderText('caption')}</footer> : null}
             </div>
+            <div className="magazine-stack__offset">{renderSlot('b', { hintLabel: t('Bottom frame') })}</div>
           </div>
         </div>
       ) : null}

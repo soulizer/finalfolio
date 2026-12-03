@@ -222,7 +222,7 @@ const TEMPLATE_SLOT_ORIENTATION: Record<TemplateId, PhotoOrientation[]> = {
   diptych: ['portrait', 'portrait'],
   contrast: ['landscape', 'portrait'],
   panorama: ['landscape', 'landscape'],
-  stack: ['landscape', 'landscape'],
+  stack: ['landscape', 'portrait'],
   mosaic: ['portrait', 'square', 'square'],
   triptych: ['portrait', 'portrait', 'portrait'],
   band: ['landscape', 'square', 'square'],

@@ -361,8 +361,8 @@ test('editor controls share one dense control height', async ({ page }) => {
     );
   expect([...new Set(heights)]).toEqual([36]);
 
-  // Fields inside the dense sidebar resolve to the same tier as its buttons,
-  // because the sidebar re-scopes --control-height instead of re-declaring it.
+  // Fields are inset now: the label owns the box and the control inside it is
+  // one shared 24px row.
   const fieldHeights = await page
     .locator('.editor-sidebar .field input, .editor-sidebar .field select')
     .evaluateAll((elements) =>
@@ -371,7 +371,7 @@ test('editor controls share one dense control height', async ({ page }) => {
         .map((element) => Math.round(element.getBoundingClientRect().height)),
     );
   expect(fieldHeights.length).toBeGreaterThan(0);
-  expect([...new Set(fieldHeights)]).toEqual([36]);
+  expect([...new Set(fieldHeights)]).toEqual([24]);
 
   // Panel chevrons are the one icon tier: 24px everywhere.
   const toggleHeights = await page.locator('.editor-panel__toggle').evaluateAll((elements) =>
@@ -381,11 +381,9 @@ test('editor controls share one dense control height', async ({ page }) => {
   );
   expect([...new Set(toggleHeights)]).toEqual([24]);
 
-  // Every single-line field in the editor shares one outline token.
+  // The inset field box owns the outline; every field shares one token.
   const borders = await page
-    .locator(
-      ".editor-shell input:not([type='checkbox']):not([type='range']):not([type='file']):not([type='color']), .editor-shell select",
-    )
+    .locator('.editor-shell .field:not(.field--range), .editor-shell .guided-field')
     .evaluateAll((elements) =>
       elements
         .filter((element) => element.offsetParent !== null)

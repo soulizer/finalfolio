@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { PROJECT_TITLE_LIMIT } from '../../editor/limits';
 import { PanelCollapseToggle } from '../../ui/PanelCollapseToggle';
@@ -15,6 +16,8 @@ type EditorProjectPrimaryPanelProps = {
   onOpenGuidedStudio: () => void;
   onOpenAiArrange: () => void;
   onOpenTemplatePacks: () => void;
+  /** Share controls render inside the same card, under the project actions. */
+  shareSlot?: ReactNode;
 };
 
 /**
@@ -34,6 +37,7 @@ export function EditorProjectPrimaryPanel({
   onOpenGuidedStudio,
   onOpenAiArrange,
   onOpenTemplatePacks,
+  shareSlot,
 }: EditorProjectPrimaryPanelProps) {
   const t = useT();
 
@@ -44,24 +48,19 @@ export function EditorProjectPrimaryPanel({
         <span className="panel-tag">{modeTag}</span>
         <PanelCollapseToggle />
       </div>
-      <label className="field">
-        <span>{t('Title')}</span>
+      <label className="guided-field">
+        <span className="guided-field__meta">
+          <span className="guided-field__label">{t('Title')}</span>
+        </span>
         <input
+          className="guided-field__control"
           maxLength={PROJECT_TITLE_LIMIT}
           value={title}
           onChange={(event) => onTitleChange(event.target.value)}
         />
       </label>
-      <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Save and start')}>
-        <button type="button" className="button button--primary button--small" disabled={saveDisabled} onClick={onSaveProject}>
-          {saveActionLabel}
-        </button>
-        <button type="button" className="button button--ghost button--small" disabled={newDraftDisabled} onClick={onStartNewDraft}>
-          {t('New draft')}
-        </button>
-      </div>
-      <div className="editor-button-grid editor-button-grid--single" role="group" aria-label={t('Start a folio')}>
-        <button type="button" className="button button--ghost button--small" onClick={onOpenGuidedStudio}>
+      <div className="editor-button-grid editor-button-grid--single editor-project-start" role="group" aria-label={t('Start a folio')}>
+        <button type="button" className="button button--primary button--small" onClick={onOpenGuidedStudio}>
           {t('Start from photos')}
         </button>
         <button
@@ -78,6 +77,15 @@ export function EditorProjectPrimaryPanel({
       <p className="panel-note editor-project-action__hint">
         <ExperimentalBadge /> {t('Choose photos and let AI build a complete layout.')}
       </p>
+      <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Save and start')}>
+        <button type="button" className="button button--ghost button--small" disabled={saveDisabled} onClick={onSaveProject}>
+          {saveActionLabel}
+        </button>
+        <button type="button" className="button button--ghost button--small" disabled={newDraftDisabled} onClick={onStartNewDraft}>
+          {t('New draft')}
+        </button>
+      </div>
+      {shareSlot ? <div className="editor-project-share">{shareSlot}</div> : null}
     </section>
   );
 }

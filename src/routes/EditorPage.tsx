@@ -1693,6 +1693,88 @@ export function EditorPage() {
     );
   };
 
+  const sharePanelBody = (
+    <>
+      <div className="editor-project-share__head">
+        <span className="editor-project-share__label">{t('Share project')}</span>
+        <span className="panel-tag">
+          {!projectRecord ? t('Save first') : projectRecord.share.enabled ? t('Live') : t('Off')}
+        </span>
+      </div>
+            {!projectRecord || !projectRecord.share.enabled ? (
+              <p className="panel-note">
+                {!projectRecord
+                  ? t('Save to create a link.')
+                  : legacyProjectReadOnly
+                    ? t('Duplicate to enable sharing.')
+                    : t('Enable sharing to publish a read-only viewer.')}
+              </p>
+            ) : null}
+            {projectRecord?.share.enabled ? (
+              <label className="field">
+                <span>{t('Share link')}</span>
+                <input readOnly value={publicShareUrl} />
+              </label>
+            ) : null}
+            {projectRecord?.share.enabled ? (
+              <div className="share-actions">
+                <button
+                  type="button"
+                  className="button button--primary button--small"
+                  disabled={shareBusy}
+                  onClick={() => void handleCopyPublicShareLink()}
+                >
+                  {publicShareCopyLabel}
+                </button>
+                <details className="share-more">
+                  <summary className="button button--ghost button--small" aria-label={t('More share actions')} title={t('More share actions')}>
+                    …
+                  </summary>
+                  <div className="share-more__menu" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={shareBusy}
+                      onClick={() => {
+                        if (projectRecord?.share.path) {
+                          navigate(projectRecord.share.path);
+                        }
+                      }}
+                    >
+                      {t('Open shared')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={shareBusy || legacyProjectReadOnly}
+                      onClick={() => void handleEnableProjectShare({ rotate: true })}
+                    >
+                      {shareBusy ? t('Updating…') : t('Regenerate')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={shareBusy || legacyProjectReadOnly}
+                      onClick={() => void handleDisableProjectShare()}
+                    >
+                      {shareBusy ? t('Updating…') : t('Disable')}
+                    </button>
+                  </div>
+                </details>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                disabled={shareBusy || legacyProjectReadOnly}
+                onClick={() => void handleEnableProjectShare()}
+              >
+                {shareBusy ? t('Sharing…') : t('Share project')}
+              </button>
+            )}
+    </>
+  );
+
   const layoutPickerActions = (
                 <div className="layout-selection-actions">
                   <div className="layout-selection-actions__label-row">
@@ -1887,87 +1969,8 @@ export function EditorPage() {
             onOpenGuidedStudio={openGuidedStudio}
             onOpenAiArrange={openAiDialog}
             onOpenTemplatePacks={() => setTemplatePacksOpen(true)}
+            shareSlot={sharePanelBody}
           />
-          <section className="editor-panel editor-panel--share">
-            <div className="editor-panel__toolbar">
-              <span className="editor-panel__label">{t('Share project')}</span>
-              <span className="panel-tag">
-                {!projectRecord ? t('Save first') : projectRecord.share.enabled ? t('Live') : t('Off')}
-              </span>
-              <PanelCollapseToggle />
-            </div>
-            {!projectRecord || !projectRecord.share.enabled ? (
-              <p className="panel-note">
-                {!projectRecord
-                  ? t('Save to create a link.')
-                  : legacyProjectReadOnly
-                    ? t('Duplicate to enable sharing.')
-                    : t('Enable sharing to publish a read-only viewer.')}
-              </p>
-            ) : null}
-            {projectRecord?.share.enabled ? (
-              <label className="field">
-                <span>{t('Share link')}</span>
-                <input readOnly value={publicShareUrl} />
-              </label>
-            ) : null}
-            {projectRecord?.share.enabled ? (
-              <div className="share-actions">
-                <button
-                  type="button"
-                  className="button button--primary button--small"
-                  disabled={shareBusy}
-                  onClick={() => void handleCopyPublicShareLink()}
-                >
-                  {publicShareCopyLabel}
-                </button>
-                <details className="share-more">
-                  <summary className="button button--ghost button--small" aria-label={t('More share actions')} title={t('More share actions')}>
-                    …
-                  </summary>
-                  <div className="share-more__menu" role="menu">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={shareBusy}
-                      onClick={() => {
-                        if (projectRecord?.share.path) {
-                          navigate(projectRecord.share.path);
-                        }
-                      }}
-                    >
-                      {t('Open shared')}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={shareBusy || legacyProjectReadOnly}
-                      onClick={() => void handleEnableProjectShare({ rotate: true })}
-                    >
-                      {shareBusy ? t('Updating…') : t('Regenerate')}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={shareBusy || legacyProjectReadOnly}
-                      onClick={() => void handleDisableProjectShare()}
-                    >
-                      {shareBusy ? t('Updating…') : t('Disable')}
-                    </button>
-                  </div>
-                </details>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="button button--primary button--small"
-                disabled={shareBusy || legacyProjectReadOnly}
-                onClick={() => void handleEnableProjectShare()}
-              >
-                {shareBusy ? t('Sharing…') : t('Share project')}
-              </button>
-            )}
-          </section>
           <section className="page-strip-panel">
             <div className="editor-panel__toolbar">
               <span className="editor-panel__label">{t('Sequence')}</span>
