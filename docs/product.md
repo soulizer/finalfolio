@@ -57,39 +57,38 @@ per file.
 ### Guided studio (photo-first entry)
 
 A brand-new `/editor` draft opens on the guided studio instead of the preset
-six-page skeleton. It is a three-step workspace: **Photos → Layout → Copy**,
-sharing the dialog shell, the photo grid and the layout thumbnails with the rest
-of the editor.
+six-page skeleton. It is a **full-screen workspace**, not a modal: the photo
+wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
 
 - **Photos**: upload, URL import, UnAlbum, or pick from the library. UnAlbum
-  photos are copied into the library first and show an importing state; they
-  take part in Shift/Ctrl/rubber-band selection like any stored photo. A
-  selected photo carries a **Set as cover** control, so the cover is chosen
-  where the photos are; if none is marked, the first photo opens the folio.
-  There is no separate cover step.
-- **Layout**: a fixed, scrollable photo window (file-manager behaviour: plain
-  click replaces the selection, Ctrl/Cmd toggles, Shift selects a range,
-  `Ctrl/Cmd+A` selects all, `Esc` clears). Selecting N photos shows the
-  containers that hold exactly N; selections above four become combination
-  cards that render the pages side by side inside one box. Choosing one moves
-  the matched photos + template onto the **shelf** on the right, in reading
-  order, and starts a new round.
-- Photos used at least once collapse into "Used photos", which can be expanded
-  and reused; unused photos do not block "Continue", and the footer says how
-  many are left. "Arrange the rest" fills everything with the fewest pages.
-  Chapters are an optional label stored as `page.section`.
-- **Copy**: every page lists only the fields its template renders, with the
-  field length budget shown. "Write with AI" (or per-page "Rewrite") calls
-  `POST /api/ai/copy`, which grounds the text in the page's photos and the folio
-  brief; the user can edit anything before finishing.
-- Finishing replaces the project pages with the guided ones; "Start from a
-  template" closes the studio and remembers that choice for the browser
-  (`finalfolio-editor-entry=classic`). The left rail keeps a "Start from photos"
-  button for returning to it.
+  photos are copied into the library first and show an importing state. A click
+  selects a photo, a second click removes it (no modifier needed); Shift selects
+  a range and the rubber band works too. A selected photo carries a **Set as
+  cover** control; if none is marked, the first photo opens the folio. There is
+  no separate cover step.
+- **Layout**: a photo window that fills the left two thirds, the matching
+  containers underneath, and **Arranged pages** on the right. Selecting N photos
+  shows the containers that hold exactly N; selections above four become
+  combination cards whose pages render side by side in one box. Choosing one
+  moves the photos + template to Arranged pages, in reading order, with the
+  template schematic *and* the real photo thumbnails, and starts a new round.
+  Used photos collapse into "Used photos" and can be expanded for reuse; unused
+  photos do not block Continue, and the footer says how many are left.
+  "Arrange the rest" fills everything with the fewest pages. Chapters are an
+  optional label stored as `page.section`.
+- **Copy**: every page shows its photos and only the fields its template
+  renders, with the field length budget. "Write with AI" (or per-page "Rewrite")
+  calls `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
+  everything stays editable before finishing.
+- Finishing replaces the project pages, merges newly created assets, and resets
+  the studio. "Start from a template" remembers `finalfolio-editor-entry=classic`
+  for the browser; the left rail keeps a "Start from photos" button.
 
 Layout matching is O(n): `suggestCombinations` builds a few greedy/balanced
 page splits instead of enumerating every composition, so a 24-photo selection
-answers instantly.
+answers instantly. Rubber-band selection measures the tiles once per drag and
+paints the rectangle from a ref inside `requestAnimationFrame`, so dragging
+never re-renders the photo grid.
 
 The classic editor also filters layouts by photo count, so the same
 "how many photos does this page hold" logic is available without the studio.

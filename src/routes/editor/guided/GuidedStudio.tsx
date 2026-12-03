@@ -19,11 +19,9 @@ import {
 import { LayoutThumbnail } from '../../../components/LayoutThumbnail';
 import { PhotoThumb } from '../../../ui/PhotoThumb';
 import { MarqueeGrid } from '../../../ui/MarqueeGrid';
-import { useModalFocus } from '../../../ui/useModalFocus';
 import { countLabel, useT } from '../../../i18n';
 import {
   GUIDED_STEPS,
-  bestTemplateFor,
   buildGuidedPages,
   chunkAssets,
   coverTemplateFor,
@@ -107,6 +105,18 @@ function PhotoTile({ asset, selected, onToggle, disabled, used }: PhotoTileProps
   );
 }
 
+function ResultPhoto({ asset }: { asset: Asset | undefined }) {
+  if (!asset) {
+    return null;
+  }
+
+  return (
+    <span className="guided-result-photo" title={asset.name}>
+      <img src={getAssetSource(asset, 'thumb')} alt="" loading="lazy" />
+    </span>
+  );
+}
+
 function makeGroupId() {
   return `guided-${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -130,9 +140,7 @@ export function GuidedStudio({
   onUseTemplates,
 }: GuidedStudioProps) {
   const t = useT();
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  useModalFocus(dialogRef, { active: open });
 
   const [step, setStep] = useState<GuidedStep>('photos');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -216,7 +224,7 @@ export function GuidedStudio({
   const canContinue =
     !busy &&
     pendingImports === 0 &&
-    (step === 'photos' ? selectedIds.length > 0 : pageCount > 0);
+    (step === 'photos' ? selectedIds.length > 0 : step === 'layout' ? pageCount > 0 : Boolean(copyPages?.length));
 
   const rememberAssets = useCallback((incoming: Asset[]) => {
     if (!incoming.length) {
@@ -373,8 +381,8 @@ export function GuidedStudio({
     });
   }
 
-  /** File-manager semantics in the photo window: plain replaces, Ctrl toggles, Shift ranges. */
-  function pickPhoto(assetId: string, event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
+  /** Plain click toggles, Shift selects a range. No modifier is needed for multi-select. */
+  function pickPhoto(assetId: string, event: { shiftKey: boolean }) {
     if (event.shiftKey) {
       const anchor = pickedAnchorRef.current;
       const from = anchor ? visiblePoolIds.indexOf(anchor) : -1;
@@ -390,13 +398,9 @@ export function GuidedStudio({
     }
 
     pickedAnchorRef.current = assetId;
-    if (event.ctrlKey || event.metaKey) {
-      setPickedIds((current) =>
-        current.includes(assetId) ? current.filter((id) => id !== assetId) : [...current, assetId],
-      );
-      return;
-    }
-    setPickedIds((current) => (current.length === 1 && current[0] === assetId ? [] : [assetId]));
+    setPickedIds((current) =>
+      current.includes(assetId) ? current.filter((id) => id !== assetId) : [...current, assetId],
+    );
   }
 
   function matchTemplate(template: TemplateId) {
@@ -566,6 +570,19 @@ export function GuidedStudio({
     setStep(next);
   }
 
+  function resetStudio() {
+    setStep('photos');
+    setSelectedIds([]);
+    setCoverIds([]);
+    setGroups([]);
+    setPickedIds([]);
+    setUsedOpen(false);
+    setSection('');
+    setCopyPages(null);
+    setError(null);
+    setNotice(null);
+  }
+
   function finish() {
     const finalPages = copyPages ?? buildGuidedPages(plan, { createPageId, theme });
     if (!finalPages.length) {
@@ -579,110 +596,105 @@ export function GuidedStudio({
     );
     const usedAssets = Array.from(assetsById.values()).filter((asset) => usedIdsInPages.has(asset.id));
     onApply(finalPages, usedAssets);
+    resetStudio();
   }
 
   if (!open) {
     return null;
   }
 
+  const stepCounts: Record<GuidedStep, number> = {
+    photos: selectedIds.length,
+    layout: pageCount,
+    copy: copyPages?.length ?? 0,
+  };
+
   return (
-    <div
-      className="ai-dialog-overlay"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && canLeave) {
-          onClose();
-        }
-      }}
-    >
-      <div className="ai-dialog guided-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="guided-title">
-        <header className="ai-dialog__header">
-          <div>
-            <p className="eyebrow">{t('Guided folio')}</p>
-            <h2 id="guided-title">{t('Build a folio from your photos')}</h2>
-            <p className="panel-note">{t('Pick photos, match them to layouts, then write the copy.')}</p>
-          </div>
-          <div className="guided-header-actions">
-            <button type="button" className="button button--ghost button--small" disabled={!canLeave} onClick={onUseTemplates}>
-              {t('Start from a template')}
-            </button>
-            <button type="button" className="button button--ghost button--small" disabled={!canLeave} onClick={onClose}>
-              {t('Close')}
-            </button>
-          </div>
-        </header>
-
-        <div className="guided-steps">
-          <div className="segmented-control segmented-control--steps" role="tablist" aria-label={t('Guided steps')}>
-            {GUIDED_STEPS.map((entry, index) => (
-              <button
-                key={entry}
-                type="button"
-                role="tab"
-                aria-selected={step === entry}
-                className={step === entry ? 'is-active' : ''}
-                disabled={!canLeave || index > stepIndex}
-                onClick={() => (index < stepIndex ? setStep(entry) : undefined)}
-              >
-                <span className="guided-step__index">{index + 1}</span>
-                {t(STEP_LABELS[entry])}
-              </button>
-            ))}
-          </div>
+    <div className="guided-screen" role="region" aria-label={t('Guided folio')}>
+      <header className="guided-screen__header">
+        <div className="guided-screen__intro">
+          <p className="eyebrow">{t('Guided folio')}</p>
+          <h1>{t('Build a folio from your photos')}</h1>
         </div>
+        <div className="segmented-control segmented-control--steps" role="tablist" aria-label={t('Guided steps')}>
+          {GUIDED_STEPS.map((entry, index) => (
+            <button
+              key={entry}
+              type="button"
+              role="tab"
+              aria-selected={step === entry}
+              className={step === entry ? 'is-active' : ''}
+              disabled={!canLeave || index > stepIndex}
+              onClick={() => (index < stepIndex ? setStep(entry) : undefined)}
+            >
+              <span className="guided-step__index">{index + 1}</span>
+              <span className="guided-step__label">{t(STEP_LABELS[entry])}</span>
+              {stepCounts[entry] ? <span className="guided-step__count">{stepCounts[entry]}</span> : null}
+            </button>
+          ))}
+        </div>
+        <div className="guided-screen__actions">
+          <button type="button" className="button button--ghost button--small" disabled={!canLeave} onClick={onUseTemplates}>
+            {t('Start from a template')}
+          </button>
+          <button type="button" className="button button--ghost button--small" disabled={!canLeave} onClick={onClose}>
+            {t('Exit')}
+          </button>
+        </div>
+      </header>
 
-        <div className="guided-body">
-          {step === 'photos' ? (
-            <div className="guided-column">
-              <div className="guided-source-row">
-                <div className="ai-photo-actions">
-                  <span className="panel-tag">
-                    {countLabel(selectedIds.length, '1 photo', '%s photos')}
-                  </span>
-                  <button type="button" className="button button--ghost button--small" onClick={() => fileInputRef.current?.click()} disabled={busy}>
-                    {busy ? t('Uploading…') : t('Upload from device')}
-                  </button>
-                  <button type="button" className="button button--ghost button--small" onClick={() => setUrlOpen((current) => !current)}>
-                    {t('Import from URL')}
-                  </button>
-                </div>
-                <p className="panel-note guided-cover-hint">
-                  {coverIds.length
-                    ? t('Cover set: %s').replace('%s', coverIds.map((id) => assetsById.get(id)?.name ?? '').join(' · '))
-                    : t('Tap “Set as cover” on a selected photo. If you skip it, the first photo opens the folio.')}
-                </p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                  multiple
-                  hidden
-                  aria-label={t('Upload photo')}
-                  onChange={(event) => {
-                    const input = event.currentTarget;
-                    const files = Array.from(input.files ?? []);
-                    input.value = '';
-                    void handleUpload(files);
-                  }}
-                />
+      <div className="guided-screen__body">
+        {step === 'photos' ? (
+          <div className="guided-photos">
+            <div className="guided-photos__toolbar">
+              <div className="ai-photo-actions">
+                <span className="panel-tag">{countLabel(selectedIds.length, '1 photo', '%s photos')}</span>
+                <button type="button" className="button button--ghost button--small" onClick={() => fileInputRef.current?.click()} disabled={busy}>
+                  {busy ? t('Uploading…') : t('Upload from device')}
+                </button>
+                <button type="button" className="button button--ghost button--small" onClick={() => setUrlOpen((current) => !current)}>
+                  {t('Import from URL')}
+                </button>
               </div>
+              <p className="panel-note guided-cover-hint">
+                {coverIds.length
+                  ? t('Cover set: %s').replace('%s', coverIds.map((id) => assetsById.get(id)?.name ?? '').join(' · '))
+                  : t('Click a photo to select it, click again to remove it. Use “Set as cover” on one of them; if you skip it, the first photo opens the folio.')}
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                multiple
+                hidden
+                aria-label={t('Upload photo')}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  const files = Array.from(input.files ?? []);
+                  input.value = '';
+                  void handleUpload(files);
+                }}
+              />
+            </div>
 
-              {urlOpen ? (
-                <div className="guided-url-row">
-                  <label className="field">
-                    <span>{t('Image URL')}</span>
-                    <input
-                      value={urlValue}
-                      onChange={(event) => setUrlValue(event.target.value)}
-                      placeholder="https://example.com/photo.jpg"
-                      disabled={busy}
-                    />
-                  </label>
-                  <button type="button" className="button button--primary button--small" disabled={!urlValue.trim() || busy} onClick={() => void handleUrlImport()}>
-                    {busy ? t('Importing…') : t('Import URL')}
-                  </button>
-                </div>
-              ) : null}
+            {urlOpen ? (
+              <div className="guided-url-row">
+                <label className="field">
+                  <span>{t('Image URL')}</span>
+                  <input
+                    value={urlValue}
+                    onChange={(event) => setUrlValue(event.target.value)}
+                    placeholder="https://example.com/photo.jpg"
+                    disabled={busy}
+                  />
+                </label>
+                <button type="button" className="button button--primary button--small" disabled={!urlValue.trim() || busy} onClick={() => void handleUrlImport()}>
+                  {busy ? t('Importing…') : t('Import URL')}
+                </button>
+              </div>
+            ) : null}
 
+            <div className="guided-photos__scroll">
               {poolItems.length ? (
                 <MarqueeGrid
                   className="ai-library-grid guided-photo-grid"
@@ -745,134 +757,140 @@ export function GuidedStudio({
                   <p className="panel-note">{t('Upload from this device, import a URL, or connect UnAlbum to start.')}</p>
                 </div>
               )}
-
-              {unalbumHasMore ? (
-                <button
-                  type="button"
-                  className="button button--ghost button--small ai-library-more"
-                  disabled={unalbumLoading}
-                  onClick={() => void onLoadMoreUnalbum()}
-                >
-                  {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
-                </button>
-              ) : null}
             </div>
-          ) : null}
 
-          {step === 'layout' ? (
-            <div className="guided-layout">
-              <div className="guided-layout__main">
-                <section className="guided-pool-panel">
-                  <div className="guided-section-heading">
-                    <div>
-                      <h3>{t('Photos')}</h3>
-                      <p className="panel-note">
-                        {t('Select photos, then pick a layout below. Plain click replaces the selection, Ctrl adds, Shift selects a range.')}
-                      </p>
-                    </div>
-                    <span className="panel-tag">
-                      {countLabel(pickedCount, '1 selected', '%s selected')}
-                    </span>
+            {unalbumHasMore ? (
+              <button
+                type="button"
+                className="button button--ghost button--small ai-library-more"
+                disabled={unalbumLoading}
+                onClick={() => void onLoadMoreUnalbum()}
+              >
+                {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {step === 'layout' ? (
+          <div className="guided-layout">
+            <div className="guided-layout__main">
+              <section className="guided-pool-panel">
+                <div className="guided-section-heading">
+                  <div>
+                    <h2>{t('Photos')}</h2>
+                    <p className="panel-note">
+                      {t('Click to select, click again to remove. Shift selects a range.')}
+                    </p>
                   </div>
+                  <div className="guided-pool__actions">
+                    <span className="panel-tag">{countLabel(pickedCount, '1 selected', '%s selected')}</span>
+                    <button
+                      type="button"
+                      className="button button--ghost button--micro"
+                      disabled={!visiblePoolIds.length}
+                      onClick={() => setPickedIds(visiblePoolIds)}
+                    >
+                      {t('Select all')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--ghost button--micro"
+                      disabled={!pickedIds.length}
+                      onClick={() => setPickedIds([])}
+                    >
+                      {t('Clear')}
+                    </button>
+                  </div>
+                </div>
 
-                  <div
-                    className="guided-pool"
-                    role="listbox"
-                    aria-multiselectable="true"
-                    aria-label={t('Photos to place')}
-                    onKeyDown={(event) => {
-                      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
-                        event.preventDefault();
-                        setPickedIds(visiblePoolIds);
-                      } else if (event.key === 'Escape') {
-                        setPickedIds([]);
-                      }
-                    }}
-                  >
-                    {unusedIds.length ? (
-                      <MarqueeGrid
-                        className="ai-library-grid guided-pool-grid"
-                        onMarquee={(ids) => {
-                          const assetIds = ids.filter((id) => !id.startsWith('unalbum:')).map((id) => id.slice('asset:'.length));
-                          setPickedIds((current) => Array.from(new Set([...current, ...assetIds])));
-                        }}
-                      >
-                        {unusedIds.map((id) => {
+                <div
+                  className="guided-pool"
+                  role="listbox"
+                  aria-multiselectable="true"
+                  aria-label={t('Photos to place')}
+                  onKeyDown={(event) => {
+                    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+                      event.preventDefault();
+                      setPickedIds(visiblePoolIds);
+                    } else if (event.key === 'Escape') {
+                      setPickedIds([]);
+                    }
+                  }}
+                >
+                  {unusedIds.length ? (
+                    <MarqueeGrid
+                      className="ai-library-grid guided-pool-grid"
+                      onMarquee={(ids) => {
+                        const assetIds = ids.filter((id) => !id.startsWith('unalbum:')).map((id) => id.slice('asset:'.length));
+                        setPickedIds((current) => Array.from(new Set([...current, ...assetIds])));
+                      }}
+                    >
+                      {unusedIds.map((id) => {
+                        const asset = assetsById.get(id);
+                        if (!asset) {
+                          return null;
+                        }
+                        return (
+                          <div key={id} className="guided-photo-cell" data-marquee-id={`asset:${id}`}>
+                            <PhotoTile asset={asset} selected={pickedSet.has(id)} onToggle={(event) => pickPhoto(id, event)} />
+                          </div>
+                        );
+                      })}
+                    </MarqueeGrid>
+                  ) : (
+                    <p className="panel-note">{t('All selected photos are placed. You can open “Used photos” to reuse one.')}</p>
+                  )}
+                </div>
+
+                {usedPhotoIds.length ? (
+                  <div className="guided-used">
+                    <button
+                      type="button"
+                      className="guided-used__toggle"
+                      aria-expanded={usedOpen}
+                      onClick={() => setUsedOpen((current) => !current)}
+                    >
+                      {t('Used photos (%s)').replace('%s', String(usedPhotoIds.length))}
+                      <span aria-hidden="true">{usedOpen ? '▾' : '▸'}</span>
+                    </button>
+                    {usedOpen ? (
+                      <div className="guided-pool guided-pool--used">
+                        {usedPhotoIds.map((id) => {
                           const asset = assetsById.get(id);
                           if (!asset) {
                             return null;
                           }
                           return (
-                            <div key={id} className="guided-photo-cell" data-marquee-id={`asset:${id}`}>
-                              <PhotoTile
-                                asset={asset}
-                                selected={pickedSet.has(id)}
-                                onToggle={(event) => pickPhoto(id, event)}
-                              />
+                            <div key={id} className="guided-photo-cell">
+                              <PhotoTile asset={asset} used selected={pickedSet.has(id)} onToggle={(event) => pickPhoto(id, event)} />
                             </div>
                           );
                         })}
-                      </MarqueeGrid>
-                    ) : (
-                      <p className="panel-note">{t('All selected photos are placed. You can still add more from below.')}</p>
-                    )}
+                      </div>
+                    ) : null}
                   </div>
+                ) : null}
+              </section>
 
-                  {usedPhotoIds.length ? (
-                    <div className="guided-used">
-                      <button
-                        type="button"
-                        className="guided-used__toggle"
-                        aria-expanded={usedOpen}
-                        onClick={() => setUsedOpen((current) => !current)}
-                      >
-                        {t('Used photos (%s)').replace('%s', String(usedPhotoIds.length))}
-                        <span aria-hidden="true">{usedOpen ? '▾' : '▸'}</span>
-                      </button>
-                      {usedOpen ? (
-                        <div className="guided-pool guided-pool--used">
-                          {usedPhotoIds.map((id) => {
-                            const asset = assetsById.get(id);
-                            if (!asset) {
-                              return null;
-                            }
-                            return (
-                              <div key={id} className="guided-photo-cell">
-                                <PhotoTile
-                                  asset={asset}
-                                  used
-                                  selected={pickedSet.has(id)}
-                                  onToggle={(event) => pickPhoto(id, event)}
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </section>
-
-                <section className="guided-recommend">
-                  <div className="guided-section-heading">
-                    <div>
-                      <h3>{t('Recommended layouts')}</h3>
-                      <p className="panel-note">
-                        {pickedCount
-                          ? t('Containers that hold %s').replace(
-                              '%s',
-                              countLabel(pickedCount, '1 photo', '%s photos'),
-                            )
-                          : t('Select photos above to see the layouts that fit them.')}
-                      </p>
-                    </div>
-                    <div className="guided-inline-actions">
-                      <button type="button" className="button button--ghost button--small" disabled={!unusedIds.length} onClick={autoArrange}>
-                        {t('Arrange the rest')}
-                      </button>
-                    </div>
+              <section className="guided-recommend">
+                <div className="guided-section-heading">
+                  <div>
+                    <h2>{t('Recommended layouts')}</h2>
+                    <p className="panel-note">
+                      {pickedCount
+                        ? t('Containers that hold %s').replace('%s', countLabel(pickedCount, '1 photo', '%s photos'))
+                        : t('Select photos above to see the layouts that fit them.')}
+                    </p>
                   </div>
+                  <div className="guided-inline-actions">
+                    <button type="button" className="button button--ghost button--small" disabled={!unusedIds.length} onClick={autoArrange}>
+                      {t('Arrange the rest')}
+                    </button>
+                  </div>
+                </div>
 
+                <div className="guided-recommend__scroll">
                   {pickedCount >= 1 && pickedCount <= 4 ? (
                     <div className="guided-template-grid">
                       {recommendations.map((template) => (
@@ -914,194 +932,219 @@ export function GuidedStudio({
                       placeholder={t('For example: Coastline')}
                     />
                   </label>
-                </section>
+                </div>
+              </section>
+            </div>
+
+            <aside className="guided-results" aria-label={t('Arranged pages')}>
+              <div className="guided-section-heading">
+                <div>
+                  <h2>{t('Arranged pages')}</h2>
+                  <p className="panel-note">
+                    {countLabel(pageCount, '1 page', '%s pages')} · {t('%s used').replace('%s', String(usedCount))}
+                  </p>
+                </div>
               </div>
 
-              <aside className="guided-shelf" aria-label={t('Shelf')}>
-                <div className="guided-section-heading">
-                  <div>
-                    <h3>{t('Shelf')}</h3>
-                    <p className="panel-note">
-                      {countLabel(pageCount, '1 page', '%s pages')} · {t('%s used').replace('%s', String(usedCount))}
-                    </p>
-                  </div>
-                </div>
-
+              <div className="guided-results__list">
                 {coverIds.length ? (
-                  <article className="guided-shelf-card is-cover">
-                    <div className="guided-shelf-card__pages">
-                      <span className="guided-shelf-page">
-                        <LayoutThumbnail templateId={coverTemplateFor(coverIds.length) ?? 'cover'} />
-                      </span>
-                    </div>
-                    <div className="guided-shelf-card__copy">
+                  <article className="guided-result-card is-cover">
+                    <header className="guided-result-card__head">
                       <strong>{t('Cover')}</strong>
-                      <span>{coverIds.map((id) => assetsById.get(id)?.name).filter(Boolean).join(' · ')}</span>
+                      <span className="guided-result-card__meta">
+                        {countLabel(coverIds.length, '1 photo', '%s photos')}
+                      </span>
+                      <button type="button" className="button button--ghost button--micro" aria-label={t('Remove cover')} onClick={() => setCoverIds([])}>
+                        ×
+                      </button>
+                    </header>
+                    <div className="guided-result-card__pages">
+                      <div className="guided-result-page">
+                        <span className="guided-result-page__layout">
+                          <LayoutThumbnail templateId={coverTemplateFor(coverIds.length) ?? 'cover'} />
+                        </span>
+                        <span className="guided-result-page__photos">
+                          {coverIds.map((id) => (
+                            <ResultPhoto key={id} asset={assetsById.get(id)} />
+                          ))}
+                        </span>
+                      </div>
                     </div>
-                    <button type="button" className="button button--ghost button--micro" aria-label={t('Remove cover')} onClick={() => setCoverIds([])}>
-                      ×
-                    </button>
                   </article>
                 ) : null}
 
                 {groups.map((group) => (
-                  <article className="guided-shelf-card" key={group.id}>
-                    <div className="guided-shelf-card__pages">
+                  <article className="guided-result-card" key={group.id}>
+                    <header className="guided-result-card__head">
+                      <strong>{group.pages.map((page) => t(getTemplateLabel(page.template))).join(' + ')}</strong>
+                      <span className="guided-result-card__meta">
+                        {countLabel(
+                          group.pages.reduce((total, page) => total + page.assetIds.length, 0),
+                          '1 photo',
+                          '%s photos',
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        className="button button--ghost button--micro"
+                        aria-label={t('Remove from arranged pages')}
+                        onClick={() => removeGroup(group.id)}
+                      >
+                        ×
+                      </button>
+                    </header>
+                    <div className="guided-result-card__pages">
                       {group.pages.map((page, index) => (
-                        <span className="guided-shelf-page" key={`${page.template}-${index}`}>
-                          <LayoutThumbnail templateId={page.template} />
-                        </span>
+                        <div className="guided-result-page" key={`${page.template}-${index}`}>
+                          <span className="guided-result-page__layout">
+                            <LayoutThumbnail templateId={page.template} />
+                          </span>
+                          <span className="guided-result-page__photos">
+                            {page.assetIds.map((id) => (
+                              <ResultPhoto key={id} asset={assetsById.get(id)} />
+                            ))}
+                          </span>
+                        </div>
                       ))}
                     </div>
-                    <div className="guided-shelf-card__copy">
-                      <strong>{group.pages.map((page) => t(getTemplateLabel(page.template))).join(' + ')}</strong>
-                      <span>
-                        {group.pages
-                          .flatMap((page) => page.assetIds.map((id) => assetsById.get(id)?.name))
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                      {group.pages[0]?.section ? <span className="panel-tag">{group.pages[0].section}</span> : null}
-                    </div>
-                    <button
-                      type="button"
-                      className="button button--ghost button--micro"
-                      aria-label={t('Remove from shelf')}
-                      onClick={() => removeGroup(group.id)}
-                    >
-                      ×
-                    </button>
+                    {group.pages[0]?.section ? <span className="panel-tag">{group.pages[0].section}</span> : null}
                   </article>
                 ))}
 
                 {!groups.length && !coverIds.length ? (
-                  <p className="panel-note">{t('Matched pages land here, in reading order.')}</p>
+                  <p className="panel-note">{t('Matched pages appear here, in reading order.')}</p>
                 ) : null}
 
                 {pickedCount ? (
                   <p className="panel-note guided-shelf-hint">
-                    {t('%s selected — choose a layout to add it to the shelf.').replace('%s', String(pickedCount))}
+                    {t('%s selected — choose a layout to add it to the pages.').replace('%s', String(pickedCount))}
                   </p>
                 ) : null}
-              </aside>
-            </div>
-          ) : null}
-
-          {step === 'copy' ? (
-            <div className="guided-column">
-              <div className="guided-section-heading">
-                <div>
-                  <h3>{t('Write the copy')}</h3>
-                  <p className="panel-note">
-                    {t('The layout is set. Fill the text, or let AI write a first draft from the photos.')}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="button button--primary button--small"
-                  disabled={copyBusy || !copyPages?.length}
-                  onClick={() => void writeCopy()}
-                >
-                  {copyBusy ? t('Writing…') : t('Write with AI')}
-                </button>
               </div>
-              <div className="guided-text-list">
-                {(copyPages ?? []).map((page) => {
-                  const fields = copyFieldsForTemplate(page.template);
-                  return (
-                    <article className="guided-text-card" key={page.id}>
-                      <div className="guided-text-card__head">
-                        <div className="guided-page-card__thumb">
-                          <LayoutThumbnail templateId={page.template} />
-                        </div>
-                        <div className="guided-text-card__title">
-                          <strong>{t(getTemplateLabel(page.template))}</strong>
-                          <span>
-                            {countLabel(Object.values(page.slots).filter(Boolean).length, '1 photo', '%s photos')}
-                            {page.section ? ` · ${page.section}` : ''}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          disabled={copyBusy}
-                          onClick={() => void writeCopy([page.id])}
-                        >
-                          {t('Rewrite')}
-                        </button>
-                      </div>
-                      <div className="guided-text-card__fields">
-                        {fields.map((field) => {
-                          const wide = field === 'body' || field === 'deck';
-                          return (
-                            <label key={field} className={`field${wide ? ' field--wide' : ''}`}>
-                              <span>
-                                {t(COPY_FIELD_LABELS[field])}
-                                <em className="guided-field-limit">
-                                  {String(page[field] ?? '').length}/{COPY_FIELD_LIMITS[field]}
-                                </em>
-                              </span>
-                              {field === 'body' ? (
-                                <textarea
-                                  rows={4}
-                                  value={page.body}
-                                  maxLength={COPY_FIELD_LIMITS.body}
-                                  onChange={(event) => updateCopy(page.id, field, event.target.value)}
-                                />
-                              ) : (
-                                <input
-                                  value={page[field] ?? ''}
-                                  maxLength={COPY_FIELD_LIMITS[field]}
-                                  onChange={(event) => updateCopy(page.id, field, event.target.value)}
-                                />
-                              )}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </article>
-                  );
-                })}
+            </aside>
+          </div>
+        ) : null}
+
+        {step === 'copy' ? (
+          <div className="guided-copy">
+            <div className="guided-section-heading">
+              <div>
+                <h2>{t('Write the copy')}</h2>
+                <p className="panel-note">{t('The layout is set. Fill the text, or let AI write a first draft from the photos.')}</p>
               </div>
-            </div>
-          ) : null}
-
-          {error ? <p className="ai-dialog__error">{error}</p> : null}
-          {notice ? <p className="panel-note guided-notice">{notice}</p> : null}
-        </div>
-
-        <footer className="ai-dialog__footer">
-          <div className="ai-dialog__footer-actions">
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              disabled={!canGoBack}
-              onClick={() => setStep(GUIDED_STEPS[stepIndex - 1])}
-            >
-              {t('Back')}
-            </button>
-            {step === 'copy' ? (
-              <button type="button" className="button button--primary button--small" disabled={copyBusy || !copyPages?.length} onClick={finish}>
-                {t('Finish and edit')}
-              </button>
-            ) : (
               <button
                 type="button"
                 className="button button--primary button--small"
-                disabled={!canContinue}
-                onClick={() => goTo(GUIDED_STEPS[stepIndex + 1] ?? step)}
+                disabled={copyBusy || !copyPages?.length}
+                onClick={() => void writeCopy()}
               >
-                {pendingImports > 0 ? t('Importing…') : t('Continue')}
+                {copyBusy ? t('Writing…') : t('Write with AI')}
               </button>
-            )}
+            </div>
+            <div className="guided-text-list">
+              {(copyPages ?? []).map((page) => {
+                const fields = copyFieldsForTemplate(page.template);
+                return (
+                  <article className="guided-text-card" key={page.id}>
+                    <div className="guided-text-card__head">
+                      <div className="guided-page-card__thumb">
+                        <LayoutThumbnail templateId={page.template} />
+                      </div>
+                      <div className="guided-text-card__title">
+                        <strong>{t(getTemplateLabel(page.template))}</strong>
+                        <span>
+                          {countLabel(Object.values(page.slots).filter(Boolean).length, '1 photo', '%s photos')}
+                          {page.section ? ` · ${page.section}` : ''}
+                        </span>
+                        <span className="guided-text-card__photos">
+                          {Object.values(page.slots)
+                            .filter((id): id is string => typeof id === 'string')
+                            .map((id) => (
+                              <ResultPhoto key={id} asset={assetsById.get(id)} />
+                            ))}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        disabled={copyBusy}
+                        onClick={() => void writeCopy([page.id])}
+                      >
+                        {t('Rewrite')}
+                      </button>
+                    </div>
+                    <div className="guided-text-card__fields">
+                      {fields.map((field) => {
+                        const wide = field === 'body' || field === 'deck';
+                        return (
+                          <label key={field} className={`field${wide ? ' field--wide' : ''}`}>
+                            <span>
+                              {t(COPY_FIELD_LABELS[field])}
+                              <em className="guided-field-limit">
+                                {String(page[field] ?? '').length}/{COPY_FIELD_LIMITS[field]}
+                              </em>
+                            </span>
+                            {field === 'body' ? (
+                              <textarea
+                                rows={4}
+                                value={page.body}
+                                maxLength={COPY_FIELD_LIMITS.body}
+                                onChange={(event) => updateCopy(page.id, field, event.target.value)}
+                              />
+                            ) : (
+                              <input
+                                value={page[field] ?? ''}
+                                maxLength={COPY_FIELD_LIMITS[field]}
+                                onChange={(event) => updateCopy(page.id, field, event.target.value)}
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
-          {step === 'layout' && unusedIds.length && pageCount ? (
-            <p className="panel-note ai-dialog__footer-note">
+        ) : null}
+      </div>
+
+      <footer className="guided-screen__footer">
+        <div className="guided-screen__footer-note">
+          {error ? <p className="ai-dialog__error">{error}</p> : null}
+          {!error && notice ? <p className="panel-note">{notice}</p> : null}
+          {!error && !notice && step === 'layout' && unusedIds.length && pageCount ? (
+            <p className="panel-note">
               {t('%s photos are still unused. You can keep matching, or continue without them.').replace('%s', String(unusedIds.length))}
             </p>
           ) : null}
-        </footer>
-      </div>
+        </div>
+        <div className="ai-dialog__footer-actions">
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            disabled={!canGoBack}
+            onClick={() => setStep(GUIDED_STEPS[stepIndex - 1])}
+          >
+            {t('Back')}
+          </button>
+          {step === 'copy' ? (
+            <button type="button" className="button button--primary button--small" disabled={copyBusy || !copyPages?.length} onClick={finish}>
+              {t('Finish and edit')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              disabled={!canContinue}
+              onClick={() => goTo(GUIDED_STEPS[stepIndex + 1] ?? step)}
+            >
+              {pendingImports > 0 ? t('Importing…') : t('Continue')}
+            </button>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }

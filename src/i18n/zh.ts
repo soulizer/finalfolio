@@ -2156,6 +2156,18 @@ const zh: Record<string, string> = {
   '%s photos are still unused. You can keep matching, or continue without them.':
     '还有 %s 张照片没用上，可以继续配，也可以直接下一步。',
   'Select photos above to see the layouts that fit them.': '在上方选中照片，这里会给出能装下的版式。',
+  'Exit': '退出',
+  'Click a photo to select it, click again to remove it. Use “Set as cover” on one of them; if you skip it, the first photo opens the folio.':
+    '点一下选中，再点一下取消。可以在选中的照片上点「设为封面」；不选的话，第一张照片会作为封面。',
+  'Click to select, click again to remove. Shift selects a range.':
+    '点一下选中，再点一下取消；按住 Shift 可以连续选择。',
+  'Arranged pages': '已排页面',
+  'Matched pages appear here, in reading order.': '配好的页面会按阅读顺序出现在这里。',
+  'Remove from arranged pages': '从已排页面移除',
+  '%s selected — choose a layout to add it to the pages.':
+    '已选 %s 张——挑一个版式加入已排页面。',
+  'All selected photos are placed. You can open “Used photos” to reuse one.':
+    '选中的照片都已放入；可以展开「已用照片」再次使用。',
 
 };
 

@@ -14,7 +14,7 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   });
   await signIn(page, '/editor');
 
-  const studio = page.locator('.guided-dialog');
+  const studio = page.locator('.guided-screen');
   await expect(studio).toBeVisible();
   await expect(studio.getByRole('heading', { name: 'Build a folio from your photos' })).toBeVisible();
 
@@ -35,15 +35,15 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
 
   // Layout: the remaining photo waits in the pool. Selecting it offers the
   // one-photo layouts; picking one moves the match to the shelf.
-  await expect(studio.getByRole('heading', { name: 'Shelf' })).toBeVisible();
+  await expect(studio.getByRole('heading', { name: 'Arranged pages' })).toBeVisible();
   const poolPhoto = studio.locator('.guided-pool .ai-library-item').first();
   await poolPhoto.click();
   await expect(studio.locator('.guided-template').first()).toBeVisible();
   const templateCount = await studio.locator('.guided-template').count();
   expect(templateCount).toBeGreaterThan(0);
   await studio.locator('.guided-template').first().click();
-  await expect(studio.locator('.guided-shelf-card')).toHaveCount(2);
-  await expect(studio.locator('.guided-shelf-card.is-cover')).toHaveCount(1);
+  await expect(studio.locator('.guided-result-card')).toHaveCount(2);
+  await expect(studio.locator('.guided-result-card.is-cover')).toHaveCount(1);
 
   await studio.getByRole('button', { name: 'Continue' }).click();
 
@@ -76,7 +76,7 @@ test('a large photo selection stays responsive and auto-arranges', async ({ page
     }
   });
   await signIn(page, '/editor');
-  const studio = page.locator('.guided-dialog');
+  const studio = page.locator('.guided-screen');
   await expect(studio).toBeVisible();
 
   // 24 photos used to explode the combination search and freeze the tab.
@@ -87,7 +87,7 @@ test('a large photo selection stays responsive and auto-arranges', async ({ page
   await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(24, { timeout: 60_000 });
 
   await studio.getByRole('button', { name: 'Continue' }).click();
-  await expect(studio.getByRole('heading', { name: 'Shelf' })).toBeVisible();
+  await expect(studio.getByRole('heading', { name: 'Arranged pages' })).toBeVisible();
 
   // Ctrl+A selects all photos in the window; the layout step must answer fast.
   await studio.locator('.guided-pool .ai-library-item').first().focus();
@@ -95,7 +95,7 @@ test('a large photo selection stays responsive and auto-arranges', async ({ page
   await expect(studio.locator('.guided-combo').first()).toBeVisible({ timeout: 5_000 });
 
   await studio.getByRole('button', { name: 'Arrange the rest' }).click();
-  await expect(studio.locator('.guided-shelf-card').first()).toBeVisible({ timeout: 10_000 });
+  await expect(studio.locator('.guided-result-card').first()).toBeVisible({ timeout: 10_000 });
   await expect(studio.getByRole('button', { name: 'Continue' })).toBeEnabled();
 });
 

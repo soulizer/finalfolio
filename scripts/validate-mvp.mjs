@@ -2406,8 +2406,10 @@ try {
     assert.match(guidedModel, /buildGuidedPages/);
     // The old recursive enumerator froze the tab on large selections.
     assert.doesNotMatch(guidedModel, /function compositions/);
-    assert.match(guidedStudio, /guided-dialog/);
-    assert.match(guidedStudio, /guided-shelf/);
+    // The studio is a full-screen workspace, not a dialog.
+    assert.match(guidedStudio, /guided-screen/);
+    assert.doesNotMatch(guidedStudio, /ai-dialog-overlay/);
+    assert.match(guidedStudio, /guided-results/);
     assert.match(guidedStudio, /guided-pool/);
     assert.match(guidedStudio, /Set as cover/);
     assert.match(guidedStudio, /pickPhoto/);
@@ -2417,8 +2419,8 @@ try {
     assert.match(editorPage, /EditorProjectPrimaryPanel/);
     assert.match(editorPage, /hasStoredDraftProject/);
     assert.match(editorPage, /layoutSlotFilter/);
-    assert.match(styles, /\.guided-dialog/);
-    assert.match(styles, /\.guided-shelf/);
+    assert.match(styles, /\.guided-screen/);
+    assert.match(styles, /\.guided-results/);
     assert.match(styles, /\.editor-panel--project-primary/);
     assert.match(styles, /\.layout-filter/);
     const marqueeGrid = await fs.readFile(path.join(rootDir, 'src/ui/MarqueeGrid.tsx'), 'utf8');
