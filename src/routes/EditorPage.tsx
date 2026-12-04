@@ -96,6 +96,7 @@ import { useEditorPreviewScale } from './editor/useEditorPreviewScale';
 import { useCustomLayoutLibrary } from './editor/useCustomLayoutLibrary';
 import { useEditorUiState } from './editor/useEditorUiState';
 import { PanelCollapseToggle } from '../ui/PanelCollapseToggle';
+import { CloseIconButton } from '../ui/CloseIconButton';
 
 type LoadState = 'loading' | 'ready' | 'error';
 type SaveState = 'draft' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -1777,9 +1778,6 @@ export function EditorPage() {
 
   const layoutPickerActions = (
                 <div className="layout-selection-actions">
-                  <div className="layout-selection-actions__label-row">
-                    <span className="layout-selection-actions__label">{t(selectedTemplateLabel)}</span>
-                  </div>
                   <div className="layout-selection-actions__buttons editor-button-grid editor-button-grid--two">
                     <button
                       type="button"
@@ -1877,9 +1875,6 @@ export function EditorPage() {
                     {t('New custom layout')}
                   </button>
                 </div>
-                <p className="panel-note layout-picker-note">
-                  {t('Saved layouts stay in this browser.')}
-                </p>
 
     </>
   );
@@ -2582,15 +2577,7 @@ export function EditorPage() {
                   </div>
                   <div className="layout-editor-header__meta">
                     <span className="panel-tag">{t('Page %s').replace('%s', String(selectedPageIndex + 1))}</span>
-                    <button
-                      type="button"
-                      className="layout-editor-close"
-                      aria-label={t('Close')}
-                      title={t('Close')}
-                      onClick={() => setLayoutDialogOpen(false)}
-                    >
-                      {t('Close')}
-                    </button>
+                    <CloseIconButton onClick={() => setLayoutDialogOpen(false)} />
                   </div>
                 </header>
                 <div className="layout-picker-dialog__body">{layoutPickerBody}</div>
@@ -2621,15 +2608,7 @@ export function EditorPage() {
                   </div>
                   <div className="layout-editor-header__meta">
                     <span className="panel-tag">{projectTemplateSectionTag}</span>
-                    <button
-                      type="button"
-                      className="layout-editor-close"
-                      aria-label={t('Close')}
-                      title={t('Close')}
-                      onClick={() => setTemplatePacksOpen(false)}
-                    >
-                      {t('Close')}
-                    </button>
+                    <CloseIconButton onClick={() => setTemplatePacksOpen(false)} />
                   </div>
                 </header>
                 <div className="layout-picker-dialog__body layout-picker-dialog__body--packs">{projectPacksBody}</div>

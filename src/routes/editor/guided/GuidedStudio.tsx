@@ -29,6 +29,7 @@ import {
 import { LayoutThumbnail } from '../../../components/LayoutThumbnail';
 import { PhotoThumb } from '../../../ui/PhotoThumb';
 import { MarqueeGrid } from '../../../ui/MarqueeGrid';
+import { CloseIconButton } from '../../../ui/CloseIconButton';
 import { countLabel, useT } from '../../../i18n';
 import {
   GUIDED_STEPS,
@@ -794,53 +795,117 @@ export function GuidedStudio({
     setCoverTemplateOverride(null);
   }
 
-  function renderPhotoPicker(targetId: string, slotCount: number) {
+  /** Large-tile picker: the photo wall's selection was too small to read here. */
+  function renderPhotoDialog({
+    title,
+    draft,
+    slotCount,
+    onToggle,
+    onCancel,
+    onApply,
+  }: {
+    title: string;
+    draft: string[];
+    slotCount: number;
+    onToggle: (id: string) => void;
+    onCancel: () => void;
+    onApply: () => void;
+  }) {
     return (
-      <div className="guided-inline-picker">
-        <div className="guided-inline-picker__photos">
-          {selectedIds.map((id) => {
-            const asset = assetsById.get(id);
-            if (!asset) {
-              return null;
-            }
-            const selected = photoDraft.includes(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`guided-inline-photo${selected ? ' is-selected' : ''}`}
-                aria-pressed={selected}
-                title={asset.name}
-                onClick={() => toggleDraftPhoto(id, slotCount)}
-              >
-                <img src={getAssetSource(asset, 'thumb')} alt="" loading="lazy" />
+      <div
+        className="layout-editor-overlay"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) {
+            onCancel();
+          }
+        }}
+      >
+        <div className="guided-photo-dialog" role="dialog" aria-modal="true" aria-labelledby="guided-photo-title">
+          <header className="layout-editor-header">
+            <div className="layout-editor-header__copy">
+              <p className="eyebrow">{t('Page photos')}</p>
+              <h2 id="guided-photo-title">{title}</h2>
+            </div>
+            <div className="layout-editor-header__meta">
+              <span className="panel-tag">
+                {countLabel(draft.length, '1 photo', '%s photos')} / {slotCount}
+              </span>
+              <CloseIconButton onClick={onCancel} />
+            </div>
+          </header>
+          <div className="guided-photo-dialog__body">
+            <div className="guided-photo-dialog__grid">
+              {selectedIds.map((id) => {
+                const asset = assetsById.get(id);
+                if (!asset) {
+                  return null;
+                }
+                const selected = draft.includes(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`guided-photo-tile${selected ? ' is-selected' : ''}`}
+                    aria-pressed={selected}
+                    title={asset.name}
+                    onClick={() => onToggle(id)}
+                  >
+                    <img src={getAssetSource(asset, 'thumb')} alt="" loading="lazy" />
+                    <span className="guided-photo-tile__name">{asset.name}</span>
+                    {selected ? (
+                      <span className="guided-photo-tile__index" aria-hidden="true">
+                        {draft.indexOf(id) + 1}
+                      </span>
+                    ) : null}
+                    {selected ? (
+                      <span className="guided-photo-tile__check" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <footer className="guided-photo-dialog__footer">
+            <span className="panel-note">
+              {countLabel(draft.length, '1 photo', '%s photos')} / {slotCount}
+            </span>
+            <div className="guided-photo-dialog__actions">
+              <button type="button" className="button button--ghost button--small" onClick={onCancel}>
+                {t('Cancel')}
               </button>
-            );
-          })}
-        </div>
-        <div className="guided-inline-picker__actions">
-          <span className="panel-note">{photoDraft.length}/{slotCount}</span>
-          <button
-            type="button"
-            className="button button--ghost button--micro"
-            onClick={() => {
-              setEditingPhotosId(null);
-              setPhotoDraft([]);
-            }}
-          >
-            {t('Cancel')}
-          </button>
-          <button
-            type="button"
-            className="button button--primary button--micro"
-            disabled={photoDraft.length !== slotCount}
-            onClick={() => applyPhotosToPage(targetId)}
-          >
-            {t('Apply')}
-          </button>
+              <button
+                type="button"
+                className="button button--primary button--small"
+                disabled={draft.length !== slotCount}
+                onClick={onApply}
+              >
+                {t('Apply')}
+              </button>
+            </div>
+          </footer>
         </div>
       </div>
     );
+  }
+
+  function renderPhotoPicker(targetId: string, slotCount: number) {
+    const template =
+      targetId === 'cover'
+        ? coverTemplate
+        : arrangedPages.find((page) => page.id === targetId)?.template ?? 'cover';
+    return renderPhotoDialog({
+      title: t(getTemplateLabel(template)),
+      draft: photoDraft,
+      slotCount,
+      onToggle: (id) => toggleDraftPhoto(id, slotCount),
+      onCancel: () => {
+        setEditingPhotosId(null);
+        setPhotoDraft([]);
+      },
+      onApply: () => applyPhotosToPage(targetId),
+    });
   }
 
   function renderTemplatePicker(targetId: string, slotCount: number, current: TemplateId) {
@@ -941,53 +1006,34 @@ export function GuidedStudio({
 
   function renderCopyPhotoPicker(page: PageData) {
     const slotCount = getPageSlotOrder(page).length;
-    return (
-      <div className="guided-inline-picker">
-        <div className="guided-inline-picker__photos">
-          {selectedIds.map((id) => {
-            const asset = assetsById.get(id);
-            if (!asset) {
-              return null;
-            }
-            const selected = copyPhotoDraft.includes(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`guided-inline-photo${selected ? ' is-selected' : ''}`}
-                aria-pressed={selected}
-                title={asset.name}
-                onClick={() => toggleCopyDraftPhoto(id, slotCount)}
-              >
-                <img src={getAssetSource(asset, 'thumb')} alt="" loading="lazy" />
-              </button>
-            );
-          })}
-        </div>
-        <div className="guided-inline-picker__actions">
-          <span className="panel-note">{copyPhotoDraft.length}/{slotCount}</span>
-          <button
-            type="button"
-            className="button button--ghost button--micro"
-            onClick={() => {
-              setCopyEditingPhotosId(null);
-              setCopyPhotoDraft([]);
-            }}
-          >
-            {t('Cancel')}
-          </button>
-          <button
-            type="button"
-            className="button button--primary button--micro"
-            disabled={copyPhotoDraft.length !== slotCount}
-            onClick={() => applyCopyPhotos(page.id)}
-          >
-            {t('Apply')}
-          </button>
-        </div>
-      </div>
-    );
+    return renderPhotoDialog({
+      title: t(getTemplateLabel(page.template)),
+      draft: copyPhotoDraft,
+      slotCount,
+      onToggle: (id) => toggleCopyDraftPhoto(id, slotCount),
+      onCancel: () => {
+        setCopyEditingPhotosId(null);
+        setCopyPhotoDraft([]);
+      },
+      onApply: () => applyCopyPhotos(page.id),
+    });
   }
+
+  useEffect(() => {
+    if (!editingPhotosId && !copyEditingPhotosId) {
+      return undefined;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setEditingPhotosId(null);
+        setPhotoDraft([]);
+        setCopyEditingPhotosId(null);
+        setCopyPhotoDraft([]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editingPhotosId, copyEditingPhotosId]);
 
   function goTo(next: GuidedStep) {
     if (next === 'layout') {

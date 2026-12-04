@@ -1,6 +1,7 @@
 import { CSSProperties, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { useModalFocus } from '../../ui/useModalFocus';
+import { CloseIconButton } from '../../ui/CloseIconButton';
 import { createCustomTemplateDefinition } from '../../editor/demoData';
 import {
   CUSTOM_LAYOUT_GAP_X_PERCENT,
@@ -290,15 +291,7 @@ export function LayoutEditorDialog({
                 ? t('1 image area')
                 : t('%s image areas').replace('%s', String(draft.frames.length))}
             </span>
-            <button
-              type="button"
-              className="layout-editor-close"
-              aria-label={t('Close')}
-              title={t('Close')}
-              onClick={() => void requestClose()}
-            >
-              {t('Close')}
-            </button>
+            <CloseIconButton onClick={() => void requestClose()} />
           </div>
         </header>
 

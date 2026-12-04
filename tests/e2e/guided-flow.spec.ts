@@ -56,10 +56,16 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await pageCard.locator('.guided-inline-picker__templates').getByRole('button', { name: 'Plate', exact: true }).click();
   await expect(pageCard).toContainText('Plate');
   await pageCard.getByRole('button', { name: 'Swap photos' }).click();
-  await expect(pageCard.locator('.guided-inline-picker__photos')).toBeVisible();
-  await pageCard.locator('.guided-inline-photo').nth(0).click();
-  await pageCard.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(pageCard.locator('.guided-inline-picker__photos')).toHaveCount(0);
+  const photoDialog = page.locator('.guided-photo-dialog');
+  await expect(photoDialog).toBeVisible();
+  const unselectedTile = photoDialog.locator('.guided-photo-tile:not(.is-selected)').first();
+  if (await unselectedTile.count()) {
+    await unselectedTile.click();
+  }
+  const applyPhotos = photoDialog.getByRole('button', { name: 'Apply', exact: true });
+  await expect(applyPhotos).toBeEnabled();
+  await applyPhotos.click();
+  await expect(photoDialog).toHaveCount(0);
 
   await studio.getByRole('button', { name: 'Continue' }).click();
 

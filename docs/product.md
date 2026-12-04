@@ -65,7 +65,18 @@ project, with regenerate/disable folded into a `…` menu.
 
 Copy sits in at most two bands per page — a header (kicker/title, deck on the
 right) and a footer caption band — instead of floating beside individual
-frames. Stagger (`contact`) is four equal frames in two columns whose tops and
+frames. Titles scale with the sheet (`6cqw`, cover `9cqw`), not the browser
+viewport, so a half-width column still sets six to eight characters per line
+instead of three. Header rows give the title 1.7 shares and the deck 1; overlay
+cards (Plate, Bleed) are wide enough for the same rhythm.
+
+Spacing follows print rules: frames keep a 4mm gutter (`--page-rail-gap`),
+while any copy that meets an image keeps a full line (`--page-text-gap: 6mm`).
+Where copy sits beside a frame and the page would otherwise feel lopsided —
+Essay, Contrast, Stack — it lives in a paper-tinted panel with its own padding,
+so the text zone reads as a deliberate block and never touches the photo. The
+schematics mirror all three: the Plate overlay, the tinted copy panels and the
+wider text gap. Stagger (`contact`) is four equal frames in two columns whose tops and
 bottoms line up, split at opposite heights (a square facing a tall frame) so the
 run steps without breaking the page edge; Quintet (`quintet`) is two wide
 frames over three, and Hexa (`hexa`) is a six-up three-by-two sheet. Mosaic,

@@ -6,9 +6,17 @@ import { CustomTemplateDefinition, TemplateId } from '../editor/types';
  * (16mm sides, 16mm top, 18mm bottom), so the proportions of the image and text
  * areas match what the editor actually renders.
  */
-function TextLines({ count = 2, short }: { count?: number; short?: boolean }) {
+function TextLines({
+  count = 2,
+  short,
+  className = '',
+}: {
+  count?: number;
+  short?: boolean;
+  className?: string;
+}) {
   return (
-    <span className={`layout-thumb__text ${short ? 'is-short' : ''}`} aria-hidden="true">
+    <span className={`layout-thumb__text ${short ? 'is-short' : ''} ${className}`.trim()} aria-hidden="true">
       {Array.from({ length: count }).map((_, index) => (
         <span key={index} className="layout-thumb__line" />
       ))}
@@ -54,7 +62,7 @@ export function LayoutThumbnail({
           {templateId === 'essay' ? (
             <>
               <ImageBlock />
-              <div className="layout-thumb__stack">
+              <div className="layout-thumb__stack layout-thumb__stack--panel">
                 <TextLines count={1} short />
                 <span className="layout-thumb__line layout-thumb__line--title" />
                 <span className="layout-thumb__line layout-thumb__line--title is-short" />
@@ -180,10 +188,11 @@ export function LayoutThumbnail({
           {templateId === 'plate' ? (
             <>
               <ImageBlock />
-              <div className="layout-thumb__stack layout-thumb__stack--tight">
-                <span className="layout-thumb__line layout-thumb__line--title" />
-                <TextLines count={1} short />
-              </div>
+              <span className="layout-thumb__plate-copy">
+                <TextLines count={1} short className="layout-thumb__text--on-image" />
+                <span className="layout-thumb__line layout-thumb__line--title layout-thumb__line--on-image" />
+                <TextLines count={1} short className="layout-thumb__text--on-image" />
+              </span>
             </>
           ) : null}
 
@@ -195,7 +204,7 @@ export function LayoutThumbnail({
               </div>
               <ImageBlock />
               <div className="layout-thumb__row layout-thumb__row--stack">
-                <div className="layout-thumb__stack layout-thumb__stack--tight">
+                <div className="layout-thumb__stack layout-thumb__stack--tight layout-thumb__stack--panel">
                   <TextLines count={2} />
                   <TextLines count={1} short />
                 </div>
@@ -262,7 +271,7 @@ export function LayoutThumbnail({
               <ImageBlock />
               <div className="layout-thumb__row layout-thumb__row--split">
                 <ImageBlock />
-                <div className="layout-thumb__stack">
+                <div className="layout-thumb__stack layout-thumb__stack--panel">
                   <span className="layout-thumb__line layout-thumb__line--title" />
                   <TextLines count={2} />
                   <TextLines count={3} />

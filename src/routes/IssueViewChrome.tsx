@@ -1,6 +1,7 @@
 import { countLabel, useT } from '../i18n';
 import { useRef } from 'react';
 import { useModalFocus } from '../ui/useModalFocus';
+import { CloseIconButton } from '../ui/CloseIconButton';
 import type { UserSession } from '../editor/api';
 import type { PublicIssuePayload } from '../editor/types';
 import { Link } from 'react-router-dom';
@@ -239,8 +240,7 @@ export function IssueViewReaderChrome({
           >
             <div className="issue-view-mobile-sheet__card">
               <div className="issue-view-mobile-sheet__header">
-                <button type="button" className="button button--ghost button--small" onClick={onCloseMobilePanel}>
-                  {t('Close')}</button>
+                <CloseIconButton onClick={onCloseMobilePanel} />
               </div>
               <div className="issue-view-mobile-sheet__content">
                 <IssueViewSharedFolioSection issue={issue} pageCount={pageCount} session={session} sessionReady={sessionReady} />

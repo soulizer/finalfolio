@@ -10,6 +10,7 @@ import { getAssetSource } from '../../editor/assetResources';
 import { confirmAction } from '../../ui/confirm';
 import type { UnalbumPhoto } from '../../editor/api';
 import { PhotoThumb } from '../../ui/PhotoThumb';
+import { CloseIconButton } from '../../ui/CloseIconButton';
 import { MarqueeGrid } from '../../ui/MarqueeGrid';
 import type { Asset, AssetAnalysis } from '../../editor/types';
 import {
@@ -1285,11 +1286,7 @@ export function AiArrangeDialog({
             </p>
             <h2 id="ai-dialog-title">{t('Pick photos, generate layout plans')}</h2>
           </div>
-          <button
-            type="button"
-            className="layout-editor-close"
-            aria-label={t('Close')}
-            title={t('Close')}
+          <CloseIconButton
             disabled={phase === 'applying'}
             onClick={() => {
               if (phase === 'generating') {
@@ -1297,9 +1294,7 @@ export function AiArrangeDialog({
               }
               onClose();
             }}
-          >
-            {t('Close')}
-          </button>
+          />
         </header>
 
         {statusReport ? (

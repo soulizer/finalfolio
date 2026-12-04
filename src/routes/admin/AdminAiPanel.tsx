@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DeleteIconButton } from '../../ui/DeleteIconButton';
+import { CloseIconButton } from '../../ui/CloseIconButton';
 import { useModalFocus } from '../../ui/useModalFocus';
 import { translate, useT } from '../../i18n';
 import {
@@ -139,16 +140,7 @@ function ProviderEditorDialog({
               {t('OpenAI-compatible chat completions endpoint. Base URL example: https://api.openai.com/v1')}
             </p>
           </div>
-          <button
-            type="button"
-            className="layout-editor-close"
-            aria-label={t('Close')}
-            title={t('Close')}
-            disabled={saving}
-            onClick={onCancel}
-          >
-            {t('Close')}
-          </button>
+          <CloseIconButton disabled={saving} onClick={onCancel} />
         </header>
 
         <div className="admin-ai-dialog__body">

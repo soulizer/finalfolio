@@ -1779,16 +1779,19 @@ a:focus-visible {
 }
 
 .field {
-  /* Label inside the control box, shared with .guided-field: the caption sits
-     on the first line and the control itself is borderless inside the box. */
+  /* Same box as the project title field (.guided-field): the label sits on the
+     first line, the control inside is borderless, and the container owns the
+     outline and focus ring. */
   display: grid;
   gap: 2px;
   margin-top: 12px;
-  padding: 7px 10px 6px;
+  padding: 8px 10px;
   border-radius: var(--control-radius);
   border: var(--field-border);
   background: rgba(255, 255, 255, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 18px rgba(17, 17, 17, 0.04);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;
@@ -3672,6 +3675,9 @@ a:focus-visible {
 }
 
 .magazine-page {
+  /* Page-relative typography: the title scales with the sheet, not the
+     browser viewport, so a half-width column never wraps at 3 characters. */
+  container-type: inline-size;
   --page-paper: var(--paper);
   --page-muted: #6f6a63;
   --page-line: rgba(17, 17, 17, 0.08);
@@ -3680,6 +3686,8 @@ a:focus-visible {
   --page-frame-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(17, 17, 17, 0.03)), var(--page-frame-base);
   --page-chip-bg: rgba(250, 248, 243, 0.86);
   --page-rail-gap: 4mm;
+  /* Text never touches an image: one body line (~6mm) everywhere. */
+  --page-text-gap: 6mm;
   --page-copy-gap: 2.6mm;
   --page-heading-gap: 3.8mm;
   --page-frame-radius: 18px;
@@ -3797,7 +3805,8 @@ a:focus-visible {
 .magazine-page h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 4vw, 4.4rem);
+  font-size: 6cqw;
+  line-height: 1.14;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -3895,7 +3904,7 @@ a:focus-visible {
 .magazine-cover {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: calc(var(--page-rail-gap) + 2mm);
+  gap: var(--page-text-gap);
   min-height: 0;
 }
 
@@ -3924,8 +3933,8 @@ a:focus-visible {
 /* The cover title used to run at display size against the page edge; keep it
    prominent but let the copy block breathe. */
 .magazine-page--cover h2.magazine-text--title {
-  font-size: clamp(1.9rem, 3vw, 3.1rem);
-  line-height: 1.14;
+  font-size: 9cqw;
+  line-height: 1.12;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -3934,8 +3943,9 @@ a:focus-visible {
 
 .magazine-essay {
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.82fr);
-  gap: calc(var(--page-rail-gap) + 1mm);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  column-gap: var(--page-text-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-essay__copy {
@@ -3981,15 +3991,15 @@ a:focus-visible {
 .magazine-stack,
 .magazine-feature {
   grid-template-rows: auto minmax(0, 1fr) auto;
-  /* These templates put the caption in a footer row directly after the
-     frames. Without a row gap the caption sat flush against the image, which
-     reads as a layout mistake rather than a caption. */
-  gap: var(--page-rail-gap);
+  /* Frames stay on the tighter image gutter; header/footer copy gets one full
+     line of air before it meets an image. */
+  column-gap: var(--page-rail-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-contact {
   grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--page-rail-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-plate {
@@ -4007,6 +4017,7 @@ a:focus-visible {
   inset: auto 0 0;
   display: grid;
   gap: var(--page-copy-gap);
+  width: min(78%, 104mm);
   padding: 9mm 8mm 8mm;
   color: #ffffff;
   background: linear-gradient(180deg, rgba(17, 17, 17, 0) 0%, rgba(17, 17, 17, 0.68) 100%);
@@ -4048,7 +4059,7 @@ a:focus-visible {
 .magazine-stack__lower {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--page-rail-gap);
+  column-gap: var(--page-text-gap);
   min-height: 0;
 }
 
@@ -4185,7 +4196,7 @@ a:focus-visible {
   position: absolute;
   left: 0;
   bottom: 0;
-  width: min(66%, 82mm);
+  width: min(72%, 96mm);
   padding: 7mm;
   background: var(--page-paper);
   border-top-right-radius: max(var(--page-frame-radius), 5px);
@@ -4205,7 +4216,7 @@ a:focus-visible {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-rows: minmax(0, 4fr) minmax(0, 8fr);
-  gap: var(--page-rail-gap);
+  gap: var(--page-text-gap);
   min-height: 0;
 }
 
@@ -4250,7 +4261,7 @@ a:focus-visible {
 .magazine-band {
   display: grid;
   grid-template-rows: minmax(0, 1.25fr) auto minmax(0, 1fr);
-  gap: var(--page-rail-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-band__headline {
@@ -4286,7 +4297,7 @@ a:focus-visible {
 .magazine-strip {
   display: grid;
   grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr) auto;
-  gap: var(--page-rail-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-strip__header {
@@ -4311,11 +4322,22 @@ a:focus-visible {
   min-height: 0;
 }
 
+/* Text that sits beside a frame gets its own paper-tinted panel: the copy has
+   a clear home, keeps a full line of air from the photo, and balances the
+   image instead of floating in white space. */
+.magazine-essay__copy,
+.magazine-contrast__copy,
+.magazine-stack__aside {
+  padding: 6mm 5mm;
+  border-radius: var(--page-frame-radius);
+  background: rgba(17, 17, 17, 0.04);
+}
+
 /* Quintet: two wide frames over three, under a header and caption band. */
 .magazine-quintet {
   display: grid;
   grid-template-rows: auto minmax(0, 0.98fr) minmax(0, 1fr) auto;
-  gap: var(--page-rail-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-quintet__header,
@@ -4353,7 +4375,7 @@ a:focus-visible {
 .magazine-hexa {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--page-rail-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-hexa__frames {
@@ -4364,14 +4386,18 @@ a:focus-visible {
   min-height: 0;
 }
 
-.magazine-triptych,
+.magazine-triptych {
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: var(--page-text-gap);
+}
+
 .magazine-custom {
   grid-template-rows: minmax(0, 1fr);
 }
 
 .magazine-mosaic {
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--page-rail-gap);
+  row-gap: var(--page-text-gap);
 }
 
 .magazine-mosaic__header,
@@ -4426,8 +4452,15 @@ a:focus-visible {
 
 .magazine-folio__header,
 .magazine-diptych__header,
-.magazine-panorama__header {
-  grid-template-columns: minmax(0, 1fr) auto;
+.magazine-panorama__header,
+.magazine-strip__header,
+.magazine-quintet__header,
+.magazine-hexa__header,
+.magazine-feature__header,
+.magazine-contact__header,
+.magazine-mosaic__header,
+.magazine-mosaic__footer {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
 }
 
 .magazine-triptych__footer {
@@ -8264,9 +8297,11 @@ html[lang='zh-CN'] .admin-stat-card strong {
    --------------------------------------------------------------------------- */
 .layout-thumb {
   /* Container units: a nested frame grid keeps the page gutter instead of
-     shrinking it, and the horizontal/vertical gutters are the same number. */
+     shrinking it, and the horizontal/vertical gutters are the same number.
+     Copy rows use the wider text gap, like the real page. */
   --thumb-gap-x: 2.25cqw;
   --thumb-gap-y: 2.25cqw;
+  --thumb-text-gap: 3.4cqw;
   width: 100%;
   display: grid;
   place-items: center;
@@ -8288,8 +8323,8 @@ html[lang='zh-CN'] .admin-stat-card strong {
   position: relative;
   display: grid;
   height: 100%;
-  column-gap: var(--thumb-gap-x);
-  row-gap: var(--thumb-gap-y);
+  column-gap: var(--thumb-text-gap);
+  row-gap: var(--thumb-text-gap);
   align-items: stretch;
 }
 
@@ -8298,7 +8333,26 @@ html[lang='zh-CN'] .admin-stat-card strong {
 }
 
 .layout-thumb--plate .layout-thumb__inner {
-  grid-template-rows: minmax(0, 1fr) 18%;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Plate: the copy sits over the photo behind a gradient, not under it. */
+.layout-thumb__plate-copy {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--thumb-gap-y);
+  padding: 9% 7% 7%;
+  border-radius: 0 0 1px 1px;
+  background: linear-gradient(180deg, rgba(17, 17, 17, 0), rgba(17, 17, 17, 0.62));
+}
+
+.layout-thumb__text--on-image .layout-thumb__line {
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.layout-thumb__line--on-image {
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .layout-thumb--feature .layout-thumb__inner {
@@ -8495,6 +8549,18 @@ html[lang='zh-CN'] .admin-stat-card strong {
 .layout-thumb__row--stack {
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   align-items: stretch;
+  column-gap: var(--thumb-text-gap);
+}
+
+.layout-thumb__row--split {
+  column-gap: var(--thumb-text-gap);
+}
+
+/* Schematic twin of the tinted copy panel. */
+.layout-thumb__stack--panel {
+  padding: 3.4cqw 2.8cqw;
+  border-radius: 1px;
+  background: rgba(17, 17, 17, 0.045);
 }
 
 /* Two equal columns split at opposite heights — mirrors the real page. */
@@ -9491,25 +9557,42 @@ html[lang='zh-CN'] body {
 }
 
 .layout-editor-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  min-width: 48px;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  min-width: var(--control-height-sm);
   height: var(--control-height-sm);
-  padding: 0 10px;
-  font-size: 0.74rem;
-  white-space: nowrap;
-  border-radius: var(--control-radius);
+  padding: 0;
+  border-radius: 50%;
   border: 1px solid rgba(17, 17, 17, 0.14);
   background: rgba(255, 255, 255, 0.72);
   color: var(--muted);
   cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.layout-editor-close svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .layout-editor-close:hover {
   color: var(--ink);
   border-color: rgba(17, 17, 17, 0.26);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.layout-editor-close:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 
@@ -10447,13 +10530,6 @@ html[lang='zh-CN'] body {
   .ai-dialog__footer-actions .button {
     flex: 1 1 auto;
   }
-}
-
-.layout-selection-actions__label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .layout-selection-actions__edit {
@@ -13030,14 +13106,6 @@ html[lang='zh-CN'] body {
   gap: 8px;
 }
 
-.layout-picker-dialog__footer .layout-selection-actions__label-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 0.76rem;
-  color: var(--muted);
-}
-
 .layout-picker-dialog__footer .layout-selection-actions__buttons {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -13183,6 +13251,14 @@ html[lang='zh-CN'] body {
    control inside stays bare. Declared last so it wins over the older base
    control rules and the native-select arrow rule.
    --------------------------------------------------------------------------- */
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: none;
+}
 .field > input,
 .field > select,
 .field > textarea {
@@ -13242,5 +13318,153 @@ html[lang='zh-CN'] body {
     padding: 0 5px;
     gap: 3px;
     font-size: 0.64rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Guided photo picker: large tiles so the selected state is unmistakable.
+   --------------------------------------------------------------------------- */
+.guided-photo-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(960px, 92vw);
+  max-height: 88vh;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.64);
+  background: linear-gradient(180deg, rgba(252, 250, 246, 0.99), rgba(244, 239, 231, 0.98));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 36px 90px rgba(17, 17, 17, 0.24);
+  overflow: hidden;
+}
+
+.guided-photo-dialog__body {
+  overflow: auto;
+  padding: 16px 20px;
+}
+
+.guided-photo-dialog__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 10px;
+}
+
+.guided-photo-tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(17, 17, 17, 0.12);
+  background: rgba(17, 17, 17, 0.06);
+  cursor: pointer;
+}
+
+.guided-photo-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.guided-photo-tile:hover {
+  border-color: rgba(17, 17, 17, 0.32);
+}
+
+.guided-photo-tile.is-selected {
+  border-color: #111111;
+  box-shadow: 0 0 0 2px rgba(17, 17, 17, 0.16);
+}
+
+.guided-photo-tile.is-selected img {
+  filter: brightness(0.94);
+}
+
+.guided-photo-tile.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(17, 17, 17, 0.14);
+  pointer-events: none;
+}
+
+.guided-photo-tile__check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: #111111;
+  box-shadow: 0 4px 10px rgba(17, 17, 17, 0.28);
+  color: #ffffff;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.guided-photo-tile__index {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.94);
+  color: #111111;
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.guided-photo-tile__name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 14px 7px 5px;
+  background: linear-gradient(180deg, rgba(17, 17, 17, 0), rgba(17, 17, 17, 0.72));
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.guided-photo-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+  background: rgba(250, 247, 241, 0.98);
+}
+
+.guided-photo-dialog__actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .guided-photo-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .guided-photo-dialog__grid {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
   }
 }

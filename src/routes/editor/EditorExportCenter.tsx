@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useT } from '../../i18n';
+import { CloseIconButton } from '../../ui/CloseIconButton';
 import { useModalFocus } from '../../ui/useModalFocus';
 import {
   exportFormatMeta,
@@ -95,8 +96,7 @@ export function EditorExportCenter({
           </div>
           <div className="editor-modal__actions">
             <span className="panel-tag">{exportFormatMeta[exportSettings.format].label}</span>
-            <button type="button" className="button button--ghost button--small" disabled={exportActionBusy} onClick={onClose}>
-              {t('Close')}</button>
+            <CloseIconButton disabled={exportActionBusy} onClick={onClose} />
           </div>
         </header>
         <div className="export-dialog__body">

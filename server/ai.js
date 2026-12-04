@@ -97,11 +97,11 @@ function buildPageBudgetInstruction(imageCount) {
 // frame shape, and may crop/scale inside it.
 const AI_TEMPLATE_BLUEPRINT = {
   cover: {
-    frames: [{ slot: 'hero', aspect: 0.82 }],
+    frames: [{ slot: 'hero', aspect: 0.85 }],
     text: { title: 12, deck: 34, caption: 26, kicker: 0, body: 0 },
   },
   essay: {
-    frames: [{ slot: 'hero', aspect: 0.38 }],
+    frames: [{ slot: 'hero', aspect: 0.35 }],
     text: { kicker: 12, title: 16, deck: 46, body: 150, caption: 30 },
   },
   folio: {
@@ -130,8 +130,8 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   contrast: {
     frames: [
-      { slot: 'wide', aspect: 2.15 },
-      { slot: 'lead', aspect: 0.53 },
+      { slot: 'wide', aspect: 2.17 },
+      { slot: 'lead', aspect: 0.52 },
     ],
     text: { kicker: 10, title: 16, deck: 40, body: 80, caption: 24 },
   },
@@ -144,9 +144,9 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   mosaic: {
     frames: [
-      { slot: 'lead', aspect: 0.48 },
-      { slot: 'top', aspect: 0.84 },
-      { slot: 'bottom', aspect: 0.84 },
+      { slot: 'lead', aspect: 0.43 },
+      { slot: 'top', aspect: 0.75 },
+      { slot: 'bottom', aspect: 0.75 },
     ],
     text: { kicker: 10, title: 14, deck: 34, body: 70, caption: 22 },
   },
@@ -160,9 +160,9 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   band: {
     frames: [
-      { slot: 'hero', aspect: 1.51 },
-      { slot: 'left', aspect: 0.92 },
-      { slot: 'right', aspect: 0.92 },
+      { slot: 'hero', aspect: 1.45 },
+      { slot: 'left', aspect: 0.88 },
+      { slot: 'right', aspect: 0.88 },
     ],
     text: { kicker: 10, title: 16, deck: 30, caption: 22, body: 0 },
   },
@@ -172,8 +172,8 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   stack: {
     frames: [
-      { slot: 'a', aspect: 1.75 },
-      { slot: 'b', aspect: 0.8 },
+      { slot: 'a', aspect: 1.76 },
+      { slot: 'b', aspect: 0.81 },
     ],
     text: { kicker: 10, title: 16, deck: 40, caption: 22, body: 80 },
   },
@@ -188,15 +188,15 @@ const AI_TEMPLATE_BLUEPRINT = {
   contact: {
     frames: [
       { slot: 'a', aspect: 1.0 },
-      { slot: 'b', aspect: 0.62 },
-      { slot: 'c', aspect: 0.62 },
+      { slot: 'b', aspect: 0.63 },
+      { slot: 'c', aspect: 0.63 },
       { slot: 'd', aspect: 1.0 },
     ],
     text: { kicker: 8, title: 14, deck: 0, caption: 16, body: 0 },
   },
   strip: {
     frames: [
-      { slot: 'lead', aspect: 1.44 },
+      { slot: 'lead', aspect: 1.45 },
       { slot: 'a', aspect: 0.6 },
       { slot: 'b', aspect: 0.6 },
       { slot: 'c', aspect: 0.6 },
@@ -205,11 +205,11 @@ const AI_TEMPLATE_BLUEPRINT = {
   },
   quintet: {
     frames: [
-      { slot: 'a', aspect: 0.8 },
+      { slot: 'a', aspect: 0.81 },
       { slot: 'b', aspect: 0.8 },
-      { slot: 'c', aspect: 0.51 },
-      { slot: 'd', aspect: 0.51 },
-      { slot: 'e', aspect: 0.51 },
+      { slot: 'c', aspect: 0.52 },
+      { slot: 'd', aspect: 0.52 },
+      { slot: 'e', aspect: 0.52 },
     ],
     text: { kicker: 10, title: 16, deck: 34, caption: 22, body: 0 },
   },
@@ -359,10 +359,10 @@ export const AI_LAYOUT_GUIDE = `【版式与容量手册】（文字按中文字
 ${JSON.stringify(AI_TEMPLATE_BLUEPRINT)}
 
 - 每页必须返回 frames 数组，按该模板的全部 slot 逐一给出对象：{"slot":"...","assetIndex":0,"crop":{"x":50,"y":50,"scale":1}}。不要再用 assetIndexes。
-- 细长画框：essay≈0.38、diptych≈0.4、triptych≈0.25、mosaic lead≈0.48、contrast lead≈0.53、strip 三联≈0.6。不要把横向主体硬塞进去；如果必须使用，请选择主体本身竖向、或主体可被完整容纳的照片，并用 crop 把主体放在可见区域。
-- 横向画框：panorama≈1.63、contrast wide≈2.15、band hero≈1.51、strip lead≈1.44、stack 上框≈1.75。不要把竖向主体硬塞进去，除非主体在横向裁切后仍完整、可读。
+- 细长画框：essay≈0.35、diptych≈0.4、triptych≈0.25、mosaic lead≈0.43、contrast lead≈0.53、strip 三联≈0.6。不要把横向主体硬塞进去；如果必须使用，请选择主体本身竖向、或主体可被完整容纳的照片，并用 crop 把主体放在可见区域。
+- 横向画框：panorama≈1.63、contrast wide≈2.17、band hero≈1.45、strip lead≈1.44、stack 上框≈1.76。不要把竖向主体硬塞进去，除非主体在横向裁切后仍完整、可读。
 - 竖向窄画框：contrast lead≈0.53、strip 三联≈0.6、quintet 下排≈0.51、hexa 六格≈0.52、stack 下框≈0.8。适合竖构图或可居中裁切的主体。
-- 近方形/竖向画框：cover≈0.82、folio≈0.8、grid≈0.82、mosaic support≈0.84、feature 两小图≈1.01、contact 上下两方图≈1.0，适合大多数照片。
+- 近方形/竖向画框：cover≈0.85、folio≈0.8、grid≈0.82、mosaic support≈0.75、feature 两小图≈1.01、contact 上下两方图≈1.0，适合大多数照片。
 - crop.x / crop.y 是裁剪中心在原图中的百分比（0 最左/最上，50 居中，100 最右/最下）；crop.scale 是相对 cover 基准的放大倍数，通常 1–2，任何时候不得超过 4。根据缩略图或档案中的主体框位置设置 x/y，让主体完整留在画框内。
 - 每页文字必须能放进对应模板的 text 容量；宁可短，不要顶满。没有该字段时输出空字符串。
 
