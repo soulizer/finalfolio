@@ -1813,7 +1813,7 @@ export function EditorPage() {
                     </button>
                     <button
                       type="button"
-                      className="button button--ghost button--small layout-selection-actions__replace"
+                      className="button button--primary button--small layout-selection-actions__replace"
                       disabled={isCurrentLayoutSelected}
                       onClick={() => {
                         applyTemplateChoice(templateChoice);
@@ -1863,18 +1863,6 @@ export function EditorPage() {
                     {t('No saved layout holds %s photos.').replace('%s', String(layoutSlotFilter))}
                   </p>
                 ) : null}
-                <div className="layout-picker-footer">
-                  <button
-                    type="button"
-                    className="button button--ghost button--small"
-                    onClick={() => {
-                      setLayoutDialogOpen(false);
-                      openNewLayoutEditor();
-                    }}
-                  >
-                    {t('New custom layout')}
-                  </button>
-                </div>
 
     </>
   );
@@ -2581,7 +2569,19 @@ export function EditorPage() {
                   </div>
                 </header>
                 <div className="layout-picker-dialog__body">{layoutPickerBody}</div>
-                <div className="layout-picker-dialog__footer">{layoutPickerActions}</div>
+                <div className="layout-picker-dialog__footer">
+                  <button
+                    type="button"
+                    className="button button--ghost button--small layout-picker-dialog__new"
+                    onClick={() => {
+                      setLayoutDialogOpen(false);
+                      openNewLayoutEditor();
+                    }}
+                  >
+                    {t('New custom layout')}
+                  </button>
+                  {layoutPickerActions}
+                </div>
               </div>
             </div>
           ) : null}

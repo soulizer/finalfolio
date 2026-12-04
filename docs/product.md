@@ -160,6 +160,12 @@ never re-renders the photo grid.
 The classic editor also filters layouts by photo count, so the same
 "how many photos does this page hold" logic is available without the studio.
 
+The public homepage runs one narrative: hero with a live render preview and
+three product facts, one short editorial note, a single how-it-works section
+(four steps plus three trust notes), the workflow demo, the positioning band
+and the closing CTA. Repeated benefit sections were removed, and the demo's
+canvas/copy now fit inside its frame instead of overlapping.
+
 ## 4. Sharing and export
 
 - Share links are read-only and can be enabled/disabled per project.

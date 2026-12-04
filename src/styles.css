@@ -378,8 +378,8 @@ a:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr);
   gap: clamp(34px, 4.5vw, 56px);
-  align-items: start;
-  padding: 36px 0 var(--site-section-space);
+  align-items: center;
+  padding: 40px 0 clamp(40px, 4.5vw, 64px);
 }
 
 .eyebrow {
@@ -421,6 +421,36 @@ a:focus-visible {
   gap: 14px;
   margin-top: 30px;
   flex-wrap: wrap;
+}
+
+.hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  max-width: 34rem;
+  margin: 30px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.hero__facts li {
+  position: relative;
+  padding-left: 15px;
+}
+
+.hero__facts li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
 }
 
 .cta-panel__actions {
@@ -630,7 +660,6 @@ a:focus-visible {
 
 .hero__preview {
   position: relative;
-  min-height: 640px;
 }
 
 .hero-proof {
@@ -683,8 +712,8 @@ a:focus-visible {
 .hero-proof__grid {
   position: relative;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 84px, #000 calc(100% - 22px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 84px, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 18px), transparent 100%);
 }
 
 
@@ -701,9 +730,9 @@ a:focus-visible {
 .hero-proof__page {
   display: grid;
   box-sizing: border-box;
-  flex: 0 0 clamp(150px, 13.5vw, 196px);
-  gap: 10px;
-  padding: 14px;
+  flex: 0 0 clamp(132px, 10.5vw, 149px);
+  gap: 8px;
+  padding: 10px;
   border-radius: var(--radius-lg);
   border: 1px solid rgba(17, 17, 17, 0.1);
   background: rgba(255, 255, 255, 0.6);
@@ -730,10 +759,14 @@ a:focus-visible {
 }
 
 .hero-proof__caption strong {
+  display: -webkit-box;
   font-family: var(--font-ui);
-  font-size: 1.15rem;
+  font-size: 0.98rem;
   font-weight: 500;
-  line-height: 1.04;
+  line-height: 1.1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -751,7 +784,7 @@ a:focus-visible {
 }
 
 .editorial-note {
-  padding: 38px 0 var(--site-section-space);
+  padding: 34px 0 clamp(36px, 4vw, 56px);
   border-top: 1px solid var(--line);
 }
 
@@ -810,8 +843,8 @@ a:focus-visible {
   display: grid;
   grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1.28fr);
   gap: var(--grid-gap);
-  align-items: start;
-  padding-bottom: var(--site-section-space);
+  align-items: center;
+  padding-bottom: clamp(40px, 4.5vw, 64px);
 }
 
 .split-panel__copy {
@@ -1084,8 +1117,8 @@ a:focus-visible {
   place-items: center;
   width: min(100%, 356px);
   min-width: 0;
-  min-height: 418px;
-  padding: 22px 18px;
+  min-height: 356px;
+  padding: 18px 16px;
   border-radius: var(--radius-xl);
   overflow: hidden;
   border: 1px solid rgba(17, 17, 17, 0.08);
@@ -1100,7 +1133,7 @@ a:focus-visible {
 .browser-stage__canvas-stack {
   position: relative;
   width: 100%;
-  min-height: 372px;
+  min-height: 310px;
 }
 
 .browser-stage__canvas-card {
@@ -1150,11 +1183,10 @@ a:focus-visible {
 
 .browser-stage__copy {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   width: min(100%, 356px);
-  min-height: 126px;
   justify-self: center;
-  padding: 18px;
+  padding: 14px 16px;
   border-radius: var(--radius-lg);
   border: 1px solid rgba(17, 17, 17, 0.08);
   background: rgba(250, 248, 243, 0.92);
@@ -1172,13 +1204,13 @@ a:focus-visible {
 .browser-stage__copy strong {
   display: -webkit-box;
   font-family: var(--font-ui);
-  font-size: 1.44rem;
+  font-size: 1.24rem;
   font-weight: 500;
-  line-height: 1.05;
-  min-height: calc(3 * 1.05em);
+  line-height: 1.1;
+  min-height: calc(2 * 1.1em);
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
 .browser-stage__field {
@@ -4017,8 +4049,8 @@ a:focus-visible {
   inset: auto 0 0;
   display: grid;
   gap: var(--page-copy-gap);
-  width: min(78%, 104mm);
-  padding: 9mm 8mm 8mm;
+  /* The gradient spans the full page width; only the copy is inset. */
+  padding: 10mm 8mm 8mm;
   color: #ffffff;
   background: linear-gradient(180deg, rgba(17, 17, 17, 0) 0%, rgba(17, 17, 17, 0.68) 100%);
   /* The frame below is rounded; a square-cornered band would poke past it at
@@ -7718,8 +7750,8 @@ button.asset-frame {
   width: var(--site-width);
   margin: 0 auto;
   display: grid;
-  gap: 22px;
-  padding-bottom: var(--site-section-space);
+  gap: 20px;
+  padding-bottom: clamp(40px, 4.5vw, 64px);
 }
 
 .product-brief__intro {
@@ -7752,18 +7784,28 @@ button.asset-frame {
 .product-brief__notes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 10px 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }
 
-.product-brief-card,
-.product-brief-note {
+.product-brief-card {
   display: grid;
   gap: 10px;
-  padding: 22px;
+  padding: 18px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line);
   background: rgba(250, 248, 243, 0.78);
   box-shadow: var(--shadow);
+}
+
+.product-brief-note {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .product-brief-card span {
@@ -13096,13 +13138,21 @@ html[lang='zh-CN'] body {
 
 /* The commit row lives in the dialog footer so it never covers the grid. */
 .layout-picker-dialog__footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   padding: 12px 20px 16px;
   border-top: 1px solid var(--line);
   background: rgba(250, 247, 241, 0.98);
 }
 
+.layout-picker-dialog__new {
+  flex: none;
+}
+
 .layout-picker-dialog__footer .layout-selection-actions {
   display: grid;
+  flex: 1;
   gap: 8px;
 }
 

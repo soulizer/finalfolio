@@ -193,7 +193,7 @@ export function HomePage() {
   const heroPreviewStyle = useMemo(
     () =>
       ({
-        '--page-scale': mobilePreviewMode ? 0.17 : 0.19,
+        '--page-scale': mobilePreviewMode ? 0.15 : 0.16,
         ...buildProjectFontVars(homepagePreview.fonts),
       }) as CSSProperties,
     [homepagePreview.fonts, mobilePreviewMode],
@@ -434,6 +434,11 @@ export function HomePage() {
                 {t(siteContent.hero.tertiaryCtaLabel)}
               </a>
             </div>
+            <ul className="hero__facts">
+              <li>{t('A4 print-ready output')}</li>
+              <li>{t('Real server projects')}</li>
+              <li>{t('Read-only share links')}</li>
+            </ul>
           </div>
 
           <div className="hero__preview hero-proof" aria-label={t("Featured magazine output preview")}>
@@ -501,16 +506,6 @@ export function HomePage() {
 
         <section className="editorial-note" data-reveal>
           <p>{t(siteContent.editorialNote.body)}</p>
-        </section>
-
-        <section className="feature-grid" id="product" data-reveal>
-          {siteContent.features.map((feature, index) => (
-            <article key={feature.id} className="feature-card">
-              <p className="feature-card__index">0{index + 1}</p>
-              <h2>{t(feature.title)}</h2>
-              <p>{t(feature.copy)}</p>
-            </article>
-          ))}
         </section>
 
         <section className="product-brief" data-reveal>
