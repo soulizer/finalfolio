@@ -4518,8 +4518,12 @@ a:focus-visible {
 }
 
 .asset-frame.is-selected {
-  outline: 2px solid rgba(17, 17, 17, 0.4);
-  outline-offset: 0;
+  /* A soft double ring follows the frame radius; a bare outline renders as a
+     hard square-cornered box on some browsers. */
+  outline: none;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.92),
+    0 0 0 3px rgba(17, 17, 17, 0.16);
 }
 
 .asset-frame.is-draggable {
@@ -4569,8 +4573,8 @@ a:focus-visible {
 }
 
 .asset-frame.is-drop-target {
-  outline: 2px dashed rgba(17, 17, 17, 0.55);
-  outline-offset: -4px;
+  outline: 1.5px dashed rgba(17, 17, 17, 0.32);
+  outline-offset: -5px;
 }
 
 @media (hover: none) {
@@ -4936,8 +4940,10 @@ button.asset-frame {
 .page-chip__actions {
   grid-area: actions;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 4px;
+  row-gap: 4px;
   margin-top: 2px;
   padding: 0;
   border-radius: 0;
@@ -8244,8 +8250,8 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .magazine-editable:hover,
 .magazine-editable:focus-visible {
-  background: rgba(255, 232, 168, 0.35);
-  box-shadow: 0 0 0 2px rgba(255, 214, 102, 0.35);
+  background: rgba(255, 232, 168, 0.28);
+  box-shadow: 0 0 0 1px rgba(214, 168, 64, 0.28);
   outline: none;
 }
 
@@ -8654,9 +8660,9 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .magazine-editable[contenteditable='true']:focus {
   outline: none;
-  background: rgba(255, 226, 150, 0.3);
-  box-shadow: 0 0 0 2px rgba(214, 168, 64, 0.4);
-  border-radius: 2px;
+  background: rgba(255, 226, 150, 0.24);
+  box-shadow: 0 0 0 1px rgba(214, 168, 64, 0.32);
+  border-radius: 3px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -9063,11 +9069,24 @@ html[lang='zh-CN'] body {
   height: 13px;
 }
 
+.page-chip__action--layout {
+  width: auto;
+  min-width: 0;
+  height: var(--control-height-xs);
+  grid-auto-flow: column;
+  gap: 3px;
+  padding: 0 6px;
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  letter-spacing: 0.01em;
+}
+
 .page-chip__actions {
   grid-area: auto;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 4px;
   margin-top: 2px;
 }
 
@@ -12241,14 +12260,16 @@ html[lang='zh-CN'] body {
 }
 
 .guided-template-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
 }
 
 .guided-template {
   display: grid;
   justify-items: center;
+  width: 118px;
   gap: 4px;
   padding: 8px 6px;
   border: var(--field-border);
@@ -12259,73 +12280,45 @@ html[lang='zh-CN'] body {
   cursor: pointer;
 }
 
+/* Multi-page combos keep the single card's height: each page schematic is the
+   same size, the card just gets wider. */
+.guided-template--multi {
+  width: auto;
+}
+
 .guided-template:hover {
   border-color: rgba(17, 17, 17, 0.3);
 }
 
-.guided-template .layout-thumb {
+.guided-template__pages {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
   width: 100%;
+}
+
+.guided-template__page {
+  display: block;
+  flex: none;
+  width: 100px;
+}
+
+.guided-template__page .layout-thumb {
+  width: 100%;
+}
+
+.guided-template__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .guided-template small {
   color: var(--muted);
   font-size: 0.68rem;
 }
-
-.guided-combos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px;
-}
-
-.guided-combo {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border: var(--field-border);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-
-.guided-combo:hover {
-  border-color: rgba(17, 17, 17, 0.3);
-}
-
-.guided-combo__pages {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.guided-combo__page {
-  display: block;
-  width: 52px;
-}
-
-.guided-combo__page .layout-thumb {
-  width: 100%;
-}
-
-.guided-combo__meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 0.74rem;
-}
-
-.guided-combo__meta strong {
-  color: var(--ink);
-  font-size: 0.9rem;
-  letter-spacing: 0.04em;
-}
-
 
 /* Arranged pages: template thumbnail + the real photos on each page. */
 .guided-results {
@@ -12512,6 +12505,7 @@ html[lang='zh-CN'] body {
 
 /* Layout schematic and the real photos share one baseline. */
 .guided-result-card__media {
+  --guided-result-photo: 44px;
   display: flex;
   align-items: center;
   gap: var(--guided-gutter);
@@ -12519,7 +12513,7 @@ html[lang='zh-CN'] body {
 
 .guided-result-card__layout {
   flex: none;
-  width: 31px;
+  width: calc(var(--guided-result-photo) * 210 / 297);
 }
 
 .guided-result-card__layout .layout-thumb {
@@ -12535,8 +12529,8 @@ html[lang='zh-CN'] body {
 
 .guided-result-photo {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: var(--guided-result-photo, 44px);
+  height: var(--guided-result-photo, 44px);
   overflow: hidden;
   border-radius: var(--radius-xs);
   background: rgba(17, 17, 17, 0.06);
@@ -12780,10 +12774,15 @@ html[lang='zh-CN'] body {
   gap: var(--guided-gutter);
 }
 
-/* The template icon and the photos share one height; photos are squares. */
+/* The template icon and the photos share one height; photos are squares and
+   the A4 schematic width is derived from that height. */
+.guided-text-card__media {
+  --guided-copy-photo: 56px;
+}
+
 .guided-text-card__thumb {
   flex: none;
-  width: 40px;
+  width: calc(var(--guided-copy-photo) * 210 / 297);
 }
 
 .guided-text-card__thumb .layout-thumb {
@@ -12798,8 +12797,8 @@ html[lang='zh-CN'] body {
 }
 
 .guided-text-card__photos .guided-result-photo {
-  width: 56px;
-  height: 56px;
+  width: var(--guided-copy-photo);
+  height: var(--guided-copy-photo);
 }
 
 .guided-text-card__actions {
@@ -12818,12 +12817,6 @@ html[lang='zh-CN'] body {
 .guided-text-card__title span {
   color: var(--muted);
   font-size: 0.74rem;
-}
-
-.guided-text-card__photos {
-  display: flex;
-  gap: 4px;
-  margin-top: 4px;
 }
 
 
@@ -13057,41 +13050,6 @@ html[lang='zh-CN'] body {
   padding-bottom: 18px;
 }
 
-/* One small entry point on the stage keeps the picker one click away. */
-.editor-stage__layout-chip {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(17, 17, 17, 0.14);
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(8px);
-  font-family: var(--font-ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.01em;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.editor-stage__layout-chip strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.editor-stage__layout-chip:hover {
-  border-color: rgba(17, 17, 17, 0.3);
-  color: var(--ink);
-}
-
-.page-strip-layout-button {
-  margin-left: auto;
-}
-
 /* Start → keep → share: one project card, three clear groups. */
 .editor-project-start {
   margin-top: 10px;
@@ -13217,11 +13175,6 @@ html[lang='zh-CN'] body {
     height: 100dvh;
     border-radius: 0;
   }
-
-  .editor-stage__layout-chip {
-    top: 10px;
-    right: 10px;
-  }
 }
 
 
@@ -13267,4 +13220,27 @@ html[lang='zh-CN'] body {
   min-height: 24px;
   height: auto;
   padding-right: 26px;
+}
+
+
+@media (min-width: 900px) {
+  .page-chip__actions .page-chip__action {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+  }
+
+  .page-chip__actions .page-chip__action svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .page-chip__actions .page-chip__action--layout {
+    width: auto;
+    min-width: 0;
+    height: 22px;
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 0.64rem;
+  }
 }

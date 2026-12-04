@@ -1781,7 +1781,8 @@ try {
     assert.match(editorPage, /layout-picker-dialog/);
     assert.match(editorPage, /layout-picker-dialog__footer/);
     assert.match(editorPage, /layoutDialogOpen/);
-    assert.match(editorPage, /editor-stage__layout-chip/);
+    assert.match(editorPage, /page-chip__action--layout/);
+    assert.match(editorPage, /setLayoutSlotFilter\(capacity\)/);
     assert.match(editorPage, /editor-project-share/);
     assert.match(projectPrimaryPanel, /shareSlot/);
     assert.match(projectPrimaryPanel, /guided-field__control/);

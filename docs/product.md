@@ -54,10 +54,11 @@ Fields across the app use the inset label pattern (`.field`, `.guided-field`):
 the caption sits inside the control box and the input/select/textarea inside is
 borderless.
 
-Layout choice is a focused dialog rather than a permanent panel: the selected
-page in the sequence (or the small chip on the stage) opens the picker, which
-filters by photo count, previews every built-in or saved layout, and commits
-with **Insert above**, **Insert below** or **Replace this page**. Project
+Layout choice is a focused dialog rather than a permanent panel: the layout
+action sits in the selected page's own action row (colour, duplicate, move,
+delete), so it always acts on that page. The dialog opens already filtered to
+that page's photo capacity, previews every built-in or saved layout, and
+commits with **Insert above**, **Insert below** or **Replace this page**. Project
 templates live in the same place — one **Project templates** button on the
 project panel opens the starter packs — and the share link sits with the
 project, with regenerate/disable folded into a `…` menu.
@@ -126,9 +127,9 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   of the control, not above it. "Write with AI" (or per-page "Rewrite") calls
   `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing.
-- Multi-page recommendations render as compact cards (mini page schematics
-  plus `<sizes> · <page count>`) in a responsive grid, not one full-width row
-  per combination.
+- Recommendations share one card: single layouts show one schematic, multi-page
+  combinations keep the same card height and add one schematic per page, with
+  the card widening instead. Nothing is boxed differently by page count.
 - Arranged pages reorder three ways with one visual language: a drag handle in
   the card header (with a drop line), the chevron buttons, and Alt/Meta +
   ArrowUp/Down on the focused handle. Page order is export order.

@@ -17,7 +17,7 @@ test('editor leads with photos and the new layout picker', async ({ page }) => {
   await expect(importForm.getByRole('button', { name: /Import/ })).toBeDisabled();
 
   // The layout dialog renders A4-proportion schematics.
-  const picker = await openLayoutPicker(page);
+  const picker = await openLayoutPicker(page, { all: true });
   await expect(picker.locator('.layout-card').first()).toBeVisible();
   const thumbRatio = await picker.locator('.layout-thumb__page').first().evaluate((el) => {
     const rect = el.getBoundingClientRect();
@@ -75,7 +75,7 @@ test('a failed URL import keeps the URL so it can be retried', async ({ page }) 
 test('saved layouts share the layout grid', async ({ page }) => {
   await signIn(page, '/editor');
 
-  const picker = await openLayoutPicker(page);
+  const picker = await openLayoutPicker(page, { all: true });
   const grid = picker.locator('.layout-grid').first();
   await expect(grid.locator('.layout-card').first()).toBeVisible();
   expect(await grid.locator('.layout-card').count()).toBeGreaterThan(6);
@@ -89,7 +89,7 @@ test('saved layouts share the layout grid', async ({ page }) => {
 test('custom layouts can be renamed and the name persists', async ({ page }) => {
   await signIn(page, '/editor');
 
-  const picker = await openLayoutPicker(page);
+  const picker = await openLayoutPicker(page, { all: true });
   const customCard = picker.locator('.layout-card--custom').first();
   await customCard.locator('.layout-card__pick').click();
   await page.locator('.layout-selection-actions').getByRole('button', { name: 'Edit layout' }).click();
@@ -101,18 +101,18 @@ test('custom layouts can be renamed and the name persists', async ({ page }) => 
   await nameInput.fill(nextName);
   await dialog.getByRole('button', { name: 'Save layout' }).click();
   await expect(dialog).toHaveCount(0);
-  await openLayoutPicker(page);
+  await openLayoutPicker(page, { all: true });
   await expect(page.locator('.layout-picker-dialog .layout-card__name', { hasText: nextName })).toBeVisible();
 
   await page.reload();
-  await openLayoutPicker(page);
+  await openLayoutPicker(page, { all: true });
   await expect(page.locator('.layout-picker-dialog .layout-card__name', { hasText: nextName })).toBeVisible();
 });
 
 test('saving a new custom layout adds it to the visible grid', async ({ page }) => {
   await signIn(page, '/editor');
 
-  await openLayoutPicker(page);
+  await openLayoutPicker(page, { all: true });
   await page.getByRole('button', { name: 'New custom layout' }).click();
   const dialog = page.locator('.layout-editor-dialog');
   await expect(dialog).toBeVisible();
@@ -122,7 +122,7 @@ test('saving a new custom layout adds it to the visible grid', async ({ page }) 
   await dialog.getByRole('button', { name: 'Save layout' }).click();
 
   await expect(dialog).toHaveCount(0);
-  await openLayoutPicker(page);
+  await openLayoutPicker(page, { all: true });
   await expect(
     page.locator('.layout-picker-dialog .layout-grid').first().locator('.layout-card__name', { hasText: 'Fresh Layout' }),
   ).toBeVisible();
@@ -131,7 +131,7 @@ test('saving a new custom layout adds it to the visible grid', async ({ page }) 
 test('layout editor warns before discarding unsaved edits', async ({ page }) => {
   await signIn(page, '/editor');
 
-  const picker = await openLayoutPicker(page);
+  const picker = await openLayoutPicker(page, { all: true });
   await picker.locator('.layout-card--custom').first().locator('.layout-card__pick').click();
   await page.locator('.layout-selection-actions').getByRole('button', { name: 'Edit layout' }).click();
   const dialog = page.locator('.layout-editor-dialog');
@@ -150,12 +150,12 @@ test('layout editor warns before discarding unsaved edits', async ({ page }) => 
 test('inserting a saved layout keeps the layout selected', async ({ page }) => {
   await signIn(page, '/editor');
 
-  const picker = await openLayoutPicker(page);
+  const picker = await openLayoutPicker(page, { all: true });
   const customCard = picker.locator('.layout-card--custom').first();
   await customCard.locator('.layout-card__pick').click();
   await picker.locator('.layout-selection-actions').getByRole('button', { name: 'Insert below' }).click();
 
-  await openLayoutPicker(page);
+  await openLayoutPicker(page, { all: true });
   await expect(page.locator('.layout-picker-dialog .layout-selection-actions').getByRole('button', { name: 'Edit layout' })).toBeVisible();
   await expect(page.locator('.layout-picker-dialog .layout-card--custom.is-active')).toHaveCount(1);
 });
@@ -163,7 +163,7 @@ test('inserting a saved layout keeps the layout selected', async ({ page }) => {
 test('custom layouts can be deleted without touching the current page', async ({ page }) => {
   await signIn(page, '/editor');
 
-  const picker = await openLayoutPicker(page);
+  const picker = await openLayoutPicker(page, { all: true });
   const customCard = picker.locator('.layout-card--custom').first();
   const name = (await customCard.locator('.layout-card__name').innerText()).trim();
   await customCard.locator('.layout-card__pick').click();
@@ -175,7 +175,7 @@ test('custom layouts can be deleted without touching the current page', async ({
   await expect(confirm).toContainText('Delete this layout?');
   await confirm.getByRole('button', { name: 'Delete layout' }).click();
   await expect(dialog).toHaveCount(0);
-  await openLayoutPicker(page);
+  await openLayoutPicker(page, { all: true });
   await expect(page.locator('.layout-picker-dialog .layout-card__name', { hasText: name })).toHaveCount(0);
 });
 
@@ -186,17 +186,17 @@ test('applying a layout from the card keeps the current page and adds pages belo
   await expect(pageChips.first()).toBeVisible();
   const initialCount = await pageChips.count();
 
-  let picker = await openLayoutPicker(page);
+  let picker = await openLayoutPicker(page, { all: true });
   const gridCard = picker.locator('.layout-card').nth(3);
   await gridCard.locator('.layout-card__pick').click();
   await picker.locator('.layout-selection-actions').getByRole('button', { name: 'Insert below' }).click();
   await expect(pageChips).toHaveCount(initialCount + 1);
 
-  picker = await openLayoutPicker(page);
+  picker = await openLayoutPicker(page, { all: true });
   const essayCard = picker.locator('.layout-card').nth(1);
   await essayCard.locator('.layout-card__pick').click();
   await picker.locator('.layout-selection-actions').getByRole('button', { name: 'Replace this page' }).click();
-  picker = await openLayoutPicker(page);
+  picker = await openLayoutPicker(page, { all: true });
   await expect(picker.locator('.layout-card').nth(1)).toHaveClass(/is-active/);
 });
 
@@ -265,7 +265,7 @@ test('replacing the page layout keeps its copy and assigned photo', async ({ pag
   });
   await expect(page.locator('.asset-frame[data-has-asset="true"]').first()).toBeVisible();
 
-  const picker = await openLayoutPicker(page);
+  const picker = await openLayoutPicker(page, { all: true });
   const essay = picker.locator('.layout-grid').first().locator('.layout-card').nth(1);
   await essay.locator('.layout-card__pick').click();
   await picker.locator('.layout-selection-actions').getByRole('button', { name: 'Replace this page' }).click();
@@ -278,7 +278,7 @@ test('every built-in layout commits in-place copy without a popover', async ({ p
   test.setTimeout(300_000);
   await signIn(page, '/editor');
 
-  await openLayoutPicker(page);
+  await openLayoutPicker(page, { all: true });
   const cards = page.locator('.layout-picker-dialog .layout-grid .layout-card');
   await expect(cards.first()).toBeVisible();
   const names = await cards.locator('.layout-card__name').allInnerTexts();
@@ -286,7 +286,7 @@ test('every built-in layout commits in-place copy without a popover', async ({ p
   await page.locator('.layout-picker-dialog').getByRole('button', { name: 'Close' }).click();
 
   for (const [index, name] of names.entries()) {
-    const picker = await openLayoutPicker(page);
+    const picker = await openLayoutPicker(page, { all: true });
     const card = picker.locator('.layout-grid .layout-card').nth(index);
     await card.locator('.layout-card__pick').click();
     const replace = picker.locator('.layout-selection-actions').getByRole('button', { name: 'Replace this page' });
@@ -323,7 +323,7 @@ test('language toggle switches the editor and homepage to Chinese', async ({ pag
   await page.goto('/editor');
   await expect(page.getByText('页面顺序').first()).toBeVisible();
   await expect(page.getByText('照片').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: '版式' }).first()).toBeVisible();
+  await expect(page.getByText('版式', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('分享', { exact: true }).first()).toBeVisible();
 
   // Persisted choice survives a reload.

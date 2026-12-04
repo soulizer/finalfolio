@@ -1330,38 +1330,57 @@ export function GuidedStudio({
                 </div>
 
                 <div className="guided-recommend__scroll">
-                  {pickedCount >= 1 && pickedCount <= 4 ? (
-                    <div className="guided-template-grid">
-                      {recommendations.map((template) => (
-                        <button key={template} type="button" className="guided-template" onClick={() => matchTemplate(template)}>
-                          <LayoutThumbnail templateId={template} />
-                          <span>{t(getTemplateLabel(template))}</span>
-                          <small>{countLabel(templateSlotCount(template), '1 photo', '%s photos')}</small>
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {pickedCount > 4 ? (
-                    <div className="guided-combos">
-                      {combinations.map((sizes) => (
-                        <button key={sizes.join('-')} type="button" className="guided-combo" onClick={() => matchSizes(sizes)}>
-                          <span className="guided-combo__pages">
-                            {templatesForSizes(sizes).map((template, index) => (
-                              <span className="guided-combo__page" key={`${template}-${index}`}>
+                  <div className="guided-template-grid">
+                    {pickedCount > 4
+                      ? combinations.map((sizes) => {
+                          const combo = templatesForSizes(sizes);
+                          const multi = sizes.length > 1;
+                          return (
+                            <button
+                              key={sizes.join('-')}
+                              type="button"
+                              className={`guided-template${multi ? ' guided-template--multi' : ''}`}
+                              onClick={() => (multi ? matchSizes(sizes) : matchTemplate(combo[0]))}
+                            >
+                              <span className="guided-template__pages">
+                                {combo.map((template, index) => (
+                                  <span className="guided-template__page" key={`${template}-${index}`}>
+                                    <LayoutThumbnail templateId={template} />
+                                  </span>
+                                ))}
+                              </span>
+                              <span className="guided-template__name">
+                                {multi ? sizes.join(' + ') : t(getTemplateLabel(combo[0]))}
+                              </span>
+                              <small>
+                                {multi
+                                  ? countLabel(sizes.length, '1 page', '%s pages')
+                                  : countLabel(
+                                      combo.reduce((sum, template) => sum + templateSlotCount(template), 0),
+                                      '1 photo',
+                                      '%s photos',
+                                    )}
+                              </small>
+                            </button>
+                          );
+                        })
+                      : recommendations.map((template) => (
+                          <button
+                            key={template}
+                            type="button"
+                            className="guided-template"
+                            onClick={() => matchTemplate(template)}
+                          >
+                            <span className="guided-template__pages">
+                              <span className="guided-template__page">
                                 <LayoutThumbnail templateId={template} />
                               </span>
-                            ))}
-                          </span>
-                          <span className="guided-combo__meta">
-                            <strong>{sizes.join(' + ')}</strong>
-                            {countLabel(sizes.length, '1 page', '%s pages')}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-
+                            </span>
+                            <span className="guided-template__name">{t(getTemplateLabel(template))}</span>
+                            <small>{countLabel(pickedCount, '1 photo', '%s photos')}</small>
+                          </button>
+                        ))}
+                  </div>
                 </div>
               </section>
             </div>

@@ -1828,6 +1828,16 @@ export function EditorPage() {
                 </div>
   );
 
+  /** The picker opens on the selected page's own capacity, not on "all". */
+  const openLayoutDialog = () => {
+    const capacity =
+      selectedPage.template === 'custom' && selectedPage.customTemplate
+        ? selectedPage.customTemplate.frames.length
+        : templateMeta[selectedPage.template]?.slots.length ?? 0;
+    setLayoutSlotFilter(capacity);
+    setLayoutDialogOpen(true);
+  };
+
   const layoutPickerBody = (
     <>
                 <div className="layout-filter" role="group" aria-label={t('Filter layouts by photo count')}>
@@ -1975,14 +1985,6 @@ export function EditorPage() {
             <div className="editor-panel__toolbar">
               <span className="editor-panel__label">{t('Sequence')}</span>
               <span className="panel-tag">{sequenceLabel}</span>
-              <button
-                type="button"
-                className="button button--ghost button--micro page-strip-layout-button"
-                onClick={() => setLayoutDialogOpen(true)}
-                title={t('Choose the layout for this page')}
-              >
-                {t('Layout')}
-              </button>
               <PanelCollapseToggle />
             </div>
             <ul className="page-strip-titles" aria-label={t('Page titles')}>
@@ -2124,6 +2126,24 @@ export function EditorPage() {
                     </button>
                     {isActive ? (
                       <div className="page-chip__actions" aria-label={t('Actions for %s').replace('%s', pagePositionLabel)}>
+                        <button
+                          type="button"
+                          className="page-chip__action page-chip__action--layout"
+                          title={t('Choose the layout for this page')}
+                          aria-label={t('Choose the layout for this page')}
+                          aria-haspopup="dialog"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            selectPage(page.id);
+                            openLayoutDialog();
+                          }}
+                        >
+                          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2.5" y="2.5" width="11" height="11" rx="1.4" />
+                            <path d="M2.5 7h11M7 7v6.5" />
+                          </svg>
+                          <span>{t('Layout')}</span>
+                        </button>
                         <button
                           type="button"
                           className="page-chip__action page-chip__color-action"
@@ -2277,15 +2297,6 @@ export function EditorPage() {
         </aside>
 
         <main id="main-content" ref={editorStageRef} className="editor-stage" aria-label={t('Live page editor')}>
-          <button
-            type="button"
-            className="editor-stage__layout-chip"
-            onClick={() => setLayoutDialogOpen(true)}
-            title={t('Choose the layout for this page')}
-          >
-            <span>{t('Layout')}</span>
-            <strong>{t(selectedTemplateLabel)}</strong>
-          </button>
           <div className="editor-canvas" ref={canvasRef}>
             <div ref={sheetProbeRef} className="magazine-sheet-probe" aria-hidden="true" />
             <div className="magazine-sheet magazine-sheet--editor" style={previewStyle}>

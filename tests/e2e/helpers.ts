@@ -12,11 +12,21 @@ export async function signIn(page: Page, nextPath = '/account') {
   await expect(page).toHaveURL(new RegExp(`${escapePathForRegex(nextPath)}(?:$|\\?)`));
 }
 
-/** Opens the page-layout dialog from the sequence row and returns it. */
-export async function openLayoutPicker(page: Page) {
-  await page.getByRole('button', { name: 'Layout', exact: true }).first().click();
+/**
+ * Opens the page-layout dialog from the selected page's action row. The dialog
+ * starts filtered to that page's photo capacity; pass all: true for every
+ * layout (e.g. when asserting on saved custom layouts).
+ */
+export async function openLayoutPicker(page: Page, options: { all?: boolean } = {}) {
+  await page
+    .locator('.page-chip.is-active')
+    .getByRole('button', { name: 'Choose the layout for this page' })
+    .click();
   const dialog = page.locator('.layout-picker-dialog');
   await expect(dialog).toBeVisible();
+  if (options.all) {
+    await dialog.getByRole('button', { name: 'All layouts' }).click();
+  }
   return dialog;
 }
 

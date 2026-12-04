@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { signIn } from './helpers';
+import { openLayoutPicker, signIn } from './helpers';
 
 // The photo-first entry is only used by these specs; the rest of the suite
 // starts with the "template-first" preference from the storage state.
@@ -153,7 +153,7 @@ test('a large photo selection stays responsive and auto-arranges', async ({ page
   // Ctrl+A selects all photos in the window; the layout step must answer fast.
   await studio.locator('.guided-pool .ai-library-item').first().focus();
   await page.keyboard.press('Control+a');
-  await expect(studio.locator('.guided-combo').first()).toBeVisible({ timeout: 5_000 });
+  await expect(studio.locator('.guided-template').first()).toBeVisible({ timeout: 5_000 });
 
   await studio.getByRole('button', { name: 'Arrange the rest' }).click();
   await expect(studio.locator('.guided-result-card').first()).toBeVisible({ timeout: 10_000 });
@@ -162,9 +162,7 @@ test('a large photo selection stays responsive and auto-arranges', async ({ page
 
 test('the layout picker filters by photo count', async ({ page }) => {
   await signIn(page, '/editor');
-  await page.getByRole('button', { name: 'Layout', exact: true }).first().click();
-  const picker = page.locator('.layout-picker-dialog');
-  await expect(picker).toBeVisible();
+  const picker = await openLayoutPicker(page);
   const filter = picker.getByRole('group', { name: 'Filter layouts by photo count' });
   await expect(filter).toBeVisible();
 
