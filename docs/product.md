@@ -157,6 +157,10 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   of the control, not above it. "Write with AI" (or per-page "Rewrite") calls
   `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing.
+- The photos chosen on the first wall are carried into the layout step, so the
+  recommended layouts appear immediately instead of asking for the same
+  selection twice. Both photo walls filter by orientation
+  (all / landscape / portrait / square).
 - Recommendations share one card: single layouts show one schematic, multi-page
   combinations keep the same card height and add one schematic per page, with
   the card widening instead. Nothing is boxed differently by page count.
@@ -164,7 +168,7 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   the card header (with a drop line), the chevron buttons, and Alt/Meta +
   ArrowUp/Down on the focused handle. Page order is export order.
 - Finishing does not reset the studio, so the editor can reopen the guided pages
-  (left-rail "Start from photos") and adjust them; closing the tab with unsaved
+  (the project card's guided entry) and adjust them; closing the tab with unsaved
   work now triggers the browser's leave confirmation.
 - Finishing replaces the project pages, merges newly created assets, and resets
   the studio. "Start from a template" remembers `finalfolio-editor-entry=classic`
