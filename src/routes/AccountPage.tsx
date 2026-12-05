@@ -129,7 +129,7 @@ export function AccountPage() {
 
     setUsernameDraft(session.username ?? '');
     void loadWorkspace(session);
-  }, [clearWorkspace, loadWorkspace, navigate, session, sessionReady]);
+  }, [clearWorkspace, loadWorkspace, navigate, session?.id, session?.needsTermsAcceptance, sessionReady]);
 
   async function refreshAll() {
     setMessage(null);

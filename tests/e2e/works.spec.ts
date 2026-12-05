@@ -19,10 +19,10 @@ test('the editor front door lists saved works with their public state', async ({
 
   // A public work warns before opening the live folio.
   if ((await card.locator('.works-status').innerText()).trim() === 'Public') {
-    await card.getByRole('button', { name: 'Edit anyway' }).click();
+    await card.getByRole('button', { name: 'Continue editing' }).first().click();
     const dialog = page.locator('.confirm-dialog');
     await expect(dialog).toContainText('This folio is public');
-    await dialog.getByRole('button', { name: 'Edit anyway' }).click();
+    await dialog.getByRole('button', { name: 'Continue editing' }).click();
     await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
   }
 });
@@ -51,4 +51,42 @@ test('project tools are visible without opening a menu', async ({ page }) => {
   await expect(tools.getByRole('button', { name: 'Duplicate' })).toBeVisible();
   await expect(tools.getByRole('button', { name: 'Archive' })).toBeVisible();
   await expect(tools.getByRole('button', { name: 'Save template' })).toBeVisible();
+});
+
+
+test('the works list does not reload when the window regains focus', async ({ page }) => {
+  await seedSavedWork(page);
+  await page.goto('/editor');
+  const card = page.locator('.works-card').first();
+  await expect(card).toBeVisible();
+  let projectRequests = 0;
+  page.on('request', (request) => {
+    if (request.url().includes('/api/projects?')) {
+      projectRequests += 1;
+    }
+  });
+  await page.waitForTimeout(300);
+  const before = projectRequests;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(600);
+  await expect(card).toBeVisible();
+  await expect(page.getByText('Loading your works…')).toHaveCount(0);
+  expect(projectRequests).toBe(before);
+});
+
+test('the first-page preview fits inside its frame', async ({ page }) => {
+  await seedSavedWork(page);
+  await page.goto('/editor');
+  const preview = page.locator('.works-card__preview').first();
+  await expect(preview).toBeVisible();
+  const box = await preview.boundingBox();
+  const sheet = await preview.locator('.magazine-sheet').boundingBox();
+  expect(box).not.toBeNull();
+  expect(sheet).not.toBeNull();
+  if (box && sheet) {
+    expect(sheet.x).toBeGreaterThanOrEqual(box.x - 1);
+    expect(sheet.y).toBeGreaterThanOrEqual(box.y - 1);
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  }
 });

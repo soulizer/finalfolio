@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchAccountActivity,
   fetchAccountPreferences,
@@ -64,6 +64,10 @@ export function useAccountWorkspace({
   const [busy, setBusy] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedUploadAssetId, setSelectedUploadAssetId] = useState<string | null>(null);
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   const clearWorkspace = useCallback(() => {
     setSummary(null);
@@ -90,7 +94,7 @@ export function useAccountWorkspace({
   ]);
 
   const loadWorkspace = useCallback(
-    async (currentSession = session) => {
+    async (currentSession = sessionRef.current) => {
       setBusy(true);
 
       try {
@@ -122,7 +126,7 @@ export function useAccountWorkspace({
         setBusy(false);
       }
     },
-    [clearWorkspace, session, setMessage],
+    [clearWorkspace, setMessage],
   );
 
   const filteredProjects = useMemo(() => {

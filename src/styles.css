@@ -13697,55 +13697,21 @@ html[lang='zh-CN'] body {
 }
 
 .works-start {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 32px;
 }
 
-.works-start__card {
+.works-start__option {
   display: grid;
+  justify-items: start;
   gap: 6px;
-  padding: 20px;
-  text-align: left;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--line);
-  background: rgba(250, 248, 243, 0.78);
-  box-shadow: var(--shadow);
-  cursor: pointer;
-  transition:
-    transform 140ms ease,
-    box-shadow 140ms ease,
-    border-color 140ms ease;
 }
 
-.works-start__card:hover {
-  border-color: rgba(17, 17, 17, 0.22);
-  transform: translateY(-1px);
-}
-
-.works-start__card.is-primary {
-  border-color: rgba(17, 17, 17, 0.34);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 241, 233, 0.7)),
-    var(--paper);
-}
-
-.works-start__eyebrow {
-  font-family: var(--font-ui);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.works-start__card strong {
-  font-family: var(--font-ui);
-  font-size: 1.4rem;
-  font-weight: 500;
-  line-height: 1.15;
-}
-
-.works-start__card small {
+.works-start__option p {
+  margin: 0;
+  max-width: 22rem;
   color: var(--muted);
   font-size: 0.84rem;
   line-height: 1.55;
@@ -13835,15 +13801,18 @@ html[lang='zh-CN'] body {
 }
 
 .works-card__preview {
+  /* The box is derived from the sheet: 793px and 1123px at 0.131. */
+  --page-scale: 0.131;
   display: grid;
   place-items: start center;
   width: 116px;
   height: 160px;
+  box-sizing: border-box;
+  padding: 6px;
   overflow: hidden;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(17, 17, 17, 0.08);
   background: rgba(17, 17, 17, 0.04);
-  padding: 6px;
 }
 
 .works-card__preview-empty {
@@ -13921,6 +13890,10 @@ html[lang='zh-CN'] body {
   border-top: 1px solid var(--line);
 }
 
+.works-card__actions .button {
+  flex: 0 0 auto;
+}
+
 .works-empty {
   display: grid;
   justify-items: start;
@@ -13959,6 +13932,7 @@ html[lang='zh-CN'] body {
   }
 
   .works-card__preview {
+    --page-scale: 0.1009;
     width: 92px;
     height: 126px;
   }

@@ -2290,9 +2290,7 @@ const zh: Record<string, string> = {
   'Continue a folio, branch from a copy, or begin a new one. Public works show their link and views before you open them.':
     '继续编辑、基于副本另起一版，或从头开始。已公开的作品会先显示链接与浏览量。',
   'Start a new folio': '新建作品',
-  'From photos': '从照片',
   'Upload, arrange and write with the guided studio.': '上传、编排、写作，用引导工作室一气呵成。',
-  'From a blank page': '从空白页',
   'New blank folio': '新建空白作品',
   'Open the full editor with one empty cover page.': '打开完整编辑器，从一张空白封面开始。',
   'Continue draft': '继续草稿',
@@ -2314,7 +2312,6 @@ const zh: Record<string, string> = {
   'No views yet': '暂无浏览',
   'Not shared': '未分享',
   'Editing updates the public link.': '继续编辑会更新公开链接。',
-  'Edit anyway': '仍要编辑',
   'Edit a copy': '编辑副本',
   'Copying…': '正在复制…',
   'Open public link': '打开公开链接',

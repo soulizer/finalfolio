@@ -59,7 +59,7 @@ export function useAdminShellState({
     }
 
     void loadAdminData(session);
-  }, [loadAdminData, navigate, session, sessionReady]);
+  }, [loadAdminData, navigate, session?.id, session?.needsTermsAcceptance, sessionReady]);
 
   async function refreshAll() {
     setMessage(null);

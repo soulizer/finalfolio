@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MagazinePreview } from '../../components/MagazinePreview';
 import { fetchOwnedProjects, duplicateProject } from '../../editor/api';
@@ -41,7 +41,7 @@ function WorkPreview({ project }: { project: ProjectState }) {
   }
   return (
     <div className="works-card__preview" aria-hidden="true">
-      <div className="magazine-sheet magazine-sheet--editor" style={{ '--page-scale': 0.17 } as React.CSSProperties}>
+      <div className="magazine-sheet magazine-sheet--editor">
         <MagazinePreview
           issue={project.issue}
           page={page}
@@ -71,6 +71,7 @@ export function EditorWorksChooser() {
   const [draft, setDraft] = useState<ProjectState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const loadedUserRef = useRef<string | null>(null);
 
   useEffect(() => {
     setDraft(hasStoredDraftProject() ? readDraftProject() : null);
@@ -78,14 +79,21 @@ export function EditorWorksChooser() {
 
   useEffect(() => {
     if (!ready) {
-      return;
+      return undefined;
     }
-    if (!user) {
+    const userId = user?.id ?? null;
+    if (!userId) {
+      loadedUserRef.current = null;
       setProjects([]);
-      return;
+      return undefined;
     }
+    // Window focus refreshes the session object; the list itself must stay put.
+    // Only a different account (or the first load) fetches again.
+    if (loadedUserRef.current === userId) {
+      return undefined;
+    }
+    loadedUserRef.current = userId;
     let cancelled = false;
-    setProjects(null);
     fetchOwnedProjects('', 'active')
       .then((payload) => {
         if (!cancelled) {
@@ -102,7 +110,7 @@ export function EditorWorksChooser() {
     return () => {
       cancelled = true;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
   const startNew = async (entry: 'classic' | 'guided') => {
     if (draft) {
@@ -130,7 +138,7 @@ export function EditorWorksChooser() {
       const confirmed = await confirmAction({
         title: t('This folio is public'),
         body: t('Editing updates the public link visitors see. To keep the current version, edit a copy instead.'),
-        confirmLabel: t('Edit anyway'),
+        confirmLabel: t('Continue editing'),
         cancelLabel: t('Cancel'),
       });
       if (!confirmed) {
@@ -199,16 +207,18 @@ export function EditorWorksChooser() {
         </section>
 
         <section className="works-start" aria-label={t('Start a new folio')}>
-          <button type="button" className="works-start__card is-primary" onClick={() => void startNew('guided')}>
-            <span className="works-start__eyebrow">{t('From photos')}</span>
-            <strong>{t('Start from photos')}</strong>
-            <small>{t('Upload, arrange and write with the guided studio.')}</small>
-          </button>
-          <button type="button" className="works-start__card" onClick={() => void startNew('classic')}>
-            <span className="works-start__eyebrow">{t('From a blank page')}</span>
-            <strong>{t('New blank folio')}</strong>
-            <small>{t('Open the full editor with one empty cover page.')}</small>
-          </button>
+          <div className="works-start__option">
+            <button type="button" className="button button--primary" onClick={() => void startNew('guided')}>
+              {t('Start from photos')}
+            </button>
+            <p>{t('Upload, arrange and write with the guided studio.')}</p>
+          </div>
+          <div className="works-start__option">
+            <button type="button" className="button button--ghost" onClick={() => void startNew('classic')}>
+              {t('New blank folio')}
+            </button>
+            <p>{t('Open the full editor with one empty cover page.')}</p>
+          </div>
         </section>
 
         {draft ? (
@@ -290,7 +300,7 @@ export function EditorWorksChooser() {
                             disabled={busyId === record.id}
                             onClick={() => void openProject(record)}
                           >
-                            {t('Edit anyway')}
+                            {t('Continue editing')}
                           </button>
                           <button
                             type="button"

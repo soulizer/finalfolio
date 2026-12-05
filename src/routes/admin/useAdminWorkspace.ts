@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchAdminProject,
   fetchAdminProductConfig,
@@ -139,8 +139,13 @@ export function useAdminWorkspace({ session, setMessage }: UseAdminWorkspaceOpti
     setAiConfigDraft(null);
   }, []);
 
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
   const loadAdminData = useCallback(
-    async (currentSession = session) => {
+    async (currentSession = sessionRef.current) => {
       setBusy(true);
 
       try {
@@ -179,7 +184,7 @@ export function useAdminWorkspace({ session, setMessage }: UseAdminWorkspaceOpti
         setBusy(false);
       }
     },
-    [clearAdminData, session, setMessage],
+    [clearAdminData, setMessage],
   );
 
   const filteredUsers = useMemo(() => getFilteredUsers(users, userSearch), [userSearch, users]);
