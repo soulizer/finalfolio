@@ -97,6 +97,8 @@ import { useCustomLayoutLibrary } from './editor/useCustomLayoutLibrary';
 import { useEditorUiState } from './editor/useEditorUiState';
 import { PanelCollapseToggle } from '../ui/PanelCollapseToggle';
 import { CloseIconButton } from '../ui/CloseIconButton';
+import { confirmAction } from '../ui/confirm';
+import { useModalFocus } from '../ui/useModalFocus';
 import { MenuButton } from '../ui/MenuButton';
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -244,6 +246,10 @@ export function EditorPage() {
   const [layoutSlotFilter, setLayoutSlotFilter] = useState(0);
   const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
   const [templatePacksOpen, setTemplatePacksOpen] = useState(false);
+  const layoutDialogRef = useRef<HTMLDivElement | null>(null);
+  const templatePacksDialogRef = useRef<HTMLDivElement | null>(null);
+  useModalFocus(layoutDialogRef, { active: layoutDialogOpen });
+  useModalFocus(templatePacksDialogRef, { active: templatePacksOpen });
 
   useEffect(() => {
     if (!layoutDialogOpen && !templatePacksOpen) {
@@ -700,10 +706,60 @@ export function EditorPage() {
     (options: { manual: boolean }) => saveProjectRef.current(options),
     [],
   );
+  const initialProjectSnapshotRef = useRef(JSON.stringify(initialProject));
+  // A local draft has no server record, so editing it never flips saveState to
+  // dirty. Compare against the project as it was opened instead: any change to
+  // a draft, or a draft that already holds photos, counts as unsaved work.
+  const editedLocalDraft =
+    !projectRecord && JSON.stringify(project) !== initialProjectSnapshotRef.current;
+  const hasUnsavedChanges =
+    saveState === 'dirty' ||
+    saveState === 'error' ||
+    editedLocalDraft ||
+    (!projectRecord &&
+      (project.assets.length > 0 || project.pages.some((page) => Object.values(page.slots).some(Boolean))));
+
+  const guardNavigation = useCallback(
+    (action: () => void) => {
+      if (!hasUnsavedChanges) {
+        action();
+        return;
+      }
+      void confirmAction({
+        title: t('Leave this folio?'),
+        body: t('This folio has unsaved changes. Leave without saving?'),
+        confirmLabel: t('Leave'),
+        cancelLabel: t('Stay'),
+        tone: 'danger',
+      }).then((confirmed) => {
+        if (confirmed) {
+          action();
+        }
+      });
+    },
+    [hasUnsavedChanges, t],
+  );
+
   const handleStartNewDraft = useCallback(() => {
-    resetHistory();
-    persistenceActionsRef.current?.startNewDraft();
-  }, [resetHistory]);
+    const start = () => {
+      resetHistory();
+      persistenceActionsRef.current?.startNewDraft();
+    };
+    if (!hasUnsavedChanges) {
+      start();
+      return;
+    }
+    void confirmAction({
+      title: t('Start a new folio?'),
+      body: t('Unsaved changes in this folio will be lost.'),
+      confirmLabel: t('Start new'),
+      cancelLabel: t('Cancel'),
+    }).then((confirmed) => {
+      if (confirmed) {
+        start();
+      }
+    });
+  }, [hasUnsavedChanges, resetHistory, t]);
 
   useEditorProjectLifecycle({
     projectId,
@@ -1319,6 +1375,51 @@ export function EditorPage() {
     setGuidedOpen(true);
   }, [freshDraft, projectId]);
 
+  // beforeunload covers reloads and tab closes; this covers in-app links
+  // (Home, Account, My Account) so leaving the editor is not a silent data loss.
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      return undefined;
+    }
+    const handleAnchorClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) {
+        return;
+      }
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) {
+        return;
+      }
+      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) {
+        return;
+      }
+      event.preventDefault();
+      void confirmAction({
+        title: t('Leave this folio?'),
+        body: t('This folio has unsaved changes. Leave without saving?'),
+        confirmLabel: t('Leave'),
+        cancelLabel: t('Stay'),
+        tone: 'danger',
+      }).then((confirmed) => {
+        if (confirmed) {
+          window.location.assign(url.href);
+        }
+      });
+    };
+    document.addEventListener('click', handleAnchorClick, true);
+    return () => document.removeEventListener('click', handleAnchorClick, true);
+  }, [hasUnsavedChanges, t]);
+
   // A draft or an unsaved edit is real work; closing the tab without saving
   // must ask first instead of silently dropping it.
   useEffect(() => {
@@ -1747,7 +1848,7 @@ export function EditorPage() {
                     disabled={shareBusy}
                     onClick={() => {
                       if (projectRecord?.share.path) {
-                        navigate(projectRecord.share.path);
+                        window.open(projectRecord.share.path, '_blank', 'noopener,noreferrer');
                       }
                     }}
                   >
@@ -2389,8 +2490,8 @@ export function EditorPage() {
           onArchiveToggle={() => void handleArchiveToggle(!projectRecord?.archivedAt)}
           onCloseTemplateComposer={() => setTemplateComposerOpen(false)}
           onDuplicateProject={() => void handleDuplicateCurrentProject()}
-          onOpenAccountPage={openAccountPage}
-          onOpenAdminPage={openAdminPage}
+          onOpenAccountPage={() => guardNavigation(openAccountPage)}
+          onOpenAdminPage={() => guardNavigation(openAdminPage)}
           onSaveCurrentProjectAsTemplate={() => void handleSaveCurrentProjectAsTemplate()}
           onTemplatePreserveCopyChange={(value) => setTemplatePreserveCopy(value)}
           onTemplateSaveDescriptionChange={(value) => setTemplateSaveDescription(value)}
@@ -2574,7 +2675,14 @@ export function EditorPage() {
                 }
               }}
             >
-              <div className="layout-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="layout-picker-title">
+              <div
+                ref={layoutDialogRef}
+                className="layout-picker-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="layout-picker-title"
+                tabIndex={-1}
+              >
                 <header className="layout-editor-header">
                   <div className="layout-editor-header__copy">
                     <p className="eyebrow">{t('Page layout')}</p>
@@ -2613,10 +2721,12 @@ export function EditorPage() {
               }}
             >
               <div
+                ref={templatePacksDialogRef}
                 className="layout-picker-dialog layout-picker-dialog--packs"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="template-packs-title"
+                tabIndex={-1}
               >
                 <header className="layout-editor-header">
                   <div className="layout-editor-header__copy">

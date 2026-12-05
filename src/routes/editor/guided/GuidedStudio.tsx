@@ -30,6 +30,7 @@ import { LayoutThumbnail } from '../../../components/LayoutThumbnail';
 import { PhotoThumb } from '../../../ui/PhotoThumb';
 import { MarqueeGrid } from '../../../ui/MarqueeGrid';
 import { CloseIconButton } from '../../../ui/CloseIconButton';
+import { useModalFocus } from '../../../ui/useModalFocus';
 import { countLabel, useT } from '../../../i18n';
 import {
   GUIDED_STEPS,
@@ -211,6 +212,7 @@ export function GuidedStudio({
 }: GuidedStudioProps) {
   const t = useT();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoDialogRef = useRef<HTMLDivElement | null>(null);
 
   const [step, setStep] = useState<GuidedStep>('photos');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -228,6 +230,7 @@ export function GuidedStudio({
   const [copyStatus, setCopyStatus] = useState<Record<string, 'ai' | 'edited'>>({});
   const [copyEditingTemplateId, setCopyEditingTemplateId] = useState<string | null>(null);
   const [copyEditingPhotosId, setCopyEditingPhotosId] = useState<string | null>(null);
+  useModalFocus(photoDialogRef, { active: Boolean(editingPhotosId || copyEditingPhotosId) });
   const [copyPhotoDraft, setCopyPhotoDraft] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
@@ -820,7 +823,14 @@ export function GuidedStudio({
           }
         }}
       >
-        <div className="guided-photo-dialog" role="dialog" aria-modal="true" aria-labelledby="guided-photo-title">
+        <div
+          ref={photoDialogRef}
+          className="guided-photo-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guided-photo-title"
+          tabIndex={-1}
+        >
           <header className="layout-editor-header">
             <div className="layout-editor-header__copy">
               <p className="eyebrow">{t('Page photos')}</p>

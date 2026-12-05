@@ -514,8 +514,10 @@ a:focus-visible {
 .button--icon {
   width: var(--control-height-sm);
   min-width: var(--control-height-sm);
+  height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   padding: 0;
+  border-radius: 50%;
   justify-content: center;
 }
 
@@ -12575,8 +12577,8 @@ html[lang='zh-CN'] body {
 /* Square icon button: a text button with padding turned the × into a
    rectangle. */
 .guided-icon-button svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -12587,9 +12589,9 @@ html[lang='zh-CN'] body {
 .guided-icon-button {
   display: grid;
   place-items: center;
-  width: var(--control-height-xs);
-  min-width: var(--control-height-xs);
-  height: var(--control-height-xs);
+  width: var(--control-height-sm);
+  min-width: var(--control-height-sm);
+  height: var(--control-height-sm);
   min-height: 0;
   padding: 0;
   border-radius: 50%;
