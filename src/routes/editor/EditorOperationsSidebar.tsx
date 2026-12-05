@@ -12,7 +12,6 @@ import {
 } from '../../editor/limits';
 import type { ProjectRecord, ProjectState, UserTemplateKind } from '../../editor/types';
 import { PanelCollapseToggle } from '../../ui/PanelCollapseToggle';
-import { EditorSubsection } from '../../ui/EditorSubsection';
 
 type ProjectActionBusy = 'duplicate' | 'archive' | 'unarchive' | null;
 
@@ -133,7 +132,6 @@ export function EditorOperationsSidebar({
     }
   }
 
-  const [projectDetailsOpen, setProjectDetailsOpen] = useState(false);
   const frameRadiusRoundThreshold = Math.max(PROJECT_FRAME_RADIUS_DEFAULT + 10, PROJECT_FRAME_RADIUS_MAX - 12);
   const frameRadiusLabel =
     project.frameRadius <= 2 ? t('Square') : project.frameRadius >= frameRadiusRoundThreshold ? t('Round') : `${project.frameRadius}px`;
@@ -259,38 +257,33 @@ export function EditorOperationsSidebar({
           </div>
         </div>
 
-        <details className="share-more project-more">
-          <summary className="button button--ghost button--small" aria-label={t('More project actions')} title={t('More project actions')}>
-            {t('More actions')}
-          </summary>
-          <div className="share-more__menu" role="menu">
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!projectRecord || Boolean(projectActionBusy) || !session}
-              onClick={onDuplicateProject}
-            >
-              {projectActionBusy === 'duplicate' ? t('Duplicating…') : t('Duplicate')}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!projectRecord || Boolean(projectActionBusy) || projectMutationLocked}
-              onClick={onArchiveToggle}
-            >
-              {archiveActionLabel}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!session || templateSaveBusy}
-              onClick={onToggleTemplateComposer}
-              aria-expanded={templateComposerOpen}
-            >
-              {t('Save template')}
-            </button>
-          </div>
-        </details>
+        <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Project tools')}>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            disabled={!projectRecord || Boolean(projectActionBusy) || !session}
+            onClick={onDuplicateProject}
+          >
+            {projectActionBusy === 'duplicate' ? t('Duplicating…') : t('Duplicate')}
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            disabled={!projectRecord || Boolean(projectActionBusy) || projectMutationLocked}
+            onClick={onArchiveToggle}
+          >
+            {archiveActionLabel}
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--small editor-button-grid__span"
+            disabled={!session || templateSaveBusy}
+            onClick={onToggleTemplateComposer}
+            aria-expanded={templateComposerOpen}
+          >
+            {t('Save template')}
+          </button>
+        </div>
 
         {templateComposerOpen ? (
           <section className="editor-panel__section">
@@ -351,62 +344,36 @@ export function EditorOperationsSidebar({
           </section>
         ) : null}
 
-        <EditorSubsection
-          label={t('Folio details')}
-          meta={project.issue}
-          open={projectDetailsOpen}
-          onToggle={setProjectDetailsOpen}
-        >
-          <section className="editor-panel__section">
-          <label className="field">
-            <span>{t('Subtitle')}</span>
-            <textarea
-              rows={2}
-              maxLength={PROJECT_SUBTITLE_LIMIT}
-              value={project.subtitle}
-              onChange={(event) => updateProject((current) => ({ ...current, subtitle: event.target.value }))}
-            />
-          </label>
-          <label className="field">
-            <span>{t('Folio mark')}</span>
-            <input
-              maxLength={PROJECT_ISSUE_LIMIT}
-              value={project.issue}
-              onChange={(event) => updateProject((current) => ({ ...current, issue: event.target.value }))}
-            />
-          </label>
-        </section>
-        </EditorSubsection>
-
-        <EditorSubsection className="editor-corners-section" label={t('Image corners')} meta={frameRadiusLabel}>
-          <div className="segmented-control segmented-control--three" role="group" aria-label={t('Image corner presets')}>
-            <button type="button" className={project.frameRadius <= 2 ? 'is-active' : ''} onClick={() => updateFrameRadius(0)}>
-              {t('Square')}</button>
-            <button
-              type="button"
-              className={project.frameRadius > 2 && project.frameRadius < frameRadiusRoundThreshold ? 'is-active' : ''}
-              onClick={() => updateFrameRadius(PROJECT_FRAME_RADIUS_DEFAULT)}
-            >
-              {t('Soft')}</button>
-            <button
-              type="button"
-              className={project.frameRadius >= frameRadiusRoundThreshold ? 'is-active' : ''}
-              onClick={() => updateFrameRadius(PROJECT_FRAME_RADIUS_MAX)}
-            >
-              {t('Round')}</button>
-          </div>
-          <label className="field field--range">
-            <span>{t('Corner radius')}</span>
-            <input
-              type="range"
-              min={PROJECT_FRAME_RADIUS_MIN}
-              max={PROJECT_FRAME_RADIUS_MAX}
-              step="1"
-              value={project.frameRadius}
-              onChange={(event) => updateFrameRadius(Number(event.target.value))}
-            />
-          </label>
-        </EditorSubsection>
+        <div className="editor-style-group">
+          <span className="editor-stack-field__label">{t('Image corners')}</span>
+            <div className="segmented-control segmented-control--three" role="group" aria-label={t('Image corner presets')}>
+              <button type="button" className={project.frameRadius <= 2 ? 'is-active' : ''} onClick={() => updateFrameRadius(0)}>
+                {t('Square')}</button>
+              <button
+                type="button"
+                className={project.frameRadius > 2 && project.frameRadius < frameRadiusRoundThreshold ? 'is-active' : ''}
+                onClick={() => updateFrameRadius(PROJECT_FRAME_RADIUS_DEFAULT)}
+              >
+                {t('Soft')}</button>
+              <button
+                type="button"
+                className={project.frameRadius >= frameRadiusRoundThreshold ? 'is-active' : ''}
+                onClick={() => updateFrameRadius(PROJECT_FRAME_RADIUS_MAX)}
+              >
+                {t('Round')}</button>
+            </div>
+            <label className="field field--range">
+              <span>{t('Corner radius')}</span>
+              <input
+                type="range"
+                min={PROJECT_FRAME_RADIUS_MIN}
+                max={PROJECT_FRAME_RADIUS_MAX}
+                step="1"
+                value={project.frameRadius}
+                onChange={(event) => updateFrameRadius(Number(event.target.value))}
+              />
+            </label>
+        </div>
       </section>
     </aside>
   );

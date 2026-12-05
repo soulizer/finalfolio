@@ -590,5 +590,5 @@ export function startNewDraftProject({
   // setting it here duplicated the sentence in the sidebar.
   setCopyState('idle');
   setShareCopyState('idle');
-  startTransition(() => navigate('/editor'));
+  startTransition(() => navigate('/editor/new'));
 }

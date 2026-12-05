@@ -714,6 +714,11 @@ function sanitizeProjectShare(share) {
     shareEnabled,
     sharedAt: typeof share?.sharedAt === 'string' ? share.sharedAt : null,
     shareVersion,
+    viewCount:
+      typeof share?.viewCount === 'number' && Number.isFinite(share.viewCount) && share.viewCount >= 0
+        ? Math.round(share.viewCount)
+        : 0,
+    lastViewedAt: typeof share?.lastViewedAt === 'string' ? share.lastViewedAt : null,
   };
 }
 
@@ -729,6 +734,8 @@ function serializeProjectShare(share) {
     path: normalized.shareEnabled && normalized.shareId ? createPublicIssuePath(normalized.shareId) : null,
     sharedAt: normalized.sharedAt,
     version: normalized.shareVersion,
+    views: normalized.viewCount,
+    lastViewedAt: normalized.lastViewedAt,
   };
 }
 
@@ -1179,6 +1186,28 @@ export function createProjectStore({
     invalidateStoreCaches();
   }
 
+  /**
+   * Public views are a counter on the share record. Editing never resets it;
+   * disabling sharing leaves it intact for when the link is enabled again.
+   */
+  async function recordShareView(projectId) {
+    const sanitizedProjectId = sanitizeProjectId(projectId);
+    const existingRecord = await readProjectRecord(sanitizedProjectId);
+    if (!existingRecord.share.shareEnabled) {
+      return existingRecord;
+    }
+    const nextRecord = {
+      ...existingRecord,
+      share: {
+        ...existingRecord.share,
+        viewCount: (existingRecord.share.viewCount ?? 0) + 1,
+        lastViewedAt: now(),
+      },
+    };
+    await writeProjectRecord(nextRecord);
+    return nextRecord;
+  }
+
   async function readProjectRecord(projectId) {
     const filename = createProjectFilePath(projectId);
 
@@ -1577,6 +1606,7 @@ export function createProjectStore({
     },
     ensureDataDirectories,
     readProjectRecord,
+    recordShareView,
     writeProjectRecord,
     createProjectRecord,
     updateProjectRecord,
@@ -4104,7 +4134,11 @@ export function createApp({
   app.get('/api/issues/:shareId', async (request, response, next) => {
     try {
       const record = await store.readProjectRecordByShareId(request.params.shareId);
-      response.json(await buildPublicIssuePayload(record));
+      const payload = await buildPublicIssuePayload(record);
+      // Count the visit without blocking the response; a failed counter must
+      // never break the public viewer.
+      void store.recordShareView(record.id).catch(() => {});
+      response.json(payload);
     } catch (error) {
       next(error);
     }

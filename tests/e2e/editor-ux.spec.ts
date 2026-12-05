@@ -320,9 +320,9 @@ test('language toggle switches the editor and homepage to Chinese', async ({ pag
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.getByRole('link', { name: '开始创作' }).first()).toBeVisible();
 
-  await page.goto('/editor');
+  await page.goto('/editor/new');
   await expect(page.getByText('页面顺序').first()).toBeVisible();
-  await expect(page.getByText('照片').first()).toBeVisible();
+  await expect(page.locator('.editor-panel--photos .editor-panel__label')).toHaveText('图库');
   await expect(page.getByText('版式', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('分享', { exact: true }).first()).toBeVisible();
 

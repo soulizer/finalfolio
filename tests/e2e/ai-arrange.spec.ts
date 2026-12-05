@@ -257,11 +257,11 @@ test('AI plans without titles still produce saveable pages', async ({ page }) =>
   await expect(page.locator('.page-chip').filter({ hasText: 'Untitled page' })).toHaveCount(0);
   await expect(page.locator('.panel-note--status')).not.toContainText('Page title is required');
   await page.getByRole('button', { name: 'Save folio' }).click();
-  await expect(page).toHaveURL(/\/editor\/[a-z0-9_-]+$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/, { timeout: 20_000 });
 });
 
 test('AI arrangement asks guests to sign in first', async ({ page }) => {
-  await page.goto('/editor');
+  await page.goto('/editor/new');
   await expect(page.getByRole('button', { name: 'Lay out with AI' })).toBeVisible();
   await page.getByRole('button', { name: 'Lay out with AI' }).click();
   await expect(page).toHaveURL(/\/auth\?next=/);
@@ -334,7 +334,7 @@ test('a blank page title saved in an old draft is healed before saving', async (
   const pageTitleField = page.locator('.editor-panel__section--text textarea').first();
   await expect(pageTitleField).not.toHaveValue('');
   await page.getByRole('button', { name: 'Save folio' }).click();
-  await expect(page).toHaveURL(/\/editor\/[a-z0-9_-]+$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/, { timeout: 20_000 });
 });
 
 test('AI frames apply the chosen crop and keep it after saving', async ({ page }) => {
@@ -382,7 +382,7 @@ test('AI frames apply the chosen crop and keep it after saving', async ({ page }
   await expect(dialog).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Save folio' }).click();
-  await expect(page).toHaveURL(/\/editor\/[a-z0-9_-]+$/);
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
   const projectId = page.url().split('/editor/')[1];
   const record = await page.request.get(`/api/projects/${projectId}`);
   expect(record.ok()).toBe(true);

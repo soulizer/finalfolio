@@ -14,6 +14,7 @@ const AccountPage = lazy(() => import('./routes/AccountPage').then((module) => (
 const AdminPage = lazy(() => import('./routes/AdminPage').then((module) => ({ default: module.AdminPage })));
 const IssueViewPage = lazy(() => import('./routes/IssueViewPage').then((module) => ({ default: module.IssueViewPage })));
 const EditorPage = lazy(() => import('./routes/EditorPage').then((module) => ({ default: module.EditorPage })));
+const EditorWorksChooser = lazy(() => import('./routes/editor/EditorWorksChooser').then((module) => ({ default: module.EditorWorksChooser })));
 const NotFoundPage = lazy(() => import('./routes/NotFoundPage').then((module) => ({ default: module.NotFoundPage })));
 
 function RouteFallback() {
@@ -127,7 +128,8 @@ export default function App() {
             <Route path="/account" element={<AccountPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/project/:shareId" element={<IssueViewPage />} />
-            <Route path="/editor" element={<EditorPage />} />
+            <Route path="/editor" element={<EditorWorksChooser />} />
+            <Route path="/editor/new" element={<EditorPage />} />
             <Route path="/editor/:projectId" element={<EditorPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

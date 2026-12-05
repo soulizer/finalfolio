@@ -160,6 +160,9 @@ export interface ProjectShareMeta {
   path: string | null;
   sharedAt: string | null;
   version: number;
+  /** Public page visits recorded by the server. */
+  views: number;
+  lastViewedAt: string | null;
 }
 
 export interface ProjectRecord {

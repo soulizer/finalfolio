@@ -5,11 +5,13 @@ function escapePathForRegex(pathname: string) {
 }
 
 export async function signIn(page: Page, nextPath = '/account') {
-  await page.goto(`/auth?next=${encodeURIComponent(nextPath)}`);
+  // `/editor` is the works chooser now; tests exercise the editor itself.
+  const targetPath = nextPath === '/editor' ? '/editor/new' : nextPath;
+  await page.goto(`/auth?next=${encodeURIComponent(targetPath)}`);
   await page.getByLabel('Email or username').fill('e2e-user@example.com');
   await page.getByLabel('Password').fill('Password123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${escapePathForRegex(nextPath)}(?:$|\\?)`));
+  await expect(page).toHaveURL(new RegExp(`${escapePathForRegex(targetPath)}(?:$|\\?)`));
 }
 
 /**

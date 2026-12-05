@@ -4,7 +4,7 @@ import { signIn } from './helpers';
 test('typing during an in-flight save is not lost', async ({ page }) => {
   await signIn(page, '/editor');
   await page.getByRole('button', { name: 'Save folio' }).click();
-  await expect(page).toHaveURL(/\/editor\/[a-z0-9_-]+$/);
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
   const projectId = page.url().split('/editor/')[1];
 
   const title = page.locator('label:has(span:text-is("Title")) textarea').first();

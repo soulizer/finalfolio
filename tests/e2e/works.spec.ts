@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test';
+import { signIn } from './helpers';
+
+async function seedSavedWork(page: import('@playwright/test').Page) {
+  await signIn(page, '/editor/new');
+  await page.getByRole('button', { name: 'Save folio' }).click();
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
+  await page.waitForTimeout(700);
+}
+
+test('the editor front door lists saved works with their public state', async ({ page }) => {
+  await seedSavedWork(page);
+  await page.goto('/editor');
+  await expect(page.getByRole('heading', { name: 'Your works' })).toBeVisible();
+  const card = page.locator('.works-card').first();
+  await expect(card).toBeVisible();
+  await expect(card.locator('.works-status')).toHaveText(/Public|Private/);
+  await expect(card.getByRole('button', { name: /Edit a copy|Duplicate/ })).toBeVisible();
+
+  // A public work warns before opening the live folio.
+  if ((await card.locator('.works-status').innerText()).trim() === 'Public') {
+    await card.getByRole('button', { name: 'Edit anyway' }).click();
+    const dialog = page.locator('.confirm-dialog');
+    await expect(dialog).toContainText('This folio is public');
+    await dialog.getByRole('button', { name: 'Edit anyway' }).click();
+    await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
+  }
+});
+
+test('starting a new folio from the chooser opens the editor', async ({ page }) => {
+  await signIn(page, '/account');
+  await page.goto('/editor');
+  await expect(page.getByRole('heading', { name: 'Your works' })).toBeVisible();
+  await page.getByRole('button', { name: /Start from photos/ }).first().click();
+  await expect(page).toHaveURL(/\/editor\/new/);
+  await expect(page.locator('.guided-screen, .editor-shell').first()).toBeVisible({ timeout: 20_000 });
+});
+
+test('the share menu closes on an outside click', async ({ page }) => {
+  await seedSavedWork(page);
+  await page.getByLabel('More share actions').click();
+  const menu = page.locator('.menu-button__panel');
+  await expect(menu).toBeVisible();
+  await page.locator('.editor-stage').click({ position: { x: 12, y: 12 } });
+  await expect(menu).toHaveCount(0);
+});
+
+test('project tools are visible without opening a menu', async ({ page }) => {
+  await signIn(page, '/editor/new');
+  const tools = page.locator('.editor-panel--project-actions [aria-label="Project tools"]');
+  await expect(tools.getByRole('button', { name: 'Duplicate' })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Archive' })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Save template' })).toBeVisible();
+});

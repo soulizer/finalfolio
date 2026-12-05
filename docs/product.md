@@ -45,10 +45,24 @@ originals. Every frame gutter on a page resolves from one token
 single container token (`--thumb-gap-x/y` in `cqw`), so horizontal and vertical
 spacing match inside a page *and* inside its thumbnail.
 
+Opening `/editor` shows a works chooser instead of an anonymous draft: the
+user continues a saved folio, branches from a copy, resumes the local draft
+stored in this browser, or starts a new one. Saved works show their first page,
+public/private state, update date and public view count; a public work asks
+before editing the live link and offers "edit a copy" as the safe path.
+`/editor/new` is the actual editor for a fresh folio, so deep links and tests
+keep working. Public visits are counted on the share record.
+
 The left rail uses one project card with three groups — **start** (Start from
 photos, Lay out with AI, Project templates), **keep** (Save, New draft) and
 **share** (link, copy, open; regenerate/disable under `…`). Share lives inside
 the project card, and the sequence below it opens the layout dialog.
+
+Menus use one shared `MenuButton`: trigger-aligned, outside-click/Escape close,
+real menu roles. The old project "more actions" menu is gone — duplicate,
+archive and save-template are plain visible buttons — and share keeps a menu for
+the secondary actions only. Subtitle/folio mark sit under the project title as
+an optional disclosure, and image corners join the typography as base style.
 
 Fields across the app use the inset label pattern (`.field`, `.guided-field`):
 the caption sits inside the control box and the input/select/textarea inside is

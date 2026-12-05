@@ -19,7 +19,7 @@ test('font choice survives save and reload and updates immediately', async ({ pa
   await expect.poll(fontVar, { timeout: 5_000 }).toContain('FF Serif SC');
 
   await page.getByRole('button', { name: 'Save folio' }).click();
-  await expect(page).toHaveURL(/\/editor\/[a-z0-9_-]+$/);
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
 
   await expect.poll(fontVar, { timeout: 5_000 }).toContain('FF Serif SC');

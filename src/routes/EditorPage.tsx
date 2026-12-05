@@ -97,6 +97,7 @@ import { useCustomLayoutLibrary } from './editor/useCustomLayoutLibrary';
 import { useEditorUiState } from './editor/useEditorUiState';
 import { PanelCollapseToggle } from '../ui/PanelCollapseToggle';
 import { CloseIconButton } from '../ui/CloseIconButton';
+import { MenuButton } from '../ui/MenuButton';
 
 type LoadState = 'loading' | 'ready' | 'error';
 type SaveState = 'draft' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -1718,6 +1719,13 @@ export function EditorPage() {
               </label>
             ) : null}
             {projectRecord?.share.enabled ? (
+              <p className="panel-note editor-share-views">
+                {projectRecord.share.views > 0
+                  ? t('Viewed %s times').replace('%s', String(projectRecord.share.views))
+                  : t('No views yet')}
+              </p>
+            ) : null}
+            {projectRecord?.share.enabled ? (
               <div className="share-actions">
                 <button
                   type="button"
@@ -1727,41 +1735,39 @@ export function EditorPage() {
                 >
                   {publicShareCopyLabel}
                 </button>
-                <details className="share-more">
-                  <summary className="button button--ghost button--small" aria-label={t('More share actions')} title={t('More share actions')}>
-                    …
-                  </summary>
-                  <div className="share-more__menu" role="menu">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={shareBusy}
-                      onClick={() => {
-                        if (projectRecord?.share.path) {
-                          navigate(projectRecord.share.path);
-                        }
-                      }}
-                    >
-                      {t('Open shared')}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={shareBusy || legacyProjectReadOnly}
-                      onClick={() => void handleEnableProjectShare({ rotate: true })}
-                    >
-                      {shareBusy ? t('Updating…') : t('Regenerate')}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={shareBusy || legacyProjectReadOnly}
-                      onClick={() => void handleDisableProjectShare()}
-                    >
-                      {shareBusy ? t('Updating…') : t('Disable')}
-                    </button>
-                  </div>
-                </details>
+                <MenuButton label={t('More share actions')} trigger="…">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-button__item"
+                    disabled={shareBusy}
+                    onClick={() => {
+                      if (projectRecord?.share.path) {
+                        navigate(projectRecord.share.path);
+                      }
+                    }}
+                  >
+                    {t('Open shared')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-button__item"
+                    disabled={shareBusy || legacyProjectReadOnly}
+                    onClick={() => void handleEnableProjectShare({ rotate: true })}
+                  >
+                    {shareBusy ? t('Updating…') : t('Regenerate')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-button__item"
+                    disabled={shareBusy || legacyProjectReadOnly}
+                    onClick={() => void handleDisableProjectShare()}
+                  >
+                    {shareBusy ? t('Updating…') : t('Disable')}
+                  </button>
+                </MenuButton>
               </div>
             ) : (
               <button
@@ -1952,6 +1958,10 @@ export function EditorPage() {
         <aside className="editor-sidebar editor-sidebar--navigation">
           <EditorProjectPrimaryPanel
             title={project.title}
+            subtitle={project.subtitle}
+            issue={project.issue}
+            onSubtitleChange={(value) => updateProject((current) => ({ ...current, subtitle: value }))}
+            onIssueChange={(value) => updateProject((current) => ({ ...current, issue: value }))}
             modeTag={projectModeTag}
             saveActionLabel={saveActionLabel}
             saveDisabled={saveState === 'saving' || libraryBusy || exportActionBusy || !canSaveProject}

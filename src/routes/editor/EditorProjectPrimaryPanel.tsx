@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
-import { PROJECT_TITLE_LIMIT } from '../../editor/limits';
+import { PROJECT_ISSUE_LIMIT, PROJECT_SUBTITLE_LIMIT, PROJECT_TITLE_LIMIT } from '../../editor/limits';
 import { PanelCollapseToggle } from '../../ui/PanelCollapseToggle';
 import { ExperimentalBadge } from '../../ui/ExperimentalBadge';
 
 type EditorProjectPrimaryPanelProps = {
   title: string;
+  subtitle: string;
+  issue: string;
+  onSubtitleChange: (value: string) => void;
+  onIssueChange: (value: string) => void;
   modeTag: string;
   saveActionLabel: string;
   saveDisabled: boolean;
@@ -27,6 +31,10 @@ type EditorProjectPrimaryPanelProps = {
  */
 export function EditorProjectPrimaryPanel({
   title,
+  subtitle,
+  issue,
+  onSubtitleChange,
+  onIssueChange,
   modeTag,
   saveActionLabel,
   saveDisabled,
@@ -59,6 +67,37 @@ export function EditorProjectPrimaryPanel({
           onChange={(event) => onTitleChange(event.target.value)}
         />
       </label>
+      <details className="project-details">
+        <summary className="project-details__summary">
+          <span>{t('Details')}</span>
+          <span className="project-details__hint">{t('Subtitle and folio mark')}</span>
+        </summary>
+        <div className="project-details__body">
+          <label className="guided-field">
+            <span className="guided-field__meta">
+              <span className="guided-field__label">{t('Subtitle')}</span>
+            </span>
+            <textarea
+              className="guided-field__control"
+              rows={2}
+              maxLength={PROJECT_SUBTITLE_LIMIT}
+              value={subtitle}
+              onChange={(event) => onSubtitleChange(event.target.value)}
+            />
+          </label>
+          <label className="guided-field">
+            <span className="guided-field__meta">
+              <span className="guided-field__label">{t('Folio mark')}</span>
+            </span>
+            <input
+              className="guided-field__control"
+              maxLength={PROJECT_ISSUE_LIMIT}
+              value={issue}
+              onChange={(event) => onIssueChange(event.target.value)}
+            />
+          </label>
+        </div>
+      </details>
       <div className="editor-button-grid editor-button-grid--single editor-project-start" role="group" aria-label={t('Start a folio')}>
         <button type="button" className="button button--primary button--small" onClick={onOpenGuidedStudio}>
           {t('Start from photos')}

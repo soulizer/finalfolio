@@ -1397,6 +1397,8 @@ try {
     const editorContentSidebar = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorContentSidebar.tsx'), 'utf8');
     const editorOperationsSidebar = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorOperationsSidebar.tsx'), 'utf8');
     const projectPrimaryPanel = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorProjectPrimaryPanel.tsx'), 'utf8');
+    const editorWorksChooser = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorWorksChooser.tsx'), 'utf8');
+    const menuButton = await fs.readFile(path.join(rootDir, 'src/ui/MenuButton.tsx'), 'utf8');
     const editorExportCenter = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorExportCenter.tsx'), 'utf8');
     const editorShellStates = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorShellStates.tsx'), 'utf8');
     const accountConsoleHeader = await fs.readFile(path.join(rootDir, 'src/routes/account/AccountConsoleHeader.tsx'), 'utf8');
@@ -1779,6 +1781,12 @@ try {
     assert.match(editorPage, /Apply/);
     assert.match(editorPage, /Insert below/);
     assert.match(editorPage, /layout-picker-dialog/);
+    assert.match(editorWorksChooser, /works-screen/);
+    assert.match(editorWorksChooser, /fetchOwnedProjects/);
+    assert.match(editorWorksChooser, /Edit a copy/);
+    assert.match(menuButton, /document.addEventListener\('mousedown'/);
+    assert.match(editorPage, /MenuButton/);
+    assert.match(appRoutes, /path="\/editor\/new"/);
     assert.match(editorPage, /layout-picker-dialog__footer/);
     assert.match(editorPage, /layoutDialogOpen/);
     assert.match(editorPage, /page-chip__action--layout/);
@@ -1786,7 +1794,8 @@ try {
     assert.match(editorPage, /editor-project-share/);
     assert.match(projectPrimaryPanel, /shareSlot/);
     assert.match(projectPrimaryPanel, /guided-field__control/);
-    assert.match(editorOperationsSidebar, /More project actions|share-more/);
+    assert.match(editorOperationsSidebar, /Project tools/);
+    assert.match(editorOperationsSidebar, /editor-button-grid__span/);
     assert.match(editorPage, /Paper color/);
     assert.match(editorPage, /page-color-popover/);
     assert.match(editorPage, /Apply to all pages/);
@@ -1910,8 +1919,9 @@ try {
     assert.match(editorPage, /Share project/);
     assert.match(editorPage, /editor-project-share/);
     assert.match(editorOperationsSidebar, /Save template/);
-    assert.match(editorOperationsSidebar, /Folio details/);
     assert.match(editorOperationsSidebar, /Image corners/);
+    assert.match(projectPrimaryPanel, /project-details/);
+    assert.match(projectPrimaryPanel, /Subtitle/);
     assert.match(editorOperationsSidebar, /Square/);
     assert.match(editorOperationsSidebar, /Round/);
     assert.match(editorExportCenter, /export function EditorExportCenter/);
