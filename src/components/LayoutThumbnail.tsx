@@ -67,15 +67,14 @@ const LIGHT = {
   caption: 'rgba(255, 255, 255, 0.68)',
 };
 
-const KICKER_H = 1.8;
-const TITLE_H = 6;
-const DECK_H = 2.5;
-const BODY_H = 2;
-const CAPTION_H = 1.8;
+const KICKER_H = 1.5;
+const TITLE_H = 5.8;
+const DECK_H = 2.2;
+const BODY_H = 1.8;
+const CAPTION_H = 1.4;
 const GROUP_GAP = 3;
-const TITLE_GAP = 2;
-const DECK_GAP = 1.7;
-const BODY_GAP = 1.3;
+/** One line rhythm inside every copy group, whatever its type. */
+const LINE_GAP = 1.6;
 
 function copyHeight(spec: CopySpec) {
   let height = 0;
@@ -93,15 +92,15 @@ function copyHeight(spec: CopySpec) {
   }
   if (spec.title) {
     group();
-    height += TITLE_H * spec.title + TITLE_GAP * Math.max(0, spec.title - 1);
+    height += TITLE_H * spec.title + LINE_GAP * Math.max(0, spec.title - 1);
   }
   if (spec.deck) {
     group();
-    height += DECK_H * 2 + DECK_GAP;
+    height += DECK_H * 2 + LINE_GAP;
   }
   if (spec.body) {
     group();
-    height += BODY_H * spec.body + BODY_GAP * Math.max(0, spec.body - 1);
+    height += BODY_H * spec.body + LINE_GAP * Math.max(0, spec.body - 1);
   }
   if (spec.caption) {
     group();
@@ -131,17 +130,17 @@ function copyNodes(x: number, y: number, w: number, spec: CopySpec): Node[] {
 
   if (spec.kicker) {
     group();
-    bar(lineX(Math.min(26, w * 0.34)), cursor, Math.min(26, w * 0.34), KICKER_H, tone.kicker);
+    bar(lineX(Math.min(22, w * 0.7)), cursor, Math.min(22, w * 0.7), KICKER_H, tone.kicker);
     cursor += KICKER_H;
   }
 
   const renderDeck = () => {
     group();
-    [0.94, 0.62].forEach((width, index) => {
+    [1, 0.62].forEach((width, index) => {
       bar(lineX(w * width), cursor, w * width, DECK_H, tone.deck);
       cursor += DECK_H;
       if (index === 0) {
-        cursor += DECK_GAP;
+        cursor += LINE_GAP;
       }
     });
   };
@@ -153,11 +152,11 @@ function copyNodes(x: number, y: number, w: number, spec: CopySpec): Node[] {
   if (spec.title) {
     group();
     for (let index = 0; index < spec.title; index += 1) {
-      const lineWidth = index === spec.title - 1 && spec.title > 1 ? w * 0.68 : w;
+      const lineWidth = index === 0 ? w : w * (2 / 3);
       bar(lineX(lineWidth), cursor, lineWidth, TITLE_H, tone.title);
       cursor += TITLE_H;
       if (index < spec.title - 1) {
-        cursor += TITLE_GAP;
+        cursor += LINE_GAP;
       }
     }
   }
@@ -169,18 +168,18 @@ function copyNodes(x: number, y: number, w: number, spec: CopySpec): Node[] {
   if (spec.body) {
     group();
     for (let index = 0; index < spec.body; index += 1) {
-      const width = index === spec.body - 1 ? 0.68 : index % 3 === 1 ? 0.94 : 1;
+      const width = index === spec.body - 1 && spec.body > 1 ? 0.75 : 1;
       bar(lineX(w * width), cursor, w * width, BODY_H, tone.body);
       cursor += BODY_H;
       if (index < spec.body - 1) {
-        cursor += BODY_GAP;
+        cursor += LINE_GAP;
       }
     }
   }
 
   if (spec.caption) {
     group();
-    const width = w * 0.56;
+    const width = Math.min(34, w * 0.75);
     bar(lineX(width), cursor, width, CAPTION_H, tone.caption);
   }
 
@@ -247,14 +246,17 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
       const leftW = W * 0.512;
       const rightX = X + leftW + TEXT_GAP;
       const rightW = W - leftW - TEXT_GAP;
+      const pad = 4;
       addPhoto(X, Y, leftW, H);
-      addCopy(rightX, Y, rightW, {
+      // The real copy column stretches to the full content height, so the
+      // tinted panel does too.
+      scene.push(rect(rightX, Y, rightW, H, 'rgba(17, 17, 17, 0.045)', { rx: 2 }));
+      addCopy(rightX + pad, Y + pad, rightW - pad * 2, {
         kicker: true,
         title: 2,
         deck: true,
         body: 5,
         caption: true,
-        panel: true,
       });
       break;
     }
@@ -268,7 +270,7 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
     case 'grid': {
       addCopy(X, Y, W, { kicker: true, title: 1 });
       const top = Y + 16;
-      const footerH = 2 * BODY_H + BODY_GAP + GROUP_GAP + CAPTION_H;
+      const footerH = copyHeight({ body: 2, caption: true });
       const framesH = H - 16 - footerH - TEXT_GAP;
       const cells = [
         ...colBoxes(X, top, W, framesH / 2 - CONTENT_GAP / 2, 2).map((box) => ({ ...box, h: framesH / 2 - CONTENT_GAP / 2 })),
@@ -284,7 +286,7 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
     case 'diptych': {
       addCopy(X, Y, W * 0.66, { kicker: true, title: 2 });
       addCopy(X + W * 0.7, Y, W * 0.3, { deck: true });
-      const footerH = 2 * BODY_H + BODY_GAP + GROUP_GAP + CAPTION_H;
+      const footerH = copyHeight({ body: 2, caption: true });
       const framesY = Y + 24;
       const framesH = H - 24 - footerH - TEXT_GAP;
       colBoxes(X, framesY, W, framesH, 2).forEach((box) => addPhoto(box.x, box.y, box.w, box.h));
@@ -305,7 +307,7 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
     case 'mosaic': {
       addCopy(X, Y, W * 0.66, { kicker: true, title: 2 });
       addCopy(X + W * 0.7, Y, W * 0.3, { deck: true });
-      const footerH = 2 * BODY_H + BODY_GAP + GROUP_GAP + CAPTION_H;
+      const footerH = copyHeight({ body: 2, caption: true });
       const framesY = Y + 24;
       const framesH = H - 24 - footerH - TEXT_GAP;
       const leadW = (W - CONTENT_GAP) * 0.55;
@@ -373,12 +375,15 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
       const lowerY = Y + H * 0.33 + CONTENT_GAP;
       const lowerH = H - (lowerY - Y);
       addPhoto(X, lowerY, W / 2 - CONTENT_GAP / 2, lowerH);
-      addCopy(X + W / 2 + CONTENT_GAP / 2, lowerY, W / 2 - CONTENT_GAP / 2, {
+      const copyX = X + W / 2 + CONTENT_GAP / 2;
+      const copyW = W / 2 - CONTENT_GAP / 2;
+      const pad = 4;
+      scene.push(rect(copyX, lowerY, copyW, lowerH, 'rgba(17, 17, 17, 0.045)', { rx: 2 }));
+      addCopy(copyX + pad, lowerY + pad, copyW - pad * 2, {
         kicker: true,
         title: 2,
         deck: true,
         body: 4,
-        panel: true,
       });
       break;
     }
@@ -398,18 +403,23 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
       addPhoto(X, heroY, W, heroH);
       const lowerY = heroY + heroH + TEXT_GAP;
       const lowerH = H - (lowerY - Y);
-      addCopy(X, lowerY, W * 0.42, { deck: true, body: 3, caption: true, panel: true });
+      const asideW = W * 0.42;
+      const pad = 4;
+      scene.push(rect(X, lowerY, asideW, lowerH, 'rgba(17, 17, 17, 0.045)', { rx: 2 }));
+      addCopy(X + pad, lowerY + pad, asideW - pad * 2, { deck: true, body: 3, caption: true });
       addPhoto(X + W * 0.45, lowerY, W * 0.55, lowerH);
       break;
     }
     case 'feature': {
       addCopy(X, Y, W * 0.66, { kicker: true, title: 2 });
       addCopy(X + W * 0.7, Y, W * 0.3, { deck: true });
-      const framesY = Y + 26;
-      const leadH = H * 0.46;
+      const headerH = 26;
+      const framesY = Y + headerH;
+      const framesTotal = H - headerH - CAPTION_H - CONTENT_GAP;
+      const leadH = framesTotal * 0.62;
+      const pairH = framesTotal - leadH - CONTENT_GAP;
       addPhoto(X, framesY, W, leadH);
       const pairY = framesY + leadH + CONTENT_GAP;
-      const pairH = H * 0.24;
       colBoxes(X, pairY, W, pairH, 2).forEach((box) => addPhoto(box.x, box.y, box.w, box.h));
       addCopy(X, Y + H - CAPTION_H, W, { caption: true });
       break;
@@ -431,11 +441,13 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
     case 'strip': {
       addCopy(X, Y, W * 0.66, { kicker: true, title: 1 });
       addCopy(X + W * 0.7, Y, W * 0.3, { deck: true });
-      const heroY = Y + 22;
-      const heroH = H * 0.37;
+      const headerH = 22;
+      const heroY = Y + headerH;
+      const total = H - headerH - CAPTION_H - CONTENT_GAP;
+      const heroH = total * 0.58;
+      const rowH = total - heroH - CONTENT_GAP;
       addPhoto(X, heroY, W, heroH);
       const rowY = heroY + heroH + CONTENT_GAP;
-      const rowH = H * 0.24;
       colBoxes(X, rowY, W, rowH, 3).forEach((box) => addPhoto(box.x, box.y, box.w, box.h));
       addCopy(X, Y + H - CAPTION_H, W, { caption: true });
       break;
@@ -443,11 +455,13 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
     case 'quintet': {
       addCopy(X, Y, W * 0.66, { kicker: true, title: 1 });
       addCopy(X + W * 0.7, Y, W * 0.3, { deck: true });
-      const topY = Y + 22;
-      const topH = H * 0.31;
+      const headerH = 22;
+      const total = H - headerH - CAPTION_H - CONTENT_GAP;
+      const topH = (total - CONTENT_GAP) / 2;
+      const topY = Y + headerH;
       colBoxes(X, topY, W, topH, 2).forEach((box) => addPhoto(box.x, box.y, box.w, box.h));
       const bottomY = topY + topH + CONTENT_GAP;
-      const bottomH = H * 0.28;
+      const bottomH = total - topH - CONTENT_GAP;
       colBoxes(X, bottomY, W, bottomH, 3).forEach((box) => addPhoto(box.x, box.y, box.w, box.h));
       addCopy(X, Y + H - CAPTION_H, W, { caption: true });
       break;

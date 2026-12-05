@@ -235,7 +235,7 @@ test('layout schematics share one copy scale and a soft overlay', async ({ page 
   const stats = await picker.evaluate((root) => {
     const svgs = Array.from(root.querySelectorAll('.layout-thumb__svg'));
     const titles = svgs.flatMap((svg) =>
-      Array.from(svg.querySelectorAll('rect[height="6"]')).map((rect) => rect.getAttribute('fill')),
+      Array.from(svg.querySelectorAll('rect[height="5.8"]')).map((rect) => rect.getAttribute('fill')),
     );
     const stops = Array.from(root.querySelectorAll('.layout-thumb__svg linearGradient stop')).map((stop) =>
       Number(stop.getAttribute('stop-opacity') ?? 0),
