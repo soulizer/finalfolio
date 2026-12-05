@@ -13963,3 +13963,26 @@ html[lang='zh-CN'] body {
 .editor-project-secondary .button {
   width: auto;
 }
+
+
+/* Share sits directly under export: both publish the folio. */
+.editor-output-share {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.editor-output-share .editor-project-share__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.editor-output-share .field {
+  margin-top: 0;
+}

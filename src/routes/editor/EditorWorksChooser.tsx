@@ -296,7 +296,7 @@ export function EditorWorksChooser() {
                         <>
                           <button
                             type="button"
-                            className="button button--ghost button--small"
+                            className="button button--primary button--small"
                             disabled={busyId === record.id}
                             onClick={() => void openProject(record)}
                           >
@@ -304,7 +304,7 @@ export function EditorWorksChooser() {
                           </button>
                           <button
                             type="button"
-                            className="button button--primary button--small"
+                            className="button button--ghost button--small"
                             disabled={busyId === record.id}
                             onClick={() => void editCopy(record)}
                           >

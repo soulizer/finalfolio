@@ -53,6 +53,11 @@ before editing the live link and offers "edit a copy" as the safe path.
 `/editor/new` is the actual editor for a fresh folio, so deep links and tests
 keep working. Public visits are counted on the share record.
 
+The right rail carries the whole project: the Project card (title, optional
+details, start/AI/templates, save/new, undo/redo), then Style and output
+(typography, corners, export and share together), then Account. The left rail
+keeps only the sequence and saved templates.
+
 The left rail uses one project card with three groups — **start** (Start from
 photos, Lay out with AI, Project templates), **keep** (Save, New draft) and
 **share** (link, copy, open; regenerate/disable under `…`). Share lives inside

@@ -1792,7 +1792,8 @@ try {
     assert.match(editorPage, /page-chip__action--layout/);
     assert.match(editorPage, /setLayoutSlotFilter\(capacity\)/);
     assert.match(editorPage, /editor-project-share/);
-    assert.match(projectPrimaryPanel, /shareSlot/);
+    assert.match(editorOperationsSidebar, /shareSlot/);
+    assert.match(projectPrimaryPanel, /label=\{t\('History'\)\}/);
     assert.match(projectPrimaryPanel, /guided-field__control/);
     assert.match(editorOperationsSidebar, /Project tools/);
     assert.match(editorOperationsSidebar, /editor-project-secondary/);

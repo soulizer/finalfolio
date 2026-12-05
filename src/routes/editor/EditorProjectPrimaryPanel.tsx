@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { PROJECT_ISSUE_LIMIT, PROJECT_SUBTITLE_LIMIT, PROJECT_TITLE_LIMIT } from '../../editor/limits';
 import { PanelCollapseToggle } from '../../ui/PanelCollapseToggle';
@@ -21,8 +20,10 @@ type EditorProjectPrimaryPanelProps = {
   onOpenGuidedStudio: () => void;
   onOpenAiArrange: () => void;
   onOpenTemplatePacks: () => void;
-  /** Share controls render inside the same card, under the project actions. */
-  shareSlot?: ReactNode;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 };
 
 /**
@@ -47,7 +48,10 @@ export function EditorProjectPrimaryPanel({
   onOpenGuidedStudio,
   onOpenAiArrange,
   onOpenTemplatePacks,
-  shareSlot,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
 }: EditorProjectPrimaryPanelProps) {
   const t = useT();
 
@@ -126,7 +130,26 @@ export function EditorProjectPrimaryPanel({
           {t('New draft')}
         </button>
       </div>
-      {shareSlot ? <div className="editor-project-share">{shareSlot}</div> : null}
+      <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('History')}>
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          disabled={!canUndo}
+          onClick={onUndo}
+          title={t('Undo (Ctrl+Z)')}
+        >
+          {t('Undo')}
+        </button>
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          disabled={!canRedo}
+          onClick={onRedo}
+          title={t('Redo (Ctrl+Shift+Z)')}
+        >
+          {t('Redo')}
+        </button>
+      </div>
     </section>
   );
 }

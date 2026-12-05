@@ -18,10 +18,10 @@ type ProjectActionBusy = 'duplicate' | 'archive' | 'unarchive' | null;
 type EditorOperationsSidebarProps = {
   /** The project card from the old left rail, rendered at the top here. */
   topSlot?: ReactNode;
+  /** Share controls sit with export, not in a separate corner. */
+  shareSlot?: ReactNode;
   archiveActionLabel: string;
   authReady: boolean;
-  canRedo: boolean;
-  canUndo: boolean;
   exportActionBusy: boolean;
   exportActionLabel: string;
   guestUploadTransferBusy: boolean;
@@ -32,7 +32,6 @@ type EditorOperationsSidebarProps = {
   onDuplicateProject: () => void;
   onOpenAccountPage: () => void;
   onOpenAdminPage: () => void;
-  onRedo: () => void;
   onSaveCurrentProjectAsTemplate: () => void;
   onTemplatePreserveCopyChange: (value: boolean) => void;
   onTemplateSaveDescriptionChange: (value: string) => void;
@@ -40,7 +39,6 @@ type EditorOperationsSidebarProps = {
   onTemplateSaveNameChange: (value: string) => void;
   onToggleExportCenter: () => void;
   onToggleTemplateComposer: () => void;
-  onUndo: () => void;
   project: ProjectState;
   projectActionBusy: ProjectActionBusy;
   projectModeTag: string;
@@ -65,10 +63,9 @@ type EditorOperationsSidebarProps = {
 
 export function EditorOperationsSidebar({
   topSlot,
+  shareSlot,
   archiveActionLabel,
   authReady,
-  canRedo,
-  canUndo,
   exportActionBusy,
   exportActionLabel,
   guestUploadTransferBusy,
@@ -79,7 +76,6 @@ export function EditorOperationsSidebar({
   onDuplicateProject,
   onOpenAccountPage,
   onOpenAdminPage,
-  onRedo,
   onSaveCurrentProjectAsTemplate,
   onTemplatePreserveCopyChange,
   onTemplateSaveDescriptionChange,
@@ -87,7 +83,6 @@ export function EditorOperationsSidebar({
   onTemplateSaveNameChange,
   onToggleExportCenter,
   onToggleTemplateComposer,
-  onUndo,
   project,
   projectActionBusy,
   projectModeTag,
@@ -195,26 +190,6 @@ export function EditorOperationsSidebar({
           </div>
         ) : null}
         <div className="editor-project-action-rows" role="group" aria-label={t('Project actions')}>
-          <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('History')}>
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              disabled={!canUndo}
-              onClick={onUndo}
-              title={t('Undo (Ctrl+Z)')}
-            >
-              {t('Undo')}
-            </button>
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              disabled={!canRedo}
-              onClick={onRedo}
-              title={t('Redo (Ctrl+Shift+Z)')}
-            >
-              {t('Redo')}
-            </button>
-          </div>
           <div className="editor-button-grid editor-button-grid--single" role="group" aria-label={t('Export')}>
             <button
               type="button"
@@ -227,6 +202,7 @@ export function EditorOperationsSidebar({
             </button>
           </div>
         </div>
+        {shareSlot ? <div className="editor-panel__section editor-output-share">{shareSlot}</div> : null}
 
         <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Project tools')}>
           <button

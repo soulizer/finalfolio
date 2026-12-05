@@ -2372,12 +2372,14 @@ export function EditorPage() {
               onOpenGuidedStudio={openGuidedStudio}
               onOpenAiArrange={openAiDialog}
               onOpenTemplatePacks={() => setTemplatePacksOpen(true)}
-              shareSlot={sharePanelBody}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={undo}
+              onRedo={redo}
             />
           )}
+          shareSlot={sharePanelBody}
           archiveActionLabel={archiveActionLabel}
-          canRedo={canRedo}
-          canUndo={canUndo}
           authReady={authReady}
           exportActionBusy={exportActionBusy}
           exportActionLabel={exportActionLabel}
@@ -2389,8 +2391,6 @@ export function EditorPage() {
           onDuplicateProject={() => void handleDuplicateCurrentProject()}
           onOpenAccountPage={openAccountPage}
           onOpenAdminPage={openAdminPage}
-          onRedo={redo}
-          onUndo={undo}
           onSaveCurrentProjectAsTemplate={() => void handleSaveCurrentProjectAsTemplate()}
           onTemplatePreserveCopyChange={(value) => setTemplatePreserveCopy(value)}
           onTemplateSaveDescriptionChange={(value) => setTemplateSaveDescription(value)}
