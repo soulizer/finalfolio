@@ -104,16 +104,21 @@ export function EditorProjectPrimaryPanel({
           </label>
         </div>
       </details>
-      <button
-        type="button"
-        className="button button--primary button--small editor-project-save"
-        disabled={saveDisabled}
-        onClick={onSaveProject}
-      >
-        {saveActionLabel}
-      </button>
-      <div className="editor-project-secondary" role="group" aria-label={t('Save and start')}>
-        <button type="button" className="button button--ghost button--micro" disabled={newDraftDisabled} onClick={onStartNewDraft}>
+      <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Save and start')}>
+        <button
+          type="button"
+          className="button button--primary button--small"
+          disabled={saveDisabled}
+          onClick={onSaveProject}
+        >
+          {saveActionLabel}
+        </button>
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          disabled={newDraftDisabled}
+          onClick={onStartNewDraft}
+        >
           {t('New draft')}
         </button>
       </div>
@@ -141,22 +146,20 @@ export function EditorProjectPrimaryPanel({
         <button type="button" className="button button--ghost button--small" onClick={onOpenGuidedStudio}>
           {hasContent ? t('Open guided studio') : t('Start from photos')}
         </button>
-        <div className="editor-project-links">
-          <span className="editor-project-ai">
-            <button
-              type="button"
-              className="button button--ghost button--micro editor-project-action editor-project-action--ai"
-              onClick={onOpenAiArrange}
-              title={t('Choose photos and let AI build a complete layout.')}
-            >
-              {t('Lay out with AI')}
-            </button>
-            <ExperimentalBadge />
-          </span>
-          <button type="button" className="button button--ghost button--micro" onClick={onOpenTemplatePacks}>
-            {t('Project templates')}
+        <div className="editor-project-ai">
+          <button
+            type="button"
+            className="button button--ghost button--small editor-project-action editor-project-action--ai"
+            onClick={onOpenAiArrange}
+            title={t('Choose photos and let AI build a complete layout.')}
+          >
+            {t('Lay out with AI')}
           </button>
+          <ExperimentalBadge />
         </div>
+        <button type="button" className="button button--ghost button--small" onClick={onOpenTemplatePacks}>
+          {t('Project templates')}
+        </button>
       </div>
     </section>
   );

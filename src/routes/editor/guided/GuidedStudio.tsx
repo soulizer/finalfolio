@@ -225,6 +225,7 @@ export function GuidedStudio({
   const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null);
   const [photoDraft, setPhotoDraft] = useState<string[]>([]);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [photoOrientationFilter, setPhotoOrientationFilter] = useState<'all' | 'landscape' | 'portrait' | 'square'>('all');
   const [usedOpen, setUsedOpen] = useState(false);
   const [copyPages, setCopyPages] = useState<PageData[] | null>(null);
   const [copyStatus, setCopyStatus] = useState<Record<string, 'ai' | 'edited'>>({});
@@ -267,6 +268,15 @@ export function GuidedStudio({
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const pickedSet = useMemo(() => new Set(pickedIds), [pickedIds]);
+  const matchesOrientationFilter = useCallback(
+    (asset: Asset) =>
+      photoOrientationFilter === 'all' || photoOrientation(asset) === photoOrientationFilter,
+    [photoOrientationFilter],
+  );
+  const filteredPoolItems = useMemo(
+    () => poolItems.filter((item) => matchesOrientationFilter(item.asset)),
+    [matchesOrientationFilter, poolItems],
+  );
 
   const usedIds = useMemo(() => {
     const used = new Set<string>(coverIds);
@@ -275,6 +285,14 @@ export function GuidedStudio({
   }, [arrangedPages, coverIds]);
 
   const unusedIds = useMemo(() => selectedIds.filter((id) => !usedIds.has(id)), [selectedIds, usedIds]);
+  const filteredUnusedIds = useMemo(
+    () =>
+      unusedIds.filter((id) => {
+        const asset = assetsById.get(id);
+        return asset ? matchesOrientationFilter(asset) : true;
+      }),
+    [assetsById, matchesOrientationFilter, unusedIds],
+  );
   const usedPhotoIds = useMemo(() => selectedIds.filter((id) => usedIds.has(id)), [selectedIds, usedIds]);
   const visiblePoolIds = useMemo(
     () => (usedOpen ? [...unusedIds, ...usedPhotoIds] : unusedIds),
@@ -1045,11 +1063,35 @@ export function GuidedStudio({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [editingPhotosId, copyEditingPhotosId]);
 
+  function renderOrientationFilter() {
+    return (
+      <div className="guided-photo-filter" role="group" aria-label={t('Filter photos by orientation')}>
+        {(['all', 'landscape', 'portrait', 'square'] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            className={`ai-style-pill${photoOrientationFilter === value ? ' is-active' : ''}`}
+            aria-pressed={photoOrientationFilter === value}
+            onClick={() => setPhotoOrientationFilter(value)}
+          >
+            {value === 'all'
+              ? t('All')
+              : value === 'landscape'
+                ? t('Landscape')
+                : value === 'portrait'
+                  ? t('Portrait')
+                  : t('Square')}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   function goTo(next: GuidedStep) {
     if (next === 'layout') {
-      // No cover is invented for the user: the cover card appears only after
-      // they mark a photo with "Set as cover".
-      setPickedIds([]);
+      // The photos chosen on the wall are the layout input; carrying the
+      // selection removes the "select everything again" step.
+      setPickedIds(unusedIds);
     }
     if (next === 'copy') {
       setCopyPages(buildGuidedPages(plan, { createPageId, theme }));
@@ -1172,6 +1214,8 @@ export function GuidedStudio({
               />
             </div>
 
+            {renderOrientationFilter()}
+
             {urlOpen ? (
               <div className="guided-url-row">
                 <label className="field">
@@ -1209,7 +1253,7 @@ export function GuidedStudio({
                     });
                   }}
                 >
-                  {poolItems.map((item) => {
+                  {filteredPoolItems.map((item) => {
                     const importing = Boolean(item.photo && importingIds.has(item.photo.id));
                     const selected = item.photo
                       ? remoteSelected.has(item.photo.id) || selectedSet.has(item.asset.id)
@@ -1246,6 +1290,11 @@ export function GuidedStudio({
                     );
                   })}
                 </MarqueeGrid>
+              ) : poolItems.length ? (
+                <div className="ai-library-empty">
+                  <strong>{t('No photos match this filter.')}</strong>
+                  <p className="panel-note">{t('Choose another orientation or All.')}</p>
+                </div>
               ) : (
                 <div className="ai-library-empty">
                   <strong>{t('No photos yet')}</strong>
@@ -1277,14 +1326,15 @@ export function GuidedStudio({
                     <p className="panel-note">
                       {t('Click to select, click again to remove. Shift selects a range.')}
                     </p>
+                    {renderOrientationFilter()}
                   </div>
                   <div className="guided-pool__actions">
                     <span className="panel-tag">{countLabel(pickedCount, '1 selected', '%s selected')}</span>
                     <button
                       type="button"
                       className="button button--ghost button--micro"
-                      disabled={!visiblePoolIds.length}
-                      onClick={() => setPickedIds(visiblePoolIds)}
+                      disabled={!filteredUnusedIds.length}
+                      onClick={() => setPickedIds(filteredUnusedIds)}
                     >
                       {t('Select all')}
                     </button>
@@ -1307,13 +1357,13 @@ export function GuidedStudio({
                   onKeyDown={(event) => {
                     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
                       event.preventDefault();
-                      setPickedIds(visiblePoolIds);
+                      setPickedIds(filteredUnusedIds);
                     } else if (event.key === 'Escape') {
                       setPickedIds([]);
                     }
                   }}
                 >
-                  {unusedIds.length ? (
+                  {filteredUnusedIds.length ? (
                     <MarqueeGrid
                       className="ai-library-grid guided-pool-grid"
                       onMarquee={(ids) => {
@@ -1321,7 +1371,7 @@ export function GuidedStudio({
                         setPickedIds((current) => Array.from(new Set([...current, ...assetIds])));
                       }}
                     >
-                      {unusedIds.map((id) => {
+                      {filteredUnusedIds.map((id) => {
                         const asset = assetsById.get(id);
                         if (!asset) {
                           return null;
@@ -1333,6 +1383,8 @@ export function GuidedStudio({
                         );
                       })}
                     </MarqueeGrid>
+                  ) : unusedIds.length ? (
+                    <p className="panel-note">{t('No photos match this filter.')}</p>
                   ) : (
                     <p className="panel-note">{t('All selected photos are placed. You can open “Used photos” to reuse one.')}</p>
                   )}

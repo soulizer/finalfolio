@@ -13212,27 +13212,19 @@ html[lang='zh-CN'] body {
   border-top: 1px solid var(--line);
 }
 
-.editor-project-save {
-  width: 100%;
-}
-
-/* Tertiary creation links keep their natural width and wrap instead of
-   clipping inside a fixed two-column grid. */
-.editor-project-links {
+.editor-project-ai {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 6px 8px;
 }
 
-.editor-project-links .button {
-  width: auto;
+.editor-project-ai .button {
+  flex: 0 1 auto;
 }
 
-.editor-project-ai {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.editor-project-ai .experimental-badge {
+  flex: none;
 }
 
 .editor-project-share {
@@ -14014,4 +14006,18 @@ html[lang='zh-CN'] body {
 
 .editor-output-share .field {
   margin-top: 0;
+}
+
+
+/* Orientation filter above the guided photo walls. */
+.guided-photo-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.guided-photo-filter .ai-style-pill {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 0.7rem;
 }

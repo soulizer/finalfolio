@@ -33,11 +33,10 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
 
   await studio.getByRole('button', { name: 'Continue' }).click();
 
-  // Layout: the remaining photo waits in the pool. Selecting it offers the
-  // one-photo layouts; picking one moves the match to the shelf.
+  // Layout: the photo chosen on the wall arrives already selected, so the
+  // one-photo layouts are offered immediately — no second selection pass.
   await expect(studio.getByRole('heading', { name: 'Arranged pages' })).toBeVisible();
-  const poolPhoto = studio.locator('.guided-pool .ai-library-item').first();
-  await poolPhoto.click();
+  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(1);
   await expect(studio.locator('.guided-template').first()).toBeVisible();
   const templateCount = await studio.locator('.guided-template').count();
   expect(templateCount).toBeGreaterThan(0);
