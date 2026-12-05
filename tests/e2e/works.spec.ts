@@ -33,7 +33,39 @@ test('starting a new folio from the chooser opens the editor', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Your works' })).toBeVisible();
   await page.getByRole('button', { name: /Start from photos/ }).first().click();
   await expect(page).toHaveURL(/\/editor\/new/);
-  await expect(page.locator('.guided-screen, .editor-shell').first()).toBeVisible({ timeout: 20_000 });
+  // The photo-first entry must land on the guided screen, not wait for the
+  // editor shell to paint and open the studio on top of it.
+  await expect(page.locator('.guided-screen')).toBeVisible({ timeout: 20_000 });
+});
+
+test('Start from photos replaces an existing local draft with the guided studio', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.removeItem('finalfolio-editor-entry');
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+  await expect(studio).toBeVisible();
+  await studio.getByRole('button', { name: 'Exit' }).click();
+
+  const title = page.locator('.editor-panel--project-primary input').first();
+  await title.fill('Draft to replace');
+  // Let the local-draft autosave write before leaving the editor.
+  await page.waitForTimeout(1600);
+  await page.goto('/editor');
+  await expect(page.getByRole('heading', { name: 'Your works' })).toBeVisible();
+  await expect(page.locator('.works-draft')).toBeVisible();
+
+  await page.getByRole('button', { name: /Start from photos/ }).first().click();
+  const dialog = page.locator('.confirm-dialog');
+  if (await dialog.isVisible().catch(() => false)) {
+    await dialog.getByRole('button', { name: 'Start new' }).click();
+  }
+  await expect(page).toHaveURL(/\/editor\/new$/);
+  await expect(page.locator('.guided-screen')).toBeVisible();
 });
 
 test('the share menu closes on an outside click', async ({ page }) => {

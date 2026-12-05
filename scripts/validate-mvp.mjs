@@ -2485,6 +2485,9 @@ try {
     assert.match(serverApp, /strip: \['lead', 'a', 'b', 'c'\]/);
     assert.match(serverApp, /quintet: \['a', 'b', 'c', 'd', 'e'\]/);
     assert.match(serverApp, /hexa: \['a', 'b', 'c', 'd', 'e', 'f'\]/);
+    assert.match(serverApp, /overlay: \['hero'\]/);
+    assert.match(serverApp, /poster: \['hero'\]/);
+    assert.match(serverApp, /cameo: \['hero', 'inset'\]/);
     assert.match(serverAi, /bleed: \{/);
     assert.match(serverAi, /strip: \{/);
     assert.match(styles, /\.magazine-bleed/);

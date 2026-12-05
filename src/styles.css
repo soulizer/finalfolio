@@ -10951,39 +10951,16 @@ html[lang='zh-CN'] body {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: rgba(79, 61, 35, 0.24);
+  background: rgba(79, 61, 35, 0.4);
   pointer-events: none;
 }
 
 .ai-library-item.is-used img {
-  filter: saturate(0.86);
+  filter: saturate(0.72);
 }
 
 .ai-library-item.is-used.is-selected::before {
-  opacity: 0.5;
-}
-
-.ai-library-item.is-used .guided-used-badge {
-  z-index: 3;
-}
-
-/* A used photo stays selectable for reuse. The warm veil says "already
-   placed"; it is not a disabled state. */
-.ai-library-item.is-used::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: rgba(79, 61, 35, 0.24);
-  pointer-events: none;
-}
-
-.ai-library-item.is-used img {
-  filter: saturate(0.86);
-}
-
-.ai-library-item.is-used.is-selected::before {
-  opacity: 0.5;
+  opacity: 0.66;
 }
 
 .ai-library-item.is-used .guided-used-badge {
@@ -12272,9 +12249,10 @@ html[lang='zh-CN'] body {
   z-index: 1;
   padding: 2px 6px;
   border-radius: var(--radius-pill);
-  background: rgba(17, 17, 17, 0.62);
+  background: rgba(17, 17, 17, 0.82);
   color: #ffffff;
   font-size: 0.6rem;
+  font-weight: 600;
   line-height: 1.2;
 }
 

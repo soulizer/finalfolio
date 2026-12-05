@@ -66,11 +66,6 @@ import type { AiPhoto } from './editor/AiArrangeDialog';
 const AiArrangeDialog = lazy(() =>
   import('./editor/AiArrangeDialog').then((module) => ({ default: module.AiArrangeDialog })),
 );
-// The guided studio is the photo-first entry point; it is only needed while it
-// is open, so it stays out of the editor shell's initial bundle.
-const GuidedStudio = lazy(() =>
-  import('./editor/guided/GuidedStudio').then((module) => ({ default: module.GuidedStudio })),
-);
 import { useUnalbumStatus } from '../editor/useUnalbumStatus';
 import { unalbumPhotoToAsset, useUnalbumPhotos } from '../editor/useUnalbumPhotos';
 import { LayoutEditorDialog } from './editor/LayoutEditorDialog';
@@ -86,6 +81,7 @@ import {
   isGuestDraftUploadAsset,
   isServerBackedUploadAsset,
 } from './editor/uploadOperations';
+import { GuidedStudio } from './editor/guided/GuidedStudio';
 import { createEditorTemplateActions } from './editor/templateOperations';
 import { useEditorExportState } from './editor/useEditorExportState';
 import { useEditorProjectLifecycle } from './editor/useEditorProjectLifecycle';
@@ -359,8 +355,14 @@ export function EditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [aiDialogMounted, setAiDialogMounted] = useState(false);
-  const [guidedOpen, setGuidedOpen] = useState(false);
-  const [guidedMounted, setGuidedMounted] = useState(false);
+  // Decide the first paint before the effect runs: a fresh draft with the
+  // photo-first preference must open the guided studio immediately, not after
+  // the editor has already flashed on screen.
+  const [startsInGuidedStudio] = useState(
+    () => !projectId && !hasStoredDraftProject() && readEditorEntryPreference() !== 'classic',
+  );
+  const [guidedOpen, setGuidedOpen] = useState(startsInGuidedStudio);
+  const [guidedMounted, setGuidedMounted] = useState(startsInGuidedStudio);
   // A truly new draft (no saved local draft, no project) is what the photo-first
   // entry is for; returning editors keep the classic flow.
   const [freshDraft] = useState(() => !projectId && !hasStoredDraftProject());
@@ -1382,7 +1384,7 @@ export function EditorPage() {
   // A brand-new `/editor` draft opens on the photo wall. An existing local
   // draft, a saved project, or a browser that chose the classic editor goes
   // straight to the page editor.
-  const guidedIntroShownRef = useRef(false);
+  const guidedIntroShownRef = useRef(startsInGuidedStudio);
   useEffect(() => {
     if (guidedIntroShownRef.current || projectId) {
       return;

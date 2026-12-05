@@ -123,6 +123,11 @@ export function EditorWorksChooser() {
       if (!confirmed) {
         return;
       }
+      // Confirming "start new" replaces the local draft, so remove it before
+      // the editor mounts. Otherwise /editor/new reopens the old draft and the
+      // photo-first entry never appears.
+      clearDraftProject();
+      setDraft(null);
     }
     setEditorEntry(entry);
     navigate('/editor/new');

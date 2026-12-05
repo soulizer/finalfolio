@@ -325,6 +325,37 @@ test('text-over-image layouts keep the copy on the photo', async ({ page }) => {
   await apply('Cameo', 'magazine-cameo', '.magazine-cameo__copy');
 });
 
+test('new overlay templates save through the server', async ({ page }) => {
+  await signIn(page, '/editor/new');
+  const buffer = fs.readFileSync(path.resolve('public/icon-192.png'));
+  await page.locator('.asset-slot__upload').first().click();
+  await page.locator('input[type="file"][hidden]').setInputFiles({
+    name: 'overlay-save.png',
+    mimeType: 'image/png',
+    buffer,
+  });
+  await expect(page.locator('.asset-frame[data-has-asset="true"]').first()).toBeVisible();
+
+  const apply = async (name: string, action: 'Replace this page' | 'Insert below') => {
+    const picker = await openLayoutPicker(page, { all: true });
+    const card = picker.locator('.layout-card').filter({ hasText: new RegExp(`^${name}$`) }).first();
+    await card.locator('.layout-card__pick').click();
+    await picker.locator('.layout-selection-actions').getByRole('button', { name: action }).click();
+    await expect(picker).toHaveCount(0);
+  };
+
+  await apply('Overlay', 'Replace this page');
+  await apply('Cameo', 'Insert below');
+  await apply('Poster', 'Insert below');
+  expect(await page.locator('.page-chip').count()).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('.magazine-overlay__copy, .magazine-cameo__copy, .magazine-poster__copy').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save folio' }).click();
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/, { timeout: 20_000 });
+  await expect(page.locator('body')).not.toContainText('Invalid project data');
+  await expect(page.locator('body')).not.toContainText('项目数据无效');
+});
+
 test('every built-in layout commits in-place copy without a popover', async ({ page }) => {
   test.setTimeout(300_000);
   await signIn(page, '/editor');
