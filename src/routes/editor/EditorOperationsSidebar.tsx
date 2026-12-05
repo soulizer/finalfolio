@@ -132,7 +132,7 @@ export function EditorOperationsSidebar({
 
   const frameRadiusRoundThreshold = Math.max(PROJECT_FRAME_RADIUS_DEFAULT + 10, PROJECT_FRAME_RADIUS_MAX - 12);
   const frameRadiusLabel =
-    project.frameRadius <= 2 ? t('Square') : project.frameRadius >= frameRadiusRoundThreshold ? t('Round') : `${project.frameRadius}px`;
+    project.frameRadius <= 2 ? t('Sharp') : project.frameRadius >= frameRadiusRoundThreshold ? t('Round') : `${project.frameRadius}px`;
 
   return (
     <aside className="editor-sidebar editor-sidebar--operations">
@@ -297,7 +297,7 @@ export function EditorOperationsSidebar({
           <span className="editor-stack-field__label">{t('Image corners')}</span>
             <div className="segmented-control segmented-control--three" role="group" aria-label={t('Image corner presets')}>
               <button type="button" className={project.frameRadius <= 2 ? 'is-active' : ''} onClick={() => updateFrameRadius(0)}>
-                {t('Square')}</button>
+                {t('Sharp')}</button>
               <button
                 type="button"
                 className={project.frameRadius > 2 && project.frameRadius < frameRadiusRoundThreshold ? 'is-active' : ''}

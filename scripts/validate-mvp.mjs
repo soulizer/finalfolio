@@ -1924,7 +1924,7 @@ try {
     assert.match(editorOperationsSidebar, /Image corners/);
     assert.match(projectPrimaryPanel, /project-details/);
     assert.match(projectPrimaryPanel, /Subtitle/);
-    assert.match(editorOperationsSidebar, /Square/);
+    assert.match(editorOperationsSidebar, /Sharp/);
     assert.match(editorOperationsSidebar, /Round/);
     assert.match(editorExportCenter, /export function EditorExportCenter/);
     assert.match(editorExportCenter, /Export Center/);

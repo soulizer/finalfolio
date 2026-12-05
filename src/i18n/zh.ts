@@ -1409,7 +1409,8 @@ const zh: Record<string, string> = {
   A5: 'A5',
 
   // ── 操作侧栏 ──────────────────────────────────────────
-  Square: '直角',
+  Square: '方形',
+  Sharp: '直角',
   Round: '圆角',
   'Sign in required': '需要登录',
   Guest: '访客',
@@ -1536,7 +1537,7 @@ const zh: Record<string, string> = {
   'Use a two-image page': '使用双图页',
   'Diptychs are useful for transitions, comparison, or a quieter ending.': '双联适合过渡、对比或安静的收尾。',
   'Reorder pages below to control the exported sequence.': '在下方调整页面顺序，控制导出顺序。',
-  Landscape: '横幅',
+  Landscape: '横版',
   'Stack two wide frames': '叠放两个宽幅图框',
   'Panorama pages keep horizontal images predictable without stretching the page geometry.':
     '全景页让横幅照片稳定呈现，不会拉伸版面。',
