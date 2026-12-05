@@ -10944,6 +10944,52 @@ html[lang='zh-CN'] body {
   filter: brightness(0.96);
 }
 
+/* A used photo can still be selected for another page. The warm veil only
+   says "already placed"; it is not a disabled state. */
+.ai-library-item.is-used::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(79, 61, 35, 0.24);
+  pointer-events: none;
+}
+
+.ai-library-item.is-used img {
+  filter: saturate(0.86);
+}
+
+.ai-library-item.is-used.is-selected::before {
+  opacity: 0.5;
+}
+
+.ai-library-item.is-used .guided-used-badge {
+  z-index: 3;
+}
+
+/* A used photo stays selectable for reuse. The warm veil says "already
+   placed"; it is not a disabled state. */
+.ai-library-item.is-used::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(79, 61, 35, 0.24);
+  pointer-events: none;
+}
+
+.ai-library-item.is-used img {
+  filter: saturate(0.86);
+}
+
+.ai-library-item.is-used.is-selected::before {
+  opacity: 0.5;
+}
+
+.ai-library-item.is-used .guided-used-badge {
+  z-index: 3;
+}
+
 .ai-library-item:disabled {
   opacity: 0.5;
   cursor: not-allowed;

@@ -1158,6 +1158,26 @@ export function EditorPage() {
     [handleUploadFiles, project.assets.length, setMessage, t],
   );
 
+  // The guided studio and AI dialog upload through this guard: they show the
+  // thrown message inside their own surfaces instead of letting a save fail
+  // later with the server's "too many assets" error.
+  const handleUploadFilesForStudio = useCallback(
+    async (files: File[]) => {
+      const remaining = Math.max(0, PROJECT_ASSET_LIMIT - project.assets.length);
+      if (files.length > remaining) {
+        throw new Error(
+          remaining > 0
+            ? t('This folio can hold %s photos. %s slots are free; remove unused photos to add more.')
+                .replace('%s', String(PROJECT_ASSET_LIMIT))
+                .replace('%s', String(remaining))
+            : t('This folio already holds the maximum of %s photos.').replace('%s', String(PROJECT_ASSET_LIMIT)),
+        );
+      }
+      return handleUploadFiles(files);
+    },
+    [handleUploadFiles, project.assets.length, t],
+  );
+
   const aiPhotoCapacity = Math.max(0, PROJECT_ASSET_LIMIT - project.assets.length);
 
   const openAiDialog = useCallback(() => {
@@ -1463,7 +1483,7 @@ export function EditorPage() {
       const localPhotos = photos.filter((photo) => photo.kind === 'local' && photo.file);
       let uploaded: Array<Asset | null> | undefined = [];
       if (localPhotos.length) {
-        uploaded = await handleUploadFiles(localPhotos.map((photo) => photo.file!));
+        uploaded = await handleUploadFilesForStudio(localPhotos.map((photo) => photo.file!));
         if (!uploaded) {
           throw new Error(t('Unable to upload the selected photos.'));
         }
@@ -1522,7 +1542,7 @@ export function EditorPage() {
     [
       assetsById,
       getProject,
-      handleUploadFiles,
+      handleUploadFilesForStudio,
       setMessage,
       setSelectedPageId,
       setSelectedSlot,
@@ -2650,7 +2670,7 @@ export function EditorPage() {
             unalbumHasMore={Boolean(unalbumPhotos.nextCursor)}
             onLoadMoreUnalbum={unalbumPhotos.loadMore}
             onImportUnalbumPhoto={importUnalbumPhoto}
-            onUploadPhotos={handleUploadFiles}
+            onUploadPhotos={handleUploadFilesForStudio}
             onImportUrl={handleImportUrlForAi}
             projectTitle={project.title}
             projectSubtitle={project.subtitle}
@@ -2772,7 +2792,7 @@ export function EditorPage() {
             onApply={handleApplyAiPlan}
             onClose={() => setAiDialogOpen(false)}
             onImportUrl={handleImportUrlForAi}
-            onUploadPhotos={handleUploadFiles}
+            onUploadPhotos={handleUploadFilesForStudio}
             uploadCompleted={uploadState.completedFiles}
             uploadTotal={uploadState.totalFiles}
             uploadProgressPercent={uploadProgressPercent}

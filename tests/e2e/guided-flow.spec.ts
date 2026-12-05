@@ -34,17 +34,31 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   const firstCell = studio.locator('.guided-photo-cell').filter({ hasText: 'guided-1' });
   await firstCell.locator('.guided-cover-toggle').click();
   await expect(firstCell.locator('.guided-cover-toggle')).toHaveAttribute('aria-pressed', 'true');
+  // Marking the cover places that photo, so only the second photo is staged.
+  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(1);
+  await expect(firstCell.locator('.ai-library-item')).toHaveClass(/is-used/);
 
   // Photos and layout share one screen: choosing photos immediately offers
   // the matching layouts and the arranged pages beside them.
   await expect(studio.getByRole('heading', { name: 'Arranged pages' })).toBeVisible();
-  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(2);
   await expect(studio.locator('.guided-template').first()).toBeVisible();
   const templateCount = await studio.locator('.guided-template').count();
   expect(templateCount).toBeGreaterThan(0);
   await studio.locator('.guided-template').first().click();
   await expect(studio.locator('.guided-result-card')).toHaveCount(2);
   await expect(studio.locator('.guided-result-card.is-cover')).toHaveCount(1);
+
+  // A placed photo is still selectable for reuse: the page stays, the used
+  // mask stays, and the recommendation returns.
+  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(0);
+  const usedCell = studio.locator('.guided-photo-cell').filter({ hasText: 'guided-2' });
+  await expect(usedCell.locator('.ai-library-item')).toHaveClass(/is-used/);
+  await usedCell.locator('.ai-library-item').click();
+  await expect(usedCell.locator('.ai-library-item')).toHaveClass(/is-selected/);
+  await expect(studio.locator('.guided-result-card')).toHaveCount(2);
+  await expect(studio.locator('.guided-template').first()).toBeVisible();
+  await usedCell.locator('.ai-library-item').click();
+  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(0);
 
   // Each arranged card carries its own chapter name.
   const sectionInput = studio.locator('.guided-result-card .guided-result-card__section input').first();

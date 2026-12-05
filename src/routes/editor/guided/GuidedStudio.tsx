@@ -279,11 +279,16 @@ export function GuidedStudio({
     return used;
   }, [arrangedPages, coverIds]);
 
-  const unusedIds = useMemo(() => selectedIds.filter((id) => !usedIds.has(id)), [selectedIds, usedIds]);
-  const pickedCount = unusedIds.length;
+  // Selected photos are staged for the next layout. Used photos stay in the
+  // library with a veil and can be selected again, so reuse is intentional.
+  const unplacedIds = useMemo(
+    () => Array.from(assetsById.keys()).filter((id) => !usedIds.has(id)),
+    [assetsById, usedIds],
+  );
+  const pickedCount = selectedIds.length;
   const pickedOrientations = useMemo(
-    () => unusedIds.map((id) => photoOrientation(assetsById.get(id))),
-    [assetsById, unusedIds],
+    () => selectedIds.map((id) => photoOrientation(assetsById.get(id))),
+    [assetsById, selectedIds],
   );
   const recommendations = useMemo(
     () => rankTemplatesForPhotos(recommendTemplates(pickedCount), pickedOrientations),
@@ -385,18 +390,13 @@ export function GuidedStudio({
         return;
       }
       setError(null);
-      const selecting = !selectedSet.has(item.asset.id);
+      // Deselecting a photo removes it from the staging set only. It must not
+      // silently delete the photo from the cover or an arranged page.
       setSelectedIds((current) =>
-        selecting ? [...current, item.asset.id] : current.filter((id) => id !== item.asset.id),
+        current.includes(item.asset.id)
+          ? current.filter((id) => id !== item.asset.id)
+          : [...current, item.asset.id],
       );
-      if (!selecting) {
-        setCoverIds((current) => current.filter((id) => id !== item.asset.id));
-        setArrangedPages((current) =>
-          current
-            .map((page) => ({ ...page, assetIds: page.assetIds.filter((id) => id !== item.asset.id) }))
-            .filter((page) => page.assetIds.length > 0),
-        );
-      }
     },
     [importRemote, poolItems, remoteSelected, resetRemoteSelection, selectedSet],
   );
@@ -452,6 +452,7 @@ export function GuidedStudio({
   }, [busy, onImportUrl, rememberAssets, t, urlValue]);
 
   function toggleCover(assetId: string) {
+    const adding = !coverIds.includes(assetId);
     setCoverIds((current) => {
       const next = current.includes(assetId)
         ? current.filter((id) => id !== assetId)
@@ -463,6 +464,11 @@ export function GuidedStudio({
       }
       return next;
     });
+    if (adding) {
+      // The cover is a placement; take it out of the staging selection so the
+      // same photo is not accidentally added to a page as well.
+      setSelectedIds((current) => current.filter((id) => id !== assetId));
+    }
   }
 
   function setCoverTemplate(template: TemplateId) {
@@ -473,20 +479,21 @@ export function GuidedStudio({
 
   function matchTemplate(template: TemplateId) {
     const size = templateSlotCount(template);
-    const photos = unusedIds.slice(0, size);
+    const photos = selectedIds.slice(0, size);
     if (!photos.length) {
       return;
     }
     setArrangedPages((current) => [...current, { id: makePageId(), template, assetIds: photos }]);
+    setSelectedIds((current) => current.filter((id) => !photos.includes(id)));
     setError(null);
   }
 
   function matchSizes(sizes: number[]) {
-    if (!unusedIds.length) {
+    if (!selectedIds.length) {
       return;
     }
     const templates = templatesForSizes(sizes);
-    const chunks = chunkAssets(unusedIds, sizes);
+    const chunks = chunkAssets(selectedIds, sizes);
     const pages = templates
       .map((template, index) => ({
         template,
@@ -500,6 +507,7 @@ export function GuidedStudio({
       ...current,
       ...pages.map((page) => ({ ...page, id: makePageId() })),
     ]);
+    setSelectedIds([]);
     setError(null);
   }
 
@@ -510,16 +518,16 @@ export function GuidedStudio({
   }
 
   function autoArrange() {
-    if (!unusedIds.length) {
+    if (!unplacedIds.length) {
       setNotice(t('Every photo is already placed.'));
       return;
     }
-    const [sizes] = suggestCombinations(unusedIds.length);
+    const [sizes] = suggestCombinations(unplacedIds.length);
     if (!sizes) {
       return;
     }
     const templates = templatesForSizes(sizes);
-    const chunks = chunkAssets(unusedIds, sizes);
+    const chunks = chunkAssets(unplacedIds, sizes);
     const pages = templates
       .map((template, index) => ({
         template,
@@ -530,10 +538,11 @@ export function GuidedStudio({
       ...current,
       ...pages.map((page) => ({ ...page, id: makePageId() })),
     ]);
+    setSelectedIds([]);
     setError(null);
     setNotice(
       t('Arranged %s photos across %s pages.')
-        .replace('%s', String(unusedIds.length))
+        .replace('%s', String(unplacedIds.length))
         .replace('%s', String(pages.length)),
     );
   }
@@ -818,11 +827,8 @@ export function GuidedStudio({
           </header>
           <div className="guided-photo-dialog__body">
             <div className="guided-photo-dialog__grid">
-              {selectedIds.map((id) => {
-                const asset = assetsById.get(id);
-                if (!asset) {
-                  return null;
-                }
+              {mergedAssets.map((asset) => {
+                const id = asset.id;
                 const selected = draft.includes(id);
                 return (
                   <button
@@ -1136,7 +1142,7 @@ export function GuidedStudio({
                   <div>
                     <h2>{t('Photos')}</h2>
                     <p className="panel-note">
-                      {t('Pick photos here and the layouts on the right update as you go. Click again to remove, Shift to select a range.')}
+                      {t('Pick photos here and the layouts update as you go. Click again to clear a selection, Shift to select a range. Used photos stay selectable — the veil only marks them as placed.')}
                     </p>
                     {renderOrientationFilter()}
                   </div>
@@ -1258,7 +1264,7 @@ export function GuidedStudio({
                               disabled={importing}
                               onToggle={() => togglePoolItem(item)}
                             />
-                            {item.photo ? null : selected ? (
+                            {item.photo ? null : selected || isCover ? (
                               <button
                                 type="button"
                                 className={`guided-cover-toggle${isCover ? ' is-on' : ''}`}
@@ -1313,13 +1319,13 @@ export function GuidedStudio({
                     <p className="panel-note">
                       {pickedCount
                         ? t('Containers that hold %s').replace('%s', countLabel(pickedCount, '1 photo', '%s photos'))
-                        : selectedIds.length
-                          ? t('All selected photos are placed. Remove a page to reuse one.')
-                          : t('Select photos above to see the layouts that fit them.')}
+                        : unplacedIds.length
+                          ? t('Select photos above to see the layouts that fit them.')
+                          : t('All photos are placed. Click a used photo to reuse it.')}
                     </p>
                   </div>
                   <div className="guided-inline-actions">
-                    <button type="button" className="button button--ghost button--small" disabled={!unusedIds.length} onClick={autoArrange}>
+                    <button type="button" className="button button--ghost button--small" disabled={!unplacedIds.length} onClick={autoArrange}>
                       {t('Arrange the rest')}
                     </button>
                   </div>
@@ -1764,9 +1770,9 @@ export function GuidedStudio({
         <div className="guided-screen__footer-note">
           {error ? <p className="ai-dialog__error">{error}</p> : null}
           {!error && notice ? <p className="panel-note">{notice}</p> : null}
-          {!error && !notice && step === 'photos' && unusedIds.length && pageCount ? (
+          {!error && !notice && step === 'photos' && unplacedIds.length && pageCount ? (
             <p className="panel-note">
-              {t('%s photos are still unused. You can keep matching, or continue without them.').replace('%s', String(unusedIds.length))}
+              {t('%s photos are still unused. You can keep matching, or continue without them.').replace('%s', String(unplacedIds.length))}
             </p>
           ) : null}
         </div>

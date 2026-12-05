@@ -2500,6 +2500,12 @@ try {
     assert.match(styles, /\.magazine-quintet/);
     assert.match(styles, /\.magazine-hexa/);
     assert.match(guidedStudio, /GuidedStudio/);
+    // Both photo studios stop at the project asset ceiling before uploading.
+    assert.match(editorPage, /handleUploadFilesForStudio/);
+    assert.equal(
+      (editorPage.match(/onUploadPhotos=\{handleUploadFilesForStudio\}/g) ?? []).length,
+      2,
+    );
     // Every frame gap on a page — and every gutter in a layout schematic —
     // resolves from the same token, so horizontal and vertical spacing match.
     assert.match(styles, /\.layout-thumb__svg/);

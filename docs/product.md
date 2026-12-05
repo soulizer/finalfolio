@@ -150,12 +150,15 @@ library and the layout result share one screen. Two steps:
   `page.section`. The swap buttons read as pressed while their picker is open.
   `↑` / `↓` on each card reorder the pages, because reading order is export
   order; the ends are disabled so a page cannot move off the list.
-  Photos carry a landscape/portrait marker and a Used badge once a page holds
-  them, and the recommended layouts are ranked by how well their frame
-  orientations fit the selected photos. A cover card appears only when the user
-  marks a photo with "Set as cover"; nothing is invented for them. Unused photos
-  do not block Continue, and the footer says how many are left. "Arrange the
-  rest" fills everything with the fewest pages.
+  Photos carry a landscape/portrait marker and, once a page holds them, a Used
+  badge under a warm translucent veil. A used photo remains selectable:
+  clicking it stages it for another page (or another use of the same photo)
+  instead of deleting it from the page it is already on, and deselecting only
+  clears the staging set. The recommended layouts are ranked by how well their
+  frame orientations fit the staged photos. A cover card appears only when the
+  user marks a photo with "Set as cover"; nothing is invented for them. Unplaced
+  photos do not block Continue, and the footer says how many are left. "Arrange
+  the rest" fills every unplaced photo with the fewest pages.
 - **Copy**: pages flow as a row-major masonry of cards (each keeps its natural
   height, numbered in reading order, all separated by the same
   `--guided-gutter`) inside a single vertical scroller — no horizontal
