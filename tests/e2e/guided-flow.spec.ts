@@ -128,7 +128,7 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(page.locator('.page-chip').first()).toContainText('AI title 1');
 
   // The edited folio can go back to the guided pages without losing the plan.
-  await page.getByRole('button', { name: 'Start from photos' }).click();
+  await page.getByRole('button', { name: /Start from photos|Open guided studio/ }).click();
   await expect(page.locator('.guided-screen')).toBeVisible();
   await page.locator('.guided-screen').getByRole('tab', { name: /Layout/ }).click();
   await expect(page.locator('.guided-result-card')).toHaveCount(2);

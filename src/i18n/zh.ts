@@ -1448,6 +1448,8 @@ const zh: Record<string, string> = {
   'Project info': '项目信息',
   'Folio details': '作品集信息',
   'Folio style': '作品集样式',
+  'Style and output': '样式与输出',
+  'Open guided studio': '打开引导制作',
   'Image corners': '图片圆角',
   'Image corner presets': '圆角预设',
   Soft: '柔和',

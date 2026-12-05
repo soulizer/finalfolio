@@ -47,10 +47,12 @@ test('the share menu closes on an outside click', async ({ page }) => {
 
 test('project tools are visible without opening a menu', async ({ page }) => {
   await signIn(page, '/editor/new');
-  const tools = page.locator('.editor-panel--project-actions [aria-label="Project tools"]');
+  const panel = page.locator('.editor-panel--project-actions');
+  const tools = panel.locator('[aria-label="Project tools"]');
   await expect(tools.getByRole('button', { name: 'Duplicate' })).toBeVisible();
   await expect(tools.getByRole('button', { name: 'Archive' })).toBeVisible();
-  await expect(tools.getByRole('button', { name: 'Save template' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Save template' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Export' })).toHaveClass(/button--primary/);
 });
 
 

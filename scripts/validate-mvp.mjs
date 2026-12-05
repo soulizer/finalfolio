@@ -1795,7 +1795,8 @@ try {
     assert.match(projectPrimaryPanel, /shareSlot/);
     assert.match(projectPrimaryPanel, /guided-field__control/);
     assert.match(editorOperationsSidebar, /Project tools/);
-    assert.match(editorOperationsSidebar, /editor-button-grid__span/);
+    assert.match(editorOperationsSidebar, /editor-project-secondary/);
+    assert.match(editorOperationsSidebar, /button--primary button--small/);
     assert.match(editorPage, /Paper color/);
     assert.match(editorPage, /page-color-popover/);
     assert.match(editorPage, /Apply to all pages/);

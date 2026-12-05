@@ -6,6 +6,7 @@ import { ExperimentalBadge } from '../../ui/ExperimentalBadge';
 
 type EditorProjectPrimaryPanelProps = {
   title: string;
+  hasContent: boolean;
   subtitle: string;
   issue: string;
   onSubtitleChange: (value: string) => void;
@@ -31,6 +32,7 @@ type EditorProjectPrimaryPanelProps = {
  */
 export function EditorProjectPrimaryPanel({
   title,
+  hasContent,
   subtitle,
   issue,
   onSubtitleChange,
@@ -100,7 +102,7 @@ export function EditorProjectPrimaryPanel({
       </details>
       <div className="editor-button-grid editor-button-grid--single editor-project-start" role="group" aria-label={t('Start a folio')}>
         <button type="button" className="button button--primary button--small" onClick={onOpenGuidedStudio}>
-          {t('Start from photos')}
+          {hasContent ? t('Open guided studio') : t('Start from photos')}
         </button>
         <button
           type="button"

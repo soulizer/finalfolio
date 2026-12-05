@@ -1695,6 +1695,10 @@ export function EditorPage() {
     );
   };
 
+  const projectHasContent =
+    project.assets.length > 0 ||
+    project.pages.some((page) => Object.values(page.slots).some(Boolean));
+
   const sharePanelBody = (
     <>
       <div className="editor-project-share__head">
@@ -1956,24 +1960,6 @@ export function EditorPage() {
       />
       <div className="editor-layout">
         <aside className="editor-sidebar editor-sidebar--navigation">
-          <EditorProjectPrimaryPanel
-            title={project.title}
-            subtitle={project.subtitle}
-            issue={project.issue}
-            onSubtitleChange={(value) => updateProject((current) => ({ ...current, subtitle: value }))}
-            onIssueChange={(value) => updateProject((current) => ({ ...current, issue: value }))}
-            modeTag={projectModeTag}
-            saveActionLabel={saveActionLabel}
-            saveDisabled={saveState === 'saving' || libraryBusy || exportActionBusy || !canSaveProject}
-            newDraftDisabled={libraryBusy || exportActionBusy}
-            onTitleChange={(value) => updateProject((current) => ({ ...current, title: value }))}
-            onSaveProject={() => void saveProject({ manual: true })}
-            onStartNewDraft={handleStartNewDraft}
-            onOpenGuidedStudio={openGuidedStudio}
-            onOpenAiArrange={openAiDialog}
-            onOpenTemplatePacks={() => setTemplatePacksOpen(true)}
-            shareSlot={sharePanelBody}
-          />
           <section className="page-strip-panel">
             <div className="editor-panel__toolbar">
               <span className="editor-panel__label">{t('Sequence')}</span>
@@ -2368,6 +2354,27 @@ export function EditorPage() {
 
 
         <EditorOperationsSidebar
+          topSlot={(
+            <EditorProjectPrimaryPanel
+              title={project.title}
+              hasContent={projectHasContent}
+              subtitle={project.subtitle}
+              issue={project.issue}
+              onSubtitleChange={(value) => updateProject((current) => ({ ...current, subtitle: value }))}
+              onIssueChange={(value) => updateProject((current) => ({ ...current, issue: value }))}
+              modeTag={projectModeTag}
+              saveActionLabel={saveActionLabel}
+              saveDisabled={saveState === 'saving' || libraryBusy || exportActionBusy || !canSaveProject}
+              newDraftDisabled={libraryBusy || exportActionBusy}
+              onTitleChange={(value) => updateProject((current) => ({ ...current, title: value }))}
+              onSaveProject={() => void saveProject({ manual: true })}
+              onStartNewDraft={handleStartNewDraft}
+              onOpenGuidedStudio={openGuidedStudio}
+              onOpenAiArrange={openAiDialog}
+              onOpenTemplatePacks={() => setTemplatePacksOpen(true)}
+              shareSlot={sharePanelBody}
+            />
+          )}
           archiveActionLabel={archiveActionLabel}
           canRedo={canRedo}
           canUndo={canUndo}

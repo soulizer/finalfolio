@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { useLocale, useT } from '../../i18n';
 import { DEFAULT_PROJECT_FONTS, FONT_OPTIONS, getFontOption, normalizeProjectFonts } from '../../editor/fonts';
 import type { UserSession } from '../../editor/api';
@@ -16,6 +16,8 @@ import { PanelCollapseToggle } from '../../ui/PanelCollapseToggle';
 type ProjectActionBusy = 'duplicate' | 'archive' | 'unarchive' | null;
 
 type EditorOperationsSidebarProps = {
+  /** The project card from the old left rail, rendered at the top here. */
+  topSlot?: ReactNode;
   archiveActionLabel: string;
   authReady: boolean;
   canRedo: boolean;
@@ -62,6 +64,7 @@ type EditorOperationsSidebarProps = {
 };
 
 export function EditorOperationsSidebar({
+  topSlot,
   archiveActionLabel,
   authReady,
   canRedo,
@@ -138,44 +141,12 @@ export function EditorOperationsSidebar({
 
   return (
     <aside className="editor-sidebar editor-sidebar--operations">
-      <section className="editor-panel editor-panel--account">
-        <div className="editor-panel__toolbar">
-          <span className="editor-panel__label">{t('Account')}</span>
-          <span className="panel-tag">{authReady ? (session ? t(session.role) : t('Guest')) : t('Session')}</span>
-                <PanelCollapseToggle />
-        </div>
-        <p className="editor-panel__value">
-          {authReady ? (session ? getUserPrimaryIdentity(session) : t('Sign in required')) : t('Account')}
-        </p>
-        <p className="panel-note">
-          {!authReady
-            ? t('Keeping the current workspace warm while the shared session finishes loading.')
-            : session
-              ? hasGuestUploadAssets
-                ? guestUploadTransferBusy
-                  ? t('Recovered local photos are being attached to this account now. Saving will unlock as soon as that finishes.')
-                  : t('This account can save links and keep uploads. Recovered local photos below stay visible and will be attached to this account before saving.')
-                : t('Your photos, project links and deletion records stay with this account.')
-              : t('Guest mode can stage uploads locally on this device and export, but saved or shareable links still require sign-in.')}
-        </p>
-        <div className="editor-panel__actions editor-panel__actions--tight">
-          <button type="button" className="button button--ghost button--small" onClick={onOpenAccountPage}>
-            {session ? t('My Account') : t('Sign in')}
-          </button>
-          {session?.role === 'admin' ? (
-            <button type="button" className="button button--ghost button--small" onClick={onOpenAdminPage}>
-              {t('Open admin')}</button>
-          ) : null}
-        </div>
-      </section>
-
+      {topSlot}
       <section className="editor-panel editor-panel--project-actions">
         <div className="editor-panel__toolbar">
-          <span className="editor-panel__label">{t('Project')}</span>
-          <span className="panel-tag">{projectModeTag}</span>
+          <span className="editor-panel__label">{t('Style and output')}</span>
                 <PanelCollapseToggle />
         </div>
-        <p className="editor-panel__value">{project.issue}</p>
         <div className="editor-font-fields" role="group" aria-label={t('Typography')}>
           <span className="editor-stack-field__label">{t('Typography')}</span>
           {(['title', 'deck', 'caption', 'body'] as const).map((role) => (
@@ -247,7 +218,7 @@ export function EditorOperationsSidebar({
           <div className="editor-button-grid editor-button-grid--single" role="group" aria-label={t('Export')}>
             <button
               type="button"
-              className="button button--ghost button--small"
+              className="button button--primary button--small"
               disabled={libraryBusy || exportActionBusy}
               onClick={onToggleExportCenter}
               aria-expanded={exportActionLabel === t('Close export')}
@@ -274,9 +245,11 @@ export function EditorOperationsSidebar({
           >
             {archiveActionLabel}
           </button>
+        </div>
+        <div className="editor-project-secondary" role="group" aria-label={t('Templates')}>
           <button
             type="button"
-            className="button button--ghost button--small editor-button-grid__span"
+            className="button button--ghost button--micro"
             disabled={!session || templateSaveBusy}
             onClick={onToggleTemplateComposer}
             aria-expanded={templateComposerOpen}
@@ -375,6 +348,37 @@ export function EditorOperationsSidebar({
             </label>
         </div>
       </section>
+      <section className="editor-panel editor-panel--account">
+        <div className="editor-panel__toolbar">
+          <span className="editor-panel__label">{t('Account')}</span>
+          <span className="panel-tag">{authReady ? (session ? t(session.role) : t('Guest')) : t('Session')}</span>
+                <PanelCollapseToggle />
+        </div>
+        <p className="editor-panel__value">
+          {authReady ? (session ? getUserPrimaryIdentity(session) : t('Sign in required')) : t('Account')}
+        </p>
+        <p className="panel-note">
+          {!authReady
+            ? t('Keeping the current workspace warm while the shared session finishes loading.')
+            : session
+              ? hasGuestUploadAssets
+                ? guestUploadTransferBusy
+                  ? t('Recovered local photos are being attached to this account now. Saving will unlock as soon as that finishes.')
+                  : t('This account can save links and keep uploads. Recovered local photos below stay visible and will be attached to this account before saving.')
+                : t('Your photos, project links and deletion records stay with this account.')
+              : t('Guest mode can stage uploads locally on this device and export, but saved or shareable links still require sign-in.')}
+        </p>
+        <div className="editor-panel__actions editor-panel__actions--tight">
+          <button type="button" className="button button--ghost button--small" onClick={onOpenAccountPage}>
+            {session ? t('My Account') : t('Sign in')}
+          </button>
+          {session?.role === 'admin' ? (
+            <button type="button" className="button button--ghost button--small" onClick={onOpenAdminPage}>
+              {t('Open admin')}</button>
+          ) : null}
+        </div>
+      </section>
+
     </aside>
   );
 }

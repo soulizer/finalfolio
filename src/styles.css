@@ -8281,7 +8281,7 @@ html[lang='zh-CN'] .admin-stat-card strong {
 }
 
 .page-color-popover__swatch:hover {
-  transform: scale(1.08);
+  box-shadow: 0 0 0 2px rgba(17, 17, 17, 0.14);
 }
 
 .page-color-popover__swatch {
@@ -13951,4 +13951,15 @@ html[lang='zh-CN'] body {
 
 .editor-button-grid__span {
   grid-column: 1 / -1;
+}
+
+
+/* Secondary project actions stay compact instead of spanning the panel. */
+.editor-project-secondary {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.editor-project-secondary .button {
+  width: auto;
 }
