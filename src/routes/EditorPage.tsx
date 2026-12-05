@@ -38,6 +38,7 @@ import { applyAiPlanToProject, type AiPlan, type AiPlanBundle } from '../editor/
 import { customTemplatesEqual, type CustomLayoutRecord } from '../editor/customLayouts';
 import { buildExportAdvisories } from '../editor/export';
 import { hasStoredDraftProject, readDraftProject } from '../editor/storage';
+import type { UrlImportResult } from '../editor/urlImport';
 import {
   Asset,
   CustomTemplateDefinition,
@@ -996,37 +997,82 @@ export function EditorPage() {
     setTemplateComposerOpen(true);
   }, [setTemplateComposerOpen, setTemplateSaveKind]);
 
-  const handleImportFromUrl = useCallback(
-    async (rawUrl: string) => {
-      const url = rawUrl.trim();
-      if (!url || importUrlBusy) {
-        return false;
+  /**
+   * Import one or more URLs in order. The URL string is parsed by the caller,
+   * so the editor, guided studio and AI dialog all share the same ceiling and
+   * the same partial-failure result.
+   */
+  const handleImportUrls = useCallback(
+    async (urls: string[]): Promise<UrlImportResult> => {
+      const requested = Array.from(new Set(urls.map((url) => url.trim()).filter(Boolean)));
+      if (!requested.length || importUrlBusy) {
+        return { assets: [], failedUrls: requested };
       }
 
-      // URL imports land in the folio exactly like uploads, so they obey the
-      // same photo ceiling instead of quietly exceeding it.
-      if (project.assets.length >= PROJECT_ASSET_LIMIT) {
-        setMessage(t('This folio already holds the maximum of %s photos.').replace('%s', String(PROJECT_ASSET_LIMIT)));
-        return false;
+      const currentProject = getProject();
+      const remaining = Math.max(0, PROJECT_ASSET_LIMIT - currentProject.assets.length);
+      if (remaining <= 0) {
+        setMessage(
+          t('This folio already holds the maximum of %s photos.').replace('%s', String(PROJECT_ASSET_LIMIT)),
+        );
+        return { assets: [], failedUrls: requested };
       }
 
+      const accepted = requested.slice(0, remaining);
+      const skipped = requested.slice(remaining);
       setImportUrlBusy(true);
-      try {
-        const asset = await importAssetFromUrl(url);
-        updateProject((current) => ({
-          ...current,
-          assets: [asset, ...current.assets],
-        }));
-        setMessage(t('Added %s from the URL.').replace('%s', asset.name));
-        return true;
-      } catch (error) {
-        setMessage(error instanceof Error ? t(error.message) : t('Unable to import from this URL.'));
-        return false;
-      } finally {
-        setImportUrlBusy(false);
+      const assets: Asset[] = [];
+      const failed: string[] = [];
+      let lastError = '';
+
+      for (const url of accepted) {
+        try {
+          assets.push(await importAssetFromUrl(url));
+        } catch (error) {
+          failed.push(url);
+          lastError = error instanceof Error ? error.message : '';
+        }
       }
+
+      if (assets.length) {
+        updateProject((current) => {
+          const known = new Set(current.assets.map((asset) => asset.id));
+          const additions = assets.filter((asset) => !known.has(asset.id));
+          return { ...current, assets: [...additions, ...current.assets] };
+        });
+      }
+
+      const parts: string[] = [];
+      if (assets.length) {
+        parts.push(
+          t('Added %s from URLs.').replace(
+            '%s',
+            countLabel(assets.length, '1 photo', '%s photos'),
+          ),
+        );
+      }
+      if (failed.length) {
+        parts.push(
+          failed.length === 1 && lastError
+            ? t(lastError)
+            : t('%s URLs could not be imported.').replace('%s', String(failed.length)),
+        );
+      }
+      if (skipped.length) {
+        parts.push(
+          t('This folio can hold %s photos; %s URLs were skipped.')
+            .replace('%s', String(PROJECT_ASSET_LIMIT))
+            .replace('%s', String(skipped.length)),
+        );
+      }
+      if (!parts.length) {
+        parts.push(t('No photos were imported from these URLs.'));
+      }
+      setMessage(parts.join(' '));
+      setImportUrlBusy(false);
+      return { assets, failedUrls: [...failed, ...skipped] };
     },
-    [importUrlBusy, project.assets.length, setMessage, t, updateProject],
+    [getProject, importUrlBusy, setMessage, t, updateProject],
   );
 
   const handleRequestUpload = useCallback((slot: string) => {
@@ -1201,22 +1247,6 @@ export function EditorPage() {
     setAiDialogMounted(true);
     setAiDialogOpen(true);
   }, [aiPhotoCapacity, navigate, session, setMessage, t]);
-
-  const handleImportUrlForAi = useCallback(
-    async (url: string) => {
-      if (project.assets.length >= PROJECT_ASSET_LIMIT) {
-        throw new Error(t('This folio is full. Remove unused photos before using AI arrangement.'));
-      }
-      const asset = await importAssetFromUrl(url);
-      updateProject((current) => ({
-        ...current,
-        assets: [asset, ...current.assets.filter((entry) => entry.id !== asset.id)],
-      }));
-      setMessage(t('Added %s from the URL.').replace('%s', asset.name));
-      return asset;
-    },
-    [project.assets.length, setMessage, t, updateProject],
-  );
 
   /**
    * UnAlbum photos shown in the grids are still remote. The first use copies
@@ -2441,7 +2471,7 @@ export function EditorPage() {
           handleRetryAssetMirror={handleRetryAssetMirror}
           handleUploadFiles={handleUploadFilesWithLimit}
           importUrlBusy={importUrlBusy}
-          onImportFromUrl={handleImportFromUrl}
+          onImportUrls={handleImportUrls}
           unalbumPhotos={remoteUnalbumPhotos}
           unalbumLoading={unalbumPhotos.loading}
           unalbumHasMore={Boolean(unalbumPhotos.nextCursor)}
@@ -2673,7 +2703,7 @@ export function EditorPage() {
             onLoadMoreUnalbum={unalbumPhotos.loadMore}
             onImportUnalbumPhoto={importUnalbumPhoto}
             onUploadPhotos={handleUploadFilesForStudio}
-            onImportUrl={handleImportUrlForAi}
+            onImportUrls={handleImportUrls}
             projectTitle={project.title}
             projectSubtitle={project.subtitle}
             theme={selectedPage?.theme ?? themeChoice}
@@ -2793,7 +2823,7 @@ export function EditorPage() {
             maxPhotos={Math.min(50, aiPhotoCapacity)}
             onApply={handleApplyAiPlan}
             onClose={() => setAiDialogOpen(false)}
-            onImportUrl={handleImportUrlForAi}
+            onImportUrls={handleImportUrls}
             onUploadPhotos={handleUploadFilesForStudio}
             uploadCompleted={uploadState.completedFiles}
             uploadTotal={uploadState.totalFiles}

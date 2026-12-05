@@ -13,6 +13,7 @@ import { PhotoThumb } from '../../ui/PhotoThumb';
 import { CloseIconButton } from '../../ui/CloseIconButton';
 import { MarqueeGrid } from '../../ui/MarqueeGrid';
 import type { Asset, AssetAnalysis } from '../../editor/types';
+import { parseUrlLines, type UrlImportResult } from '../../editor/urlImport';
 import {
   assetCacheKey,
   fileCacheKey,
@@ -61,7 +62,7 @@ type AiArrangeDialogProps = {
   maxPhotos?: number;
   onApply: (bundle: AiPlanBundle, plan: AiPlan, photos: AiPhoto[]) => Promise<void>;
   onClose: () => void;
-  onImportUrl: (url: string) => Promise<Asset>;
+  onImportUrls: (urls: string[]) => Promise<UrlImportResult>;
   onUploadPhotos: (files: File[]) => Promise<Array<Asset | null> | undefined>;
   uploadCompleted: number;
   uploadTotal: number;
@@ -472,7 +473,7 @@ export function AiArrangeDialog({
   maxPhotos: maxPhotosProp,
   onApply,
   onClose,
-  onImportUrl,
+  onImportUrls,
   onUploadPhotos,
   uploadCompleted,
   uploadTotal,
@@ -978,19 +979,37 @@ export function AiArrangeDialog({
   }
 
   async function handleImportUrl() {
-    const url = importUrlValue.trim();
-    if (!url || importBusy) {
+    const urls = parseUrlLines(importUrlValue);
+    if (!urls.length || importBusy) {
       return;
     }
 
+    const available = Math.max(0, maxPhotos - photosRef.current.length);
+    if (!available) {
+      setImportError(t('You can select up to %s photos.').replace('%s', String(maxPhotos)));
+      return;
+    }
+
+    const accepted = urls.slice(0, available);
+    const skipped = urls.slice(available);
     setImportBusy(true);
     setImportError(null);
     try {
-      const asset = await onImportUrl(url);
-      await addAssetPhoto(asset);
-      setImportUrlValue('');
+      const result = await onImportUrls(accepted);
+      await addAssetPhotos(result.assets);
+      const failedUrls = [...skipped, ...result.failedUrls];
+      if (failedUrls.length) {
+        setImportUrlValue(failedUrls.join('\n'));
+        setImportError(
+          skipped.length
+            ? t('You can select up to %s photos.').replace('%s', String(maxPhotos))
+            : t('%s URLs could not be imported.').replace('%s', String(result.failedUrls.length)),
+        );
+      } else {
+        setImportUrlValue('');
+      }
     } catch (importFailure) {
-      setImportError(importFailure instanceof Error ? localizeAiError(importFailure.message, t) : t('Unable to import this URL.'));
+      setImportError(importFailure instanceof Error ? localizeAiError(importFailure.message, t) : t('Unable to import these URLs.'));
     } finally {
       setImportBusy(false);
     }
@@ -1722,10 +1741,11 @@ export function AiArrangeDialog({
                     }}
                   >
                     <label className="field">
-                      <span>{t('Image URL')}</span>
-                      <input
+                      <span>{t('Image URLs')}</span>
+                      <textarea
+                        rows={3}
                         value={importUrlValue}
-                        placeholder="https://example.com/photo.jpg"
+                        placeholder={t('One image URL per line')}
                         onChange={(event) => setImportUrlValue(event.target.value)}
                       />
                     </label>

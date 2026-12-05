@@ -8474,21 +8474,54 @@ html[lang='zh-CN'] .admin-stat-card strong {
 }
 
 .import-url-form {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
-  align-items: center;
+  align-items: end;
 }
 
-.import-url-form input {
-  flex: 1;
+.import-url-form textarea {
+  grid-column: 1;
   min-width: 0;
-  min-height: var(--control-height);
-  padding: 0 var(--control-pad-x-sm);
+  min-height: 72px;
+  resize: vertical;
+  padding: 8px var(--control-pad-x-sm);
   border-radius: var(--control-radius);
   border: var(--field-border);
   background: rgba(255, 255, 255, 0.86);
+  color: var(--ink);
   font: inherit;
   font-size: var(--control-font-sm);
+  line-height: 1.45;
+}
+
+.import-url-form button {
+  grid-column: 2;
+  align-self: end;
+}
+
+.import-url-form__hint {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.guided-url-row textarea,
+.ai-url-import textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+@media (max-width: 520px) {
+  .import-url-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .import-url-form button {
+    grid-column: 1;
+    justify-self: start;
+  }
 }
 
 

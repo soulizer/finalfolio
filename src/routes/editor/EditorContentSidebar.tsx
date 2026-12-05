@@ -16,6 +16,7 @@ import {
   PAGE_TITLE_LIMIT,
 } from '../../editor/limits';
 import type { Asset, CropSettings, PageData } from '../../editor/types';
+import { parseUrlLines, type UrlImportResult } from '../../editor/urlImport';
 import type { UnalbumPhoto } from '../../editor/api';
 import type { UploadState } from './uploadState';
 import { DeleteIconButton } from '../../ui/DeleteIconButton';
@@ -48,7 +49,7 @@ type EditorContentSidebarProps = {
   handleRetryAssetMirror: (asset: Asset) => void | Promise<void>;
   handleUploadFiles: (files: File[]) => void | Promise<void>;
   importUrlBusy: boolean;
-  onImportFromUrl: (url: string) => boolean | void | Promise<boolean | void>;
+  onImportUrls: (urls: string[]) => Promise<UrlImportResult>;
   unalbumPhotos: Array<{ photo: UnalbumPhoto; asset: Asset }>;
   unalbumLoading: boolean;
   unalbumHasMore: boolean;
@@ -100,7 +101,7 @@ export function EditorContentSidebar({
   handleRetryAssetMirror,
   handleUploadFiles,
   importUrlBusy,
-  onImportFromUrl,
+  onImportUrls,
   unalbumPhotos,
   unalbumLoading,
   unalbumHasMore,
@@ -353,27 +354,28 @@ export function EditorContentSidebar({
             className="import-url-form"
             onSubmit={(event) => {
               event.preventDefault();
-              const value = importUrlValue.trim();
-              if (!value || importUrlBusy) {
+              const urls = parseUrlLines(importUrlValue);
+              if (!urls.length || importUrlBusy) {
                 return;
               }
-              // A failed import keeps the field open with the URL intact so
-              // the user can retry instead of re-pasting it.
-              void Promise.resolve(onImportFromUrl(value))
-                .catch(() => false)
-                .then((added) => {
-                  if (added === false) {
+              // Failed or limit-skipped URLs stay in the field for a retry;
+              // only a clean run closes the form.
+              void onImportUrls(urls)
+                .then(({ failedUrls }) => {
+                  if (failedUrls.length) {
+                    setImportUrlValue(failedUrls.join('\n'));
                     return;
                   }
                   setImportUrlValue('');
                   setImportUrlOpen(false);
-                });
+                })
+                .catch(() => undefined);
             }}
           >
-            <input
-              type="url"
+            <textarea
+              rows={3}
               value={importUrlValue}
-              placeholder={t('Paste an image URL (http/https)')}
+              placeholder={t('Paste one image URL per line')}
               aria-label={t('Add from URL')}
               disabled={importUrlBusy || !canUploadAssets}
               onChange={(event) => setImportUrlValue(event.target.value)}
@@ -381,6 +383,7 @@ export function EditorContentSidebar({
             <button type="submit" className="button button--ghost button--small" disabled={importUrlBusy || !importUrlValue.trim() || !canUploadAssets}>
               {importUrlBusy ? t('Importing…') : t('Import')}
             </button>
+            <span className="import-url-form__hint">{t('One URL per line.')}</span>
           </form>
         ) : null}
         {uploadBusy ? (

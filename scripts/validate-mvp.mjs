@@ -1900,7 +1900,9 @@ try {
     assert.match(editorContentSidebar, /editor-panel--content-work/);
     assert.match(editorContentSidebar, /editor-panel--photos/);
     assert.match(editorContentSidebar, /import-url-form/);
-    assert.match(editorContentSidebar, /onImportFromUrl/);
+    assert.match(editorContentSidebar, /onImportUrls/);
+    // URL imports are multiline and batched.
+    assert.match(editorContentSidebar, /parseUrlLines/);
     assert.match(editorContentSidebar, /editor-panel__toolbar/);
     assert.match(editorContentSidebar, /t\('Kicker'\)/);
     assert.match(editorContentSidebar, /t\('Title'\)/);
@@ -2470,6 +2472,11 @@ try {
     assert.match(serverAi, /META_COPY_PATTERN/);
     assert.match(serverAi, /你上一条回复写成了关于排版/);
     assert.match(guidedStudio, /buildPhotoContext/);
+    // Copy is text-first: pixels only when there is no description, and at
+    // most six fallback images for the whole request.
+    assert.match(guidedStudio, /imageBudget = 6/);
+    assert.match(guidedStudio, /if \(!description && allowImage\)/);
+    assert.match(serverAi, /MAX_COPY_IMAGES = 6/);
     assert.match(guidedStudio, /label: ''/);
     assert.match(guidedStudio, /Upload photographs, shape the sequence page by page/);
     assert.match(serverApp, /\/api\/ai\/copy/);

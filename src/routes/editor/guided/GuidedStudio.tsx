@@ -27,6 +27,7 @@ import {
   PAGE_TITLE_LIMIT,
 } from '../../../editor/limits';
 import { LayoutThumbnail } from '../../../components/LayoutThumbnail';
+import { parseUrlLines, type UrlImportResult } from '../../../editor/urlImport';
 import { PhotoThumb } from '../../../ui/PhotoThumb';
 import { MarqueeGrid } from '../../../ui/MarqueeGrid';
 import { CloseIconButton } from '../../../ui/CloseIconButton';
@@ -58,7 +59,7 @@ type GuidedStudioProps = {
   onLoadMoreUnalbum: () => void | Promise<void>;
   onImportUnalbumPhoto: (photo: UnalbumPhoto) => Promise<Asset | null>;
   onUploadPhotos: (files: File[]) => Promise<Array<Asset | null> | null>;
-  onImportUrl: (url: string) => Promise<Asset>;
+  onImportUrls: (urls: string[]) => Promise<UrlImportResult>;
   projectTitle: string;
   projectSubtitle: string;
   theme: PageThemeId;
@@ -200,7 +201,7 @@ export function GuidedStudio({
   onLoadMoreUnalbum,
   onImportUnalbumPhoto,
   onUploadPhotos,
-  onImportUrl,
+  onImportUrls,
   projectTitle,
   projectSubtitle,
   theme,
@@ -232,6 +233,8 @@ export function GuidedStudio({
   const [copyPhotoDraft, setCopyPhotoDraft] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
+  const [copyTargetCount, setCopyTargetCount] = useState(0);
+  const [copyElapsed, setCopyElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [importingIds, setImportingIds] = useState<Set<string>>(new Set());
@@ -241,6 +244,19 @@ export function GuidedStudio({
   // Photos created inside the studio that the editor's library merge may not
   // have picked up yet. They render and apply immediately either way.
   const [extraAssets, setExtraAssets] = useState<Asset[]>([]);
+
+  useEffect(() => {
+    if (!copyBusy) {
+      setCopyElapsed(0);
+      return undefined;
+    }
+    const startedAt = Date.now();
+    setCopyElapsed(0);
+    const timer = window.setInterval(() => {
+      setCopyElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [copyBusy]);
 
   const assetsById = useMemo(() => {
     const map = new Map<string, Asset>();
@@ -432,24 +448,41 @@ export function GuidedStudio({
   );
 
   const handleUrlImport = useCallback(async () => {
-    const url = urlValue.trim();
-    if (!url || busy) {
+    const urls = parseUrlLines(urlValue);
+    if (!urls.length || busy) {
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const asset = await onImportUrl(url);
-      rememberAssets([asset]);
-      setSelectedIds((current) => (current.includes(asset.id) ? current : [...current, asset.id]));
+      const result = await onImportUrls(urls);
+      if (result.assets.length) {
+        rememberAssets(result.assets);
+        setSelectedIds((current) => {
+          const next = [...current];
+          result.assets.forEach((asset) => {
+            if (!next.includes(asset.id)) {
+              next.push(asset.id);
+            }
+          });
+          return next;
+        });
+      }
+      if (result.failedUrls.length) {
+        setUrlValue(result.failedUrls.join('\n'));
+        setError(
+          t('%s URLs could not be imported.').replace('%s', String(result.failedUrls.length)),
+        );
+        return;
+      }
       setUrlValue('');
       setUrlOpen(false);
     } catch (importFailure) {
-      setError(importFailure instanceof Error ? importFailure.message : t('Unable to import this URL.'));
+      setError(importFailure instanceof Error ? importFailure.message : t('Unable to import these URLs.'));
     } finally {
       setBusy(false);
     }
-  }, [busy, onImportUrl, rememberAssets, t, urlValue]);
+  }, [busy, onImportUrls, rememberAssets, t, urlValue]);
 
   function toggleCover(assetId: string) {
     const adding = !coverIds.includes(assetId);
@@ -650,21 +683,28 @@ export function GuidedStudio({
    */
   async function buildPhotoContext(asset: Asset, allowImage: boolean) {
     const key = assetCacheKey(asset);
-    const [profile, cachedThumbnail] = await Promise.all([readCachedProfile(key), readCachedThumbnail(key)]);
+    const profile = await readCachedProfile(key);
     const description = (asset.analysis?.description ?? '').trim() || profile?.description?.trim() || '';
     const tags = asset.analysis?.tags?.length ? asset.analysis.tags : (profile?.tags ?? []);
-    let dataUrl = cachedThumbnail?.thumbnail ?? '';
+    // A written profile is already grounded in the pixels. Sending the image
+    // again makes the copy request a vision request and multiplies its latency;
+    // only fall back to pixels when there is no description at all.
+    let dataUrl = '';
 
-    if (!description && !dataUrl && allowImage) {
-      try {
-        const source = getAssetSource(asset, 'thumb') || getAssetSource(asset, 'preview') || asset.src;
-        if (source) {
-          const image = await loadImageElement(source, /^https?:\/\//i.test(source));
-          dataUrl = createThumbnail(image).thumbnail;
+    if (!description && allowImage) {
+      const cachedThumbnail = await readCachedThumbnail(key);
+      dataUrl = cachedThumbnail?.thumbnail ?? '';
+      if (!dataUrl) {
+        try {
+          const source = getAssetSource(asset, 'thumb') || getAssetSource(asset, 'preview') || asset.src;
+          if (source) {
+            const image = await loadImageElement(source, /^https?:\/\//i.test(source));
+            dataUrl = createThumbnail(image).thumbnail;
+          }
+        } catch {
+          // A tainted canvas or a slow image only costs the visual fallback.
+          dataUrl = '';
         }
-      } catch {
-        // A tainted canvas or a slow image only costs the visual fallback.
-        dataUrl = '';
       }
     }
 
@@ -677,34 +717,45 @@ export function GuidedStudio({
   }
 
   async function buildCopyRequest(target: PageData[]): Promise<PageCopyRequestPage[]> {
-    const requests: PageCopyRequestPage[] = [];
-    // Vision fallback is a safety net, not the norm: profiles cover most photos.
-    let imageBudget = 24;
+    // At most one lead photo per page, and at most six images overall. Copy
+    // grounded in analysis profiles is sent as text and answers much faster.
+    const leadImagePages = new Set<string>();
+    let imageBudget = 6;
     for (const page of target) {
-      const fields = copyFieldsForTemplate(page.template);
-      const photoIds = Object.values(page.slots).filter((id): id is string => typeof id === 'string');
-      const photos = [];
-      for (const id of photoIds) {
-        const asset = assetsById.get(id);
-        if (asset) {
-          const context = await buildPhotoContext(asset, imageBudget > 0);
-          if (context.dataUrl) {
-            imageBudget -= 1;
-          }
-          photos.push(context);
-        }
+      const leadId = Object.values(page.slots).find((id): id is string => typeof id === 'string');
+      if (leadId && imageBudget > 0) {
+        leadImagePages.add(page.id);
+        imageBudget -= 1;
       }
-      requests.push({
-        // The starter page title is layout advice ("Use a two-image page"),
-        // never content, so it must not reach the model.
-        label: '',
-        templateLabel: getTemplateLabel(page.template),
-        slotCount: Math.max(1, photoIds.length),
-        fields,
-        photos,
-      });
     }
-    return requests;
+
+    return Promise.all(
+      target.map(async (page) => {
+        const fields = copyFieldsForTemplate(page.template);
+        const photoIds = Object.values(page.slots).filter((id): id is string => typeof id === 'string');
+        const photos = (
+          await Promise.all(
+            photoIds.map(async (id, index) => {
+              const asset = assetsById.get(id);
+              if (!asset) {
+                return null;
+              }
+              return buildPhotoContext(asset, index === 0 && leadImagePages.has(page.id));
+            }),
+          )
+        ).filter((photo): photo is NonNullable<typeof photo> => Boolean(photo));
+
+        return {
+          // The starter page title is layout advice ("Use a two-image page"),
+          // never content, so it must not reach the model.
+          label: '',
+          templateLabel: getTemplateLabel(page.template),
+          slotCount: Math.max(1, photoIds.length),
+          fields,
+          photos,
+        };
+      }),
+    );
   }
 
   async function writeCopy(targetIds?: string[]) {
@@ -717,6 +768,7 @@ export function GuidedStudio({
       return;
     }
     setCopyBusy(true);
+    setCopyTargetCount(target.length);
     setError(null);
     try {
       // Placeholder copy describes the editing workflow, not the folio.
@@ -1192,11 +1244,12 @@ export function GuidedStudio({
                 {urlOpen ? (
                   <div className="guided-url-row">
                     <label className="field">
-                      <span>{t('Image URL')}</span>
-                      <input
+                      <span>{t('Image URLs')}</span>
+                      <textarea
+                        rows={3}
                         value={urlValue}
                         onChange={(event) => setUrlValue(event.target.value)}
-                        placeholder="https://example.com/photo.jpg"
+                        placeholder={t('One image URL per line')}
                         disabled={busy}
                       />
                     </label>
@@ -1640,6 +1693,13 @@ export function GuidedStudio({
               <div>
                 <h2>{t('Write the copy')}</h2>
                 <p className="panel-note">{t('The layout is set. Fill the text, or let AI write a first draft from the photos.')}</p>
+                {copyBusy ? (
+                  <p className="panel-note guided-copy-progress" role="status">
+                    {t('Writing %s pages… %ss')
+                      .replace('%s', String(copyTargetCount))
+                      .replace('%s', String(copyElapsed))}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"

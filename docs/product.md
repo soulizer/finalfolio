@@ -72,6 +72,10 @@ archive and save-template are plain visible buttons — and share keeps a menu f
 the secondary actions only. Subtitle/folio mark sit under the project title as
 an optional disclosure, and image corners join the typography as base style.
 
+URL import is multiline: paste one image link per line, blank lines and
+duplicates are ignored, and a partial failure keeps only the failed links in
+the field for a retry.
+
 Fields across the app use the inset label pattern (`.field`, `.guided-field`):
 the caption sits inside the control box and the input/select/textarea inside is
 borderless.
@@ -168,7 +172,11 @@ library and the layout result share one screen. Two steps:
   `AI draft`, `Edited`) with a left accent once edited. Labels sit to the left
   of the control, not above it. "Write with AI" (or per-page "Rewrite") calls
   `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
-  everything stays editable before finishing.
+  everything stays editable before finishing. Copy is text-first: photos with
+  an analysis profile are sent as descriptions/tags, not pixels, and a request
+  carries at most six fallback images (one lead photo per page). Photo context
+  is resolved in parallel and the panel shows page count and elapsed seconds
+  while the model writes.
 - Both the library and the recommendation panel filter by orientation
   (all / landscape / portrait / square).
 - Recommendations share one card: single layouts show one schematic, multi-page

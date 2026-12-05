@@ -9,6 +9,9 @@ const MAX_PROVIDERS = 20;
 const MAX_IMAGES = 50;
 const MAX_THUMBNAIL_CHARS = 160_000;
 const MAX_TOTAL_THUMBNAIL_CHARS = 4_000_000;
+// Copy is grounded in analysis text; pixels are only a fallback. More than a
+// handful of images turns a text request into a slow vision request.
+const MAX_COPY_IMAGES = 6;
 // Streaming budgets. A healthy generation streams tokens continuously, so a
 // single wall-clock timeout cannot tell "still working" from "connection
 // dead". Separate budgets can:
@@ -1749,16 +1752,21 @@ function recoverChatContent(raw) {
     }
 
     let totalImageChars = 0;
+    let copyImageCount = 0;
     const normalizedPages = pages.map((page, index) => {
       const photos = (Array.isArray(page?.photos) ? page.photos : []).slice(0, 4).map((photo) => {
         const rawDataUrl = typeof photo?.dataUrl === 'string' ? photo.dataUrl : '';
-        const dataUrl =
+        let dataUrl =
           rawDataUrl &&
           rawDataUrl.length <= MAX_THUMBNAIL_CHARS &&
           /^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(rawDataUrl)
             ? rawDataUrl
             : '';
+        if (dataUrl && copyImageCount >= MAX_COPY_IMAGES) {
+          dataUrl = '';
+        }
         if (dataUrl) {
+          copyImageCount += 1;
           totalImageChars += dataUrl.length;
         }
         return {

@@ -149,6 +149,51 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(page.locator('.guided-result-card')).toHaveCount(2);
 });
 
+test('the guided URL import accepts a batch of lines', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.removeItem('finalfolio-editor-entry');
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor');
+  const studio = page.locator('.guided-screen');
+  await expect(studio).toBeVisible();
+
+  const imported: string[] = [];
+  await page.route('**/api/uploads/from-url', async (route) => {
+    const payload = route.request().postDataJSON() as { url: string };
+    imported.push(payload.url);
+    const index = imported.length;
+    const src = `/uploads/guided-url-${index}.jpg`;
+    await route.fulfill({
+      json: {
+        assets: [
+          {
+            id: `guided-url-${index}`,
+            name: `guided-url-${index}.jpg`,
+            src,
+            note: '',
+            width: 1200,
+            height: 800,
+            mimeType: 'image/jpeg',
+            variants: { original: { src, width: 1200, height: 800 }, preview: null, thumb: null },
+            delivery: { state: 'remote' },
+          },
+        ],
+      },
+    });
+  });
+
+  await studio.getByRole('button', { name: 'Import from URL' }).click();
+  await studio.locator('.guided-url-row textarea').fill('https://example.com/one.jpg\nhttps://example.com/two.jpg');
+  await studio.getByRole('button', { name: 'Import URL' }).click();
+
+  await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(2, { timeout: 20_000 });
+  expect(imported).toEqual(['https://example.com/one.jpg', 'https://example.com/two.jpg']);
+});
+
 test('a large photo selection stays responsive and auto-arranges', async ({ page }) => {
   await page.addInitScript(() => {
     try {

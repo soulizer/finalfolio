@@ -325,6 +325,49 @@ test('text-over-image layouts keep the copy on the photo', async ({ page }) => {
   await apply('Cameo', 'magazine-cameo', '.magazine-cameo__copy');
 });
 
+test('URL import accepts one URL per line and deduplicates', async ({ page }) => {
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+  if (await studio.isVisible().catch(() => false)) {
+    await studio.getByRole('button', { name: 'Exit' }).click();
+  }
+  await expect(page.getByRole('button', { name: 'Add from URL' })).toBeVisible();
+
+  const imported: string[] = [];
+  await page.route('**/api/uploads/from-url', async (route) => {
+    const payload = route.request().postDataJSON() as { url: string };
+    imported.push(payload.url);
+    const index = imported.length;
+    const src = `/uploads/url-${index}.jpg`;
+    await route.fulfill({
+      json: {
+        assets: [
+          {
+            id: `url-${index}`,
+            name: `url-${index}.jpg`,
+            src,
+            note: '',
+            width: 1200,
+            height: 800,
+            mimeType: 'image/jpeg',
+            variants: { original: { src, width: 1200, height: 800 }, preview: null, thumb: null },
+            delivery: { state: 'remote' },
+          },
+        ],
+      },
+    });
+  });
+
+  await page.getByRole('button', { name: 'Add from URL' }).click();
+  const form = page.locator('.import-url-form');
+  await form.locator('textarea').fill('https://example.com/a.jpg\n\nhttps://example.com/b.jpg\nhttps://example.com/a.jpg');
+  await form.getByRole('button', { name: 'Import', exact: true }).click();
+
+  await expect(page.getByText('Added 2 photos from URLs.')).toBeVisible();
+  expect(imported).toEqual(['https://example.com/a.jpg', 'https://example.com/b.jpg']);
+  await expect(form).toHaveCount(0);
+});
+
 test('new overlay templates save through the server', async ({ page }) => {
   await signIn(page, '/editor/new');
   const buffer = fs.readFileSync(path.resolve('public/icon-192.png'));
