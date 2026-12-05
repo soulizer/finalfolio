@@ -35,15 +35,18 @@ A project (`ProjectState`) contains:
 - a share record (`enabled`, `id`, `path`, timestamps)
 
 Each page is a template (`cover`, `essay`, `folio`, `bleed`, `grid`, `diptych`,
-`contrast`, `panorama`, `mosaic`, `triptych`, `band`, `plate`, `stack`,
-`feature`, `contact`, `strip`, `quintet`, `hexa`, or a saved custom layout)
+`contrast`, `panorama`, `mosaic`, `triptych`, `band`, `plate`, `overlay`,
+`poster`, `cameo`, `stack`, `feature`, `contact`, `strip`, `quintet`, `hexa`,
+or a saved custom layout)
 plus theme, copy, slot
 assignments and crops. New templates follow the same slot/field-capacity
 contract, so the AI planner, preflight and export handle them like the
 originals. Every frame gutter on a page resolves from one token
 (`--page-rail-gap`), and every schematic in the picker resolves from its own
-single container token (`--thumb-gap-x/y` in `cqw`), so horizontal and vertical
-spacing match inside a page *and* inside its thumbnail.
+single drawing model: the schematic is one SVG built from the real 178 × 248mm
+content canvas (16mm side margins, 26mm top offset), with one shared copy scale
+and one soft overlay scrim, so horizontal and vertical spacing match inside a
+page *and* inside its thumbnail.
 
 Opening `/editor` shows a works chooser instead of an anonymous draft: the
 user continues a saved folio, branches from a copy, resumes the local draft
@@ -87,7 +90,10 @@ right) and a footer caption band — instead of floating beside individual
 frames. Titles scale with the sheet (`6cqw`, cover `9cqw`), not the browser
 viewport, so a half-width column still sets six to eight characters per line
 instead of three. Header rows give the title 1.7 shares and the deck 1; overlay
-cards (Plate, Bleed) are wide enough for the same rhythm.
+and text-over-image cards (Plate, Overlay, Poster, Cameo, Bleed) are wide
+enough for the same rhythm. Overlay sets the masthead over the top of the
+photo, Poster centres the statement over the lower half, and Cameo adds an
+inset frame beside copy laid on the hero image.
 
 Spacing follows print rules: frames keep a 4mm gutter (`--page-rail-gap`),
 while any copy that meets an image keeps a full line (`--page-text-gap: 6mm`).

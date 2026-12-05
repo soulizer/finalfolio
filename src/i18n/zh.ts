@@ -2184,6 +2184,35 @@ const zh: Record<string, string> = {
   '%s photos are still unused. You can keep matching, or continue without them.':
     '还有 %s 张照片没用上，可以继续配，也可以直接下一步。',
   'Select photos above to see the layouts that fit them.': '在上方选中照片，这里会给出能装下的版式。',
+  'Overlay': '叠字',
+  'Poster': '海报',
+  'Cameo': '画中画',
+  'Type over image': '文字压图',
+  'Centred over image': '居中压图',
+  'Inset over image': '画中画压图',
+  'Poster opening': '海报式开篇',
+  'Editorial poster': '编辑式海报',
+  'Two photos, one canvas': '两张照片一块版面',
+  'A full-bleed photo with the kicker, title and deck set directly over the top of the image.':
+    '整幅照片铺满页面，眉题、标题和导语直接压在图片上缘。',
+  'A full-bleed photo with a centred title block, deck and caption over the lower half.':
+    '整幅照片铺满页面，标题、导语和图注居中压在下半幅。',
+  'A full-bleed hero with a smaller inset frame and the copy laid over the image.':
+    '一张主图铺满页面，右侧嵌入一张小图，文字压在图片上。',
+  'Set the title over the image': '把标题压在图片上',
+  'Set directly on the photograph.': '文字直接落在照片上。',
+  'The copy sits on the photo, so the picture and the words share one surface.':
+    '文字直接落在照片上，图片与文字共用同一块版面。',
+  'A centred title holds the page': '居中标题撑住整页',
+  'Use a poster page when one image deserves a full, quiet statement.':
+    '当一张照片需要一个完整而安静的声明时，用海报页。',
+  'The title, deck and caption sit over the lower half of the photo.':
+    '标题、导语和图注压在下半幅照片上。',
+  'Two frames, one image surface': '两幅画面，一块图面',
+  'The hero and the inset share one image surface.': '主图与嵌入图共用同一块图面。',
+  'A full-bleed image carries the page; a smaller inset frame adds a second view.':
+    '整幅主图承担页面，小嵌入图补充第二个视角。',
+  'Inset frame': '嵌入图',
   'Plate': '整幅',
   'Stack': '叠放',
   'Full-bleed image': '整幅大图',

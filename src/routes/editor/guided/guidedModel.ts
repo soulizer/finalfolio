@@ -18,8 +18,8 @@ export type GuidedStep = (typeof GUIDED_STEPS)[number];
 
 /** Templates that can be generated from a photo count, in editorial order. */
 const TEMPLATE_PREFERENCE: Record<number, TemplateId[]> = {
-  1: ['folio', 'plate', 'bleed', 'essay'],
-  2: ['diptych', 'contrast', 'panorama', 'stack'],
+  1: ['folio', 'plate', 'overlay', 'poster', 'bleed', 'essay'],
+  2: ['diptych', 'contrast', 'panorama', 'stack', 'cameo'],
   3: ['triptych', 'mosaic', 'feature', 'band'],
   4: ['grid', 'strip', 'contact'],
   5: ['quintet'],
@@ -217,6 +217,9 @@ const TEMPLATE_SLOT_ORIENTATION: Record<TemplateId, PhotoOrientation[]> = {
   essay: ['portrait'],
   folio: ['portrait'],
   plate: ['portrait'],
+  overlay: ['portrait'],
+  poster: ['portrait'],
+  cameo: ['landscape', 'portrait'],
   bleed: ['portrait'],
   grid: ['square', 'square', 'square', 'square'],
   diptych: ['portrait', 'portrait'],

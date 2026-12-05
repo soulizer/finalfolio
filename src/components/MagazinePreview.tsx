@@ -879,6 +879,44 @@ export function MagazinePreview({
         </div>
       ) : null}
 
+      {page.template === 'overlay' ? (
+        <div className="magazine-overlay">
+          <div className="magazine-overlay__visual">{renderSlot('hero', { hintLabel: t('Hero') })}</div>
+          <div className="magazine-overlay__copy magazine-heading-block">
+            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            {hasDeck ? <p className="magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+            {hasCaption ? <p className="magazine-text magazine-text--caption">{renderText('caption')}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {page.template === 'poster' ? (
+        <div className="magazine-poster">
+          <div className="magazine-poster__visual">{renderSlot('hero', { hintLabel: t('Hero') })}</div>
+          <div className="magazine-poster__copy magazine-heading-block">
+            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            {hasDeck ? <p className="magazine-poster__deck magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+            {hasCaption ? <p className="magazine-text magazine-text--caption">{renderText('caption')}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {page.template === 'cameo' ? (
+        <div className="magazine-cameo">
+          <div className="magazine-cameo__visual">{renderSlot('hero', { hintLabel: t('Hero') })}</div>
+          <div className="magazine-cameo__inset">{renderSlot('inset', { hintLabel: t('Inset frame') })}</div>
+          <div className="magazine-cameo__scrim" />
+          <div className="magazine-cameo__copy magazine-heading-block">
+            {hasKicker ? <p className="magazine-kicker">{renderText('kicker')}</p> : null}
+            <h2 className="magazine-text magazine-text--title">{renderText('title')}</h2>
+            {hasDeck ? <p className="magazine-text magazine-text--deck">{renderText('deck')}</p> : null}
+            {hasCaption ? <p className="magazine-text magazine-text--caption">{renderText('caption')}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
       {page.template === 'stack' ? (
         <div className="magazine-stack">
           <div className="magazine-stack__header">

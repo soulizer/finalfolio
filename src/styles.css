@@ -4079,6 +4079,143 @@ a:focus-visible {
   color: rgba(255, 255, 255, 0.84);
 }
 
+/* Overlay, Poster and Cameo put the copy on the photograph itself. */
+.magazine-overlay,
+.magazine-poster,
+.magazine-cameo {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.magazine-overlay__visual,
+.magazine-poster__visual,
+.magazine-cameo__visual {
+  position: absolute;
+  inset: 0;
+}
+
+/* Overlay: a masthead over the top edge, so the picture opens the page. */
+.magazine-overlay__copy {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  gap: var(--page-copy-gap);
+  padding: 12mm 10mm 22mm;
+  color: #ffffff;
+  background: linear-gradient(180deg, rgba(17, 17, 17, 0.62) 0%, rgba(17, 17, 17, 0) 100%);
+  border-top-left-radius: var(--page-frame-radius);
+  border-top-right-radius: var(--page-frame-radius);
+}
+
+.magazine-overlay__copy .magazine-kicker,
+.magazine-overlay__copy .magazine-text--title,
+.magazine-overlay__copy .magazine-text--deck {
+  color: #ffffff;
+}
+
+.magazine-overlay__copy .magazine-kicker {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.magazine-overlay__copy .magazine-text--deck {
+  max-width: 120mm;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.magazine-overlay__copy .magazine-text--caption {
+  color: rgba(255, 255, 255, 0.76);
+}
+
+/* Poster: one centred statement over the lower half. */
+.magazine-poster__copy {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--page-copy-gap);
+  justify-items: center;
+  padding: 20mm 12mm 12mm;
+  text-align: center;
+  color: #ffffff;
+  background: linear-gradient(0deg, rgba(17, 17, 17, 0.7) 0%, rgba(17, 17, 17, 0) 100%);
+  border-bottom-left-radius: var(--page-frame-radius);
+  border-bottom-right-radius: var(--page-frame-radius);
+}
+
+.magazine-poster__copy .magazine-kicker,
+.magazine-poster__copy .magazine-text--title,
+.magazine-poster__copy .magazine-text--deck,
+.magazine-poster__copy .magazine-text--caption {
+  color: #ffffff;
+}
+
+.magazine-poster__copy .magazine-kicker {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.magazine-poster__copy .magazine-text--deck {
+  max-width: 100mm;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.magazine-poster__copy .magazine-text--caption {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Cameo: a full-bleed hero, a smaller inset and the copy on the left. */
+.magazine-cameo__inset {
+  position: absolute;
+  top: 9%;
+  right: 8%;
+  z-index: 1;
+  width: 34%;
+  height: 36%;
+  overflow: hidden;
+  border: 5px solid #ffffff;
+  border-radius: var(--page-frame-radius);
+  box-shadow: 0 8px 22px rgba(17, 17, 17, 0.2);
+}
+
+.magazine-cameo__scrim {
+  position: absolute;
+  inset: auto 0 0;
+  height: 62%;
+  background: linear-gradient(0deg, rgba(17, 17, 17, 0.72) 0%, rgba(17, 17, 17, 0) 100%);
+  border-bottom-left-radius: var(--page-frame-radius);
+  border-bottom-right-radius: var(--page-frame-radius);
+}
+
+.magazine-cameo__copy {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: grid;
+  gap: var(--page-copy-gap);
+  width: 68%;
+  padding: 14mm 8mm 9mm;
+  color: #ffffff;
+}
+
+.magazine-cameo__copy .magazine-kicker,
+.magazine-cameo__copy .magazine-text--title,
+.magazine-cameo__copy .magazine-text--deck {
+  color: #ffffff;
+}
+
+.magazine-cameo__copy .magazine-kicker {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.magazine-cameo__copy .magazine-text--deck {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.magazine-cameo__copy .magazine-text--caption {
+  color: rgba(255, 255, 255, 0.76);
+}
+
 .magazine-stack__header {
   display: grid;
   gap: var(--page-rail-gap);
@@ -4763,6 +4900,10 @@ button.asset-frame {
 .magazine-band__hero .asset-frame,
 .magazine-band__pair .asset-frame,
 .magazine-plate__visual .asset-frame,
+.magazine-overlay__visual .asset-frame,
+.magazine-poster__visual .asset-frame,
+.magazine-cameo__visual .asset-frame,
+.magazine-cameo__inset .asset-frame,
 .magazine-stack__hero .asset-frame,
 .magazine-stack__offset .asset-frame,
 .magazine-feature__frames .asset-frame,
@@ -8363,333 +8504,24 @@ html[lang='zh-CN'] .admin-stat-card strong {
    Layout picker: A4-proportion schematics with the real page margins.
    --------------------------------------------------------------------------- */
 .layout-thumb {
-  /* Container units: a nested frame grid keeps the page gutter instead of
-     shrinking it, and the horizontal/vertical gutters are the same number.
-     Copy rows use the wider text gap, like the real page. */
-  --thumb-gap-x: 2.25cqw;
-  --thumb-gap-y: 2.25cqw;
-  --thumb-text-gap: 3.4cqw;
   width: 100%;
   display: grid;
-  place-items: center;
 }
 
 .layout-thumb__page {
-  container-type: inline-size;
   width: 100%;
   aspect-ratio: 210 / 297;
-  padding: 5.39% 7.62% 6.06%;
+  overflow: hidden;
   border-radius: 2px;
   background: #ffffff;
   border: 1px solid rgba(17, 17, 17, 0.12);
   box-shadow: 0 4px 10px rgba(17, 17, 17, 0.08);
-  overflow: hidden;
 }
 
-.layout-thumb__inner {
-  position: relative;
-  display: grid;
-  height: 100%;
-  column-gap: var(--thumb-text-gap);
-  row-gap: var(--thumb-text-gap);
-  align-items: stretch;
-}
-
-.layout-thumb--cover .layout-thumb__inner {
-  grid-template-rows: minmax(0, 1fr) 21%;
-}
-
-.layout-thumb--plate .layout-thumb__inner {
-  grid-template-rows: minmax(0, 1fr);
-}
-
-/* Plate: the copy sits over the photo behind a gradient, not under it. */
-.layout-thumb__plate-copy {
-  position: absolute;
-  inset: auto 0 0;
-  display: grid;
-  gap: var(--thumb-gap-y);
-  padding: 9% 7% 7%;
-  border-radius: 0 0 1px 1px;
-  background: linear-gradient(180deg, rgba(17, 17, 17, 0), rgba(17, 17, 17, 0.62));
-}
-
-.layout-thumb__text--on-image .layout-thumb__line {
-  background: rgba(255, 255, 255, 0.82);
-}
-
-.layout-thumb__line--on-image {
-  background: rgba(255, 255, 255, 0.95);
-}
-
-.layout-thumb--feature .layout-thumb__inner {
-  grid-template-rows: 15% minmax(0, 1fr) 9%;
-}
-
-.layout-thumb--stack .layout-thumb__inner {
-  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.25fr);
-}
-
-.layout-thumb--contact .layout-thumb__inner {
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-.layout-thumb--bleed .layout-thumb__inner {
-  grid-template-rows: minmax(0, 1fr);
-}
-
-.layout-thumb--contrast .layout-thumb__inner {
-  grid-template-rows: minmax(0, 4fr) minmax(0, 8fr);
-}
-
-.layout-thumb--band .layout-thumb__inner {
-  grid-template-rows: minmax(0, 1.25fr) auto minmax(0, 1fr);
-}
-
-.layout-thumb--strip .layout-thumb__inner {
-  grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr) auto;
-}
-
-.layout-thumb--quintet .layout-thumb__inner {
-  grid-template-rows: auto minmax(0, 0.98fr) minmax(0, 1fr) auto;
-}
-
-.layout-thumb--hexa .layout-thumb__inner {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
-
-.layout-thumb--essay .layout-thumb__inner {
-  grid-template-columns: 1.04fr 0.82fr;
-  grid-template-rows: minmax(0, 1fr);
-}
-
-.layout-thumb--folio .layout-thumb__inner {
-  grid-template-rows: 12% minmax(0, 1fr) 6.5%;
-}
-
-.layout-thumb--grid .layout-thumb__inner {
-  grid-template-rows: 15% minmax(0, 1fr) 12%;
-}
-
-.layout-thumb--diptych .layout-thumb__inner {
-  grid-template-rows: 13% minmax(0, 1fr) 8%;
-}
-
-.layout-thumb--panorama .layout-thumb__inner {
-  grid-template-rows: 13% minmax(0, 1fr) 6.5%;
-}
-
-.layout-thumb--mosaic .layout-thumb__inner {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
-
-.layout-thumb--triptych .layout-thumb__inner {
-  grid-template-rows: minmax(0, 1fr) 14%;
-}
-
-.layout-thumb--custom .layout-thumb__inner {
-  grid-template-rows: minmax(0, 1fr) 20%;
-}
-
-.layout-thumb__image {
-  display: grid;
-  place-items: center;
-  min-height: 0;
-  min-width: 0;
-  border-radius: 1px;
-  background: #e6e0d5;
-  border: 1px solid rgba(17, 17, 17, 0.07);
-  overflow: hidden;
-}
-
-.layout-thumb__image svg {
-  width: 34%;
-  max-width: 13cqw;
-  min-width: 6cqw;
-  height: auto;
-  fill: rgba(17, 17, 17, 0.18);
-}
-
-.layout-thumb__stack {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: var(--thumb-gap-y);
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.layout-thumb__stack--tight {
-  gap: var(--thumb-gap-y);
-  justify-content: center;
-}
-
-.layout-thumb__text {
-  display: grid;
-  gap: var(--thumb-gap-y);
-  align-content: start;
-}
-
-.layout-thumb__text.is-short .layout-thumb__line:last-child {
-  width: 62%;
-}
-
-.layout-thumb__line {
+.layout-thumb__svg {
   display: block;
-  /* Copy reads as a block, not a hairline: same rhythm as the frames. */
-  height: 2.7cqw;
   width: 100%;
-  border-radius: 1px;
-  background: rgba(17, 17, 17, 0.16);
-}
-
-.layout-thumb__line--title {
-  height: 4.4cqw;
-  width: 78%;
-  border-radius: 1px;
-  background: rgba(17, 17, 17, 0.34);
-}
-
-.layout-thumb__line--title.is-short {
-  width: 54%;
-}
-
-.layout-thumb__row {
-  display: grid;
-  /* Schematic copy is empty, so an `auto` column has no intrinsic width and
-     collapses to zero. Give the aside a share of the row instead. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.4fr);
-  align-items: start;
-  column-gap: var(--thumb-gap-x);
-  min-height: 0;
-  overflow: hidden;
-}
-
-.layout-thumb__row--aside-mid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr);
-}
-
-.layout-thumb__row--aside-wide {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr);
-}
-
-.layout-thumb--triptych .layout-thumb__row {
-  grid-template-columns: 1.2fr 0.8fr 0.8fr;
-}
-
-.layout-thumb__frames {
-  display: grid;
-  column-gap: var(--thumb-gap-x);
-  row-gap: var(--thumb-gap-y);
-  min-height: 0;
-  min-width: 0;
-}
-
-.layout-thumb__frames--2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.layout-thumb__frames--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.layout-thumb__frames--6 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-}
-
-.layout-thumb__frames--2x2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-}
-
-.layout-thumb__frames--rows {
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-}
-
-.layout-thumb__row--split {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  align-items: stretch;
-}
-
-.layout-thumb__row--stack {
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  align-items: stretch;
-  column-gap: var(--thumb-text-gap);
-}
-
-.layout-thumb__row--split {
-  column-gap: var(--thumb-text-gap);
-}
-
-/* Schematic twin of the tinted copy panel. */
-.layout-thumb__stack--panel {
-  padding: 3.4cqw 2.8cqw;
-  border-radius: 1px;
-  background: rgba(17, 17, 17, 0.045);
-}
-
-/* Two equal columns split at opposite heights — mirrors the real page. */
-.layout-thumb__step {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--thumb-gap-x);
-  min-height: 0;
-  min-width: 0;
-}
-
-.layout-thumb__step__col {
-  display: grid;
-  row-gap: var(--thumb-gap-y);
-  min-height: 0;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-.layout-thumb__step__col--flip {
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-
-.layout-thumb__image--square {
-  aspect-ratio: 1;
-  /* Without this the stretch alignment wins over the ratio and the square
-     grows to the row instead of to its width. */
-  align-self: start;
-}
-
-.layout-thumb__columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  column-gap: var(--thumb-gap-x);
-  row-gap: var(--thumb-gap-y);
-  min-height: 0;
-  min-width: 0;
-}
-
-.layout-thumb__card {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 66%;
-  display: grid;
-  gap: var(--thumb-gap-y);
-  padding: 5% 6%;
-  background: #ffffff;
-  border: 1px solid rgba(17, 17, 17, 0.09);
-  border-top-right-radius: 3px;
-}
-
-.layout-thumb__stack > .layout-thumb__frames {
-  flex: 1;
-}
-
-.layout-thumb__frames--mosaic {
-  grid-template-columns: 1.08fr 0.92fr;
-}
-
-.layout-thumb__frames--custom {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
 }
 
 /* Danger buttons should read as one solid shape, without the base highlight ring. */

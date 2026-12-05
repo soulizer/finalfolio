@@ -430,6 +430,27 @@ export const templateMeta: Record<TemplateId, TemplateDefinition> = {
     description: 'A full-bleed photo with the title and caption laid over the bottom of the page.',
     slots: ['hero'],
   },
+  overlay: {
+    label: 'Overlay',
+    summary: 'Type over image',
+    useCase: 'Poster opening',
+    description: 'A full-bleed photo with the kicker, title and deck set directly over the top of the image.',
+    slots: ['hero'],
+  },
+  poster: {
+    label: 'Poster',
+    summary: 'Centred over image',
+    useCase: 'Editorial poster',
+    description: 'A full-bleed photo with a centred title block, deck and caption over the lower half.',
+    slots: ['hero'],
+  },
+  cameo: {
+    label: 'Cameo',
+    summary: 'Inset over image',
+    useCase: 'Two photos, one canvas',
+    description: 'A full-bleed hero with a smaller inset frame and the copy laid over the image.',
+    slots: ['hero', 'inset'],
+  },
   stack: {
     label: 'Stack',
     summary: 'Two wide frames',
@@ -494,6 +515,9 @@ export const templateOrder: TemplateId[] = [
   'triptych',
   'band',
   'plate',
+  'overlay',
+  'poster',
+  'cameo',
   'stack',
   'feature',
   'contact',
@@ -569,6 +593,21 @@ const templateFieldSupport: Record<
   plate: {
     kicker: true,
     deck: false,
+    body: false,
+  },
+  overlay: {
+    kicker: true,
+    deck: true,
+    body: false,
+  },
+  poster: {
+    kicker: true,
+    deck: true,
+    body: false,
+  },
+  cameo: {
+    kicker: true,
+    deck: true,
     body: false,
   },
   stack: {
@@ -716,6 +755,27 @@ export const pageStarters: Record<TemplateId, Omit<PageData, 'id' | 'slots' | 'c
     deck: '',
     body: '',
     caption: 'A single frame, edge to edge.',
+  },
+  overlay: {
+    kicker: 'Overlay',
+    title: 'Set the title over the image',
+    deck: 'The copy sits on the photo, so the picture and the words share one surface.',
+    body: '',
+    caption: 'Set directly on the photograph.',
+  },
+  poster: {
+    kicker: 'Poster',
+    title: 'A centred title holds the page',
+    deck: 'Use a poster page when one image deserves a full, quiet statement.',
+    body: '',
+    caption: 'The title, deck and caption sit over the lower half of the photo.',
+  },
+  cameo: {
+    kicker: 'Cameo',
+    title: 'Two frames, one image surface',
+    deck: 'A full-bleed image carries the page; a smaller inset frame adds a second view.',
+    body: '',
+    caption: 'The hero and the inset share one image surface.',
   },
   stack: {
     kicker: 'Sequence',

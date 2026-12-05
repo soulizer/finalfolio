@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { signIn } from './helpers';
+import { openLayoutPicker, signIn } from './helpers';
 
 test('destructive row actions are icon-only and confirmed', async ({ page }) => {
   await signIn(page, '/account?section=uploads');
@@ -227,6 +227,36 @@ test('the project start entries share one equal row and never clip', async ({ pa
   }
   const templates = await page.getByRole('button', { name: 'Project templates' }).boundingBox();
   expect(templates?.width ?? 0).toBeGreaterThan(guidedBox.width * 2);
+});
+
+test('layout schematics share one copy scale and a soft overlay', async ({ page }) => {
+  await signIn(page, '/editor');
+  const picker = await openLayoutPicker(page, { all: true });
+  const stats = await picker.evaluate((root) => {
+    const svgs = Array.from(root.querySelectorAll('.layout-thumb__svg'));
+    const titles = svgs.flatMap((svg) =>
+      Array.from(svg.querySelectorAll('rect[height="6"]')).map((rect) => rect.getAttribute('fill')),
+    );
+    const stops = Array.from(root.querySelectorAll('.layout-thumb__svg linearGradient stop')).map((stop) =>
+      Number(stop.getAttribute('stop-opacity') ?? 0),
+    );
+    return {
+      cards: svgs.length,
+      titleFills: Array.from(new Set(titles)),
+      inkTitles: titles.filter((fill) => fill === 'rgba(17, 17, 17, 0.44)').length,
+      maxScrim: Math.max(...stops),
+    };
+  });
+  expect(stats.cards).toBeGreaterThanOrEqual(20);
+  expect(stats.inkTitles).toBeGreaterThan(10);
+  // Ink titles are one exact fill across every layout; overlays use one white.
+  expect(
+    stats.titleFills.every(
+      (fill) => fill === 'rgba(17, 17, 17, 0.44)' || fill === 'rgba(255, 255, 255, 0.94)',
+    ),
+  ).toBe(true);
+  // Text-on-image schematics use a soft scrim, never a black band.
+  expect(stats.maxScrim).toBeLessThanOrEqual(0.32);
 });
 
 test('AI entry points are marked experimental', async ({ page }) => {

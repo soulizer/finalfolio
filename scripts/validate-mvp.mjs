@@ -2502,13 +2502,14 @@ try {
     assert.match(guidedStudio, /GuidedStudio/);
     // Every frame gap on a page — and every gutter in a layout schematic —
     // resolves from the same token, so horizontal and vertical spacing match.
-    assert.match(styles, /--thumb-gap-x: 2\.25cqw/);
+    assert.match(styles, /\.layout-thumb__svg/);
     assert.match(styles, /container-type: inline-size/);
     assert.match(styles, /grid-auto-rows: 1px/);
     assert.match(styles, /margin-bottom: var\(--guided-gutter\)/);
     assert.match(guidedStudio, /const row = 1;/);
     // The four-up schematic must still read as a grid after the stagger work.
-    assert.match(layoutThumb, /layout-thumb__frames--2x2/);
+    assert.match(layoutThumb, /case 'grid'/);
+    assert.match(layoutThumb, /const CONTENT = \{ x: 16, y: 26, w: 178, h: 248 \}/);
     // Arranged pages: order is editable and the swap row holds the chapter box.
     assert.match(guidedStudio, /function moveArrangedPage/);
     assert.match(guidedStudio, /Move page earlier/);

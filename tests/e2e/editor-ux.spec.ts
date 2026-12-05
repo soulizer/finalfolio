@@ -274,6 +274,57 @@ test('replacing the page layout keeps its copy and assigned photo', async ({ pag
   await expect(page.locator('.asset-frame[data-has-asset="true"]').first()).toBeVisible();
 });
 
+test('text-over-image layouts keep the copy on the photo', async ({ page }) => {
+  await signIn(page, '/editor/new');
+  const buffer = fs.readFileSync(path.resolve('public/icon-192.png'));
+  await page.locator('.asset-slot__upload').first().click();
+  await page.locator('input[type="file"][hidden]').setInputFiles({
+    name: 'overlay-hero.png',
+    mimeType: 'image/png',
+    buffer,
+  });
+  await expect(page.locator('.asset-frame[data-has-asset="true"]').first()).toBeVisible();
+
+  const apply = async (name: string, className: string, copySelector: string) => {
+    const picker = await openLayoutPicker(page, { all: true });
+    const card = picker.locator('.layout-card').filter({ hasText: new RegExp(`^${name}$`) }).first();
+    await card.locator('.layout-card__pick').click();
+    await picker.locator('.layout-selection-actions').getByRole('button', { name: 'Replace this page' }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(page.locator(`.magazine-page .${className}`)).toBeVisible();
+
+    const boxes = await page.evaluate(
+      ({ overlayClass, copySelector: selector }) => {
+        const overlay = document.querySelector(`.${overlayClass}`) as HTMLElement | null;
+        const copy = document.querySelector(selector) as HTMLElement | null;
+        const frame = overlay?.querySelector('.asset-frame') as HTMLElement | null;
+        if (!overlay || !copy || !frame) {
+          return null;
+        }
+        const box = (element: HTMLElement) => {
+          const rect = element.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom, height: rect.height };
+        };
+        return { overlay: box(overlay), copy: box(copy), frame: box(frame) };
+      },
+      { overlayClass: className, copySelector },
+    );
+    expect(boxes).not.toBeNull();
+    if (!boxes) {
+      return;
+    }
+    // The photo fills the content row instead of collapsing to a 200px tile.
+    expect(Math.abs(boxes.frame.height - boxes.overlay.height)).toBeLessThan(2);
+    // The copy block overlaps the same area as the photo.
+    expect(boxes.copy.top).toBeGreaterThanOrEqual(boxes.overlay.top);
+    expect(boxes.copy.bottom).toBeLessThanOrEqual(boxes.overlay.bottom + 1);
+  };
+
+  await apply('Overlay', 'magazine-overlay', '.magazine-overlay__copy');
+  await apply('Poster', 'magazine-poster', '.magazine-poster__copy');
+  await apply('Cameo', 'magazine-cameo', '.magazine-cameo__copy');
+});
+
 test('every built-in layout commits in-place copy without a popover', async ({ page }) => {
   test.setTimeout(300_000);
   await signIn(page, '/editor');
