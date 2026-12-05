@@ -121,19 +121,22 @@ per file.
 
 A brand-new `/editor` draft opens on the guided studio instead of the preset
 six-page skeleton. It is a **full-screen workspace**, not a modal: the photo
-wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
+library and the layout result share one screen. Two steps:
+**Photos & layout → Copy**.
 
-- **Photos**: upload, URL import, UnAlbum, or pick from the library. UnAlbum
-  photos are copied into the library first and show an importing state. A click
-  selects a photo, a second click removes it (no modifier needed); Shift selects
-  a range and the rubber band works too. A selected photo carries a **Set as
-  cover** control; if none is marked, the first photo opens the folio. There is
-  no separate cover step.
-- **Layout**: a photo window that fills the left two thirds, the matching
-  containers underneath, and **Arranged pages** on the right. Selecting N photos
-  shows the containers that hold exactly N; selections above four become
-  combination cards whose pages render side by side in one box. Choosing one
-  appends pages to Arranged pages in reading order. Every arranged page is a
+- **Photos & layout**: a single screen with the library on the left, the
+  matching containers below it, and **Arranged pages** on the right. Upload,
+  URL import, UnAlbum, or pick from the library; UnAlbum photos are copied into
+  the library first and show an importing state. A click selects a photo, a
+  second click removes it (no modifier needed), Shift selects a range and the
+  rubber band works too. Selecting photos updates the recommended layouts
+  immediately — there is no "continue to layout" step and no second selection
+  pass. A selected photo carries a **Set as cover** control; if none is marked,
+  the first photo opens the folio. There is no separate cover step.
+- Selecting N photos shows the containers that hold exactly N; selections above
+  four become combination cards whose pages render side by side in one box.
+  Choosing one appends pages to Arranged pages in reading order. Every arranged
+  page is a
   single card with its number (`01`, `02`, …) in the top-left, the template
   schematic aligned with its real photo thumbnails, and one control row holding
   **Swap template** (any template with the same photo count), **Swap photos**
@@ -141,12 +144,12 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   `page.section`. The swap buttons read as pressed while their picker is open.
   `↑` / `↓` on each card reorder the pages, because reading order is export
   order; the ends are disabled so a page cannot move off the list.
-  Photos carry a landscape/portrait marker, and the recommended layouts are
-  ranked by how well their frame orientations fit the selected photos. A cover
-  card appears only when the user marks a photo with "Set as cover"; nothing is
-  invented for them. Used photos collapse into "Used photos" and can be expanded
-  for reuse; unused photos do not block Continue, and the footer says how many
-  are left. "Arrange the rest" fills everything with the fewest pages.
+  Photos carry a landscape/portrait marker and a Used badge once a page holds
+  them, and the recommended layouts are ranked by how well their frame
+  orientations fit the selected photos. A cover card appears only when the user
+  marks a photo with "Set as cover"; nothing is invented for them. Unused photos
+  do not block Continue, and the footer says how many are left. "Arrange the
+  rest" fills everything with the fewest pages.
 - **Copy**: pages flow as a row-major masonry of cards (each keeps its natural
   height, numbered in reading order, all separated by the same
   `--guided-gutter`) inside a single vertical scroller — no horizontal
@@ -157,9 +160,7 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   of the control, not above it. "Write with AI" (or per-page "Rewrite") calls
   `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing.
-- The photos chosen on the first wall are carried into the layout step, so the
-  recommended layouts appear immediately instead of asking for the same
-  selection twice. Both photo walls filter by orientation
+- Both the library and the recommendation panel filter by orientation
   (all / landscape / portrait / square).
 - Recommendations share one card: single layouts show one schematic, multi-page
   combinations keep the same card height and add one schematic per page, with
@@ -169,10 +170,12 @@ wall gets the whole viewport. Three steps: **Photos → Layout → Copy**.
   ArrowUp/Down on the focused handle. Page order is export order.
 - Finishing does not reset the studio, so the editor can reopen the guided pages
   (the project card's guided entry) and adjust them; closing the tab with unsaved
-  work now triggers the browser's leave confirmation.
+  work now triggers the browser's leave confirmation. The project card puts
+  "From photos" / "Guided studio" and "AI layout" on one equal-width row, with
+  Project templates full-width below.
 - Finishing replaces the project pages, merges newly created assets, and resets
   the studio. "Start from a template" remembers `finalfolio-editor-entry=classic`
-  for the browser; the left rail keeps a "Start from photos" button.
+  for the browser; the project card keeps the photo-first entry.
 
 Layout matching is O(n): `suggestCombinations` builds a few greedy/balanced
 page splits instead of enumerating every composition, so a 24-photo selection

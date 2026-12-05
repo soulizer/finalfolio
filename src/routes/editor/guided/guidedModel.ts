@@ -13,7 +13,7 @@ import type { PageData, PageThemeId, TemplateId } from '../../../editor/types';
  * the UI stays a thin layer and the rules can be tested without a browser.
  */
 
-export const GUIDED_STEPS = ['photos', 'layout', 'copy'] as const;
+export const GUIDED_STEPS = ['photos', 'copy'] as const;
 export type GuidedStep = (typeof GUIDED_STEPS)[number];
 
 /** Templates that can be generated from a photo count, in editorial order. */

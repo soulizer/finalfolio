@@ -12271,7 +12271,7 @@ html[lang='zh-CN'] body {
   min-width: 0;
 }
 
-/* Step 2: photo window (2/3) + arranged pages (1/3). */
+/* Photos & layout: library and recommendations (2/3) + arranged pages (1/3). */
 .guided-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
@@ -12288,11 +12288,12 @@ html[lang='zh-CN'] body {
 }
 
 .guided-pool-panel {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .guided-pool__actions {
@@ -12303,6 +12304,7 @@ html[lang='zh-CN'] body {
 }
 
 .guided-pool {
+  flex: 1 1 0;
   height: auto;
   min-height: 0;
   overflow-y: auto;
@@ -13213,18 +13215,36 @@ html[lang='zh-CN'] body {
 }
 
 .editor-project-ai {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
+  position: relative;
+  min-width: 0;
 }
 
 .editor-project-ai .button {
-  flex: 0 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 0 6px;
 }
 
+/* The short "AI layout" label leaves the top-right corner free, so the Beta
+   marker can sit there without shrinking the button below the guided one.
+   "Experimental" stays in the tooltip and the AI dialog. */
 .editor-project-ai .experimental-badge {
-  flex: none;
+  position: absolute;
+  top: -5px;
+  right: -2px;
+  padding: 1px 4px;
+  font-size: 0.56rem;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.editor-project-start .editor-button-grid .button {
+  padding: 0 6px;
+  font-size: 0.7rem;
+}
+
+.editor-project-templates {
+  width: 100%;
 }
 
 .editor-project-share {

@@ -143,21 +143,29 @@ export function EditorProjectPrimaryPanel({
         </button>
       </div>
       <div className="editor-project-start" role="group" aria-label={t('Start a folio')}>
-        <button type="button" className="button button--ghost button--small" onClick={onOpenGuidedStudio}>
-          {hasContent ? t('Open guided studio') : t('Start from photos')}
-        </button>
-        <div className="editor-project-ai">
+        <div className="editor-button-grid editor-button-grid--two">
           <button
             type="button"
-            className="button button--ghost button--small editor-project-action editor-project-action--ai"
-            onClick={onOpenAiArrange}
-            title={t('Choose photos and let AI build a complete layout.')}
+            className="button button--ghost button--small"
+            aria-label={hasContent ? t('Guided studio') : t('Start from photos')}
+            onClick={onOpenGuidedStudio}
           >
-            {t('Lay out with AI')}
+            {hasContent ? t('Guided studio') : t('From photos')}
           </button>
-          <ExperimentalBadge />
+          <div className="editor-project-ai">
+            <button
+              type="button"
+              className="button button--ghost button--small editor-project-action editor-project-action--ai"
+              aria-label={t('Lay out with AI')}
+              onClick={onOpenAiArrange}
+              title={t('Choose photos and let AI build a complete layout.')}
+            >
+              {t('AI layout')}
+            </button>
+            <ExperimentalBadge compact />
+          </div>
         </div>
-        <button type="button" className="button button--ghost button--small" onClick={onOpenTemplatePacks}>
+        <button type="button" className="button button--ghost button--small editor-project-templates" onClick={onOpenTemplatePacks}>
           {t('Project templates')}
         </button>
       </div>

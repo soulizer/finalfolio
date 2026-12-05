@@ -17,6 +17,10 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   const studio = page.locator('.guided-screen');
   await expect(studio).toBeVisible();
   await expect(studio.getByRole('heading', { name: 'Build a folio from your photos' })).toBeVisible();
+  // Photos and layout are one step; only text remains as the second step.
+  await expect(studio.getByRole('tab')).toHaveCount(2);
+  await expect(studio.getByRole('tab', { name: /Photos & layout/ })).toBeVisible();
+  await expect(studio.getByRole('tab', { name: /Copy/ })).toBeVisible();
 
   // Upload two photos from inside the guided flow.
   const buffer = fs.readFileSync('public/icon-192.png');
@@ -31,12 +35,10 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await firstCell.locator('.guided-cover-toggle').click();
   await expect(firstCell.locator('.guided-cover-toggle')).toHaveAttribute('aria-pressed', 'true');
 
-  await studio.getByRole('button', { name: 'Continue' }).click();
-
-  // Layout: the photo chosen on the wall arrives already selected, so the
-  // one-photo layouts are offered immediately — no second selection pass.
+  // Photos and layout share one screen: choosing photos immediately offers
+  // the matching layouts and the arranged pages beside them.
   await expect(studio.getByRole('heading', { name: 'Arranged pages' })).toBeVisible();
-  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(1);
+  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(2);
   await expect(studio.locator('.guided-template').first()).toBeVisible();
   const templateCount = await studio.locator('.guided-template').count();
   expect(templateCount).toBeGreaterThan(0);
@@ -127,9 +129,9 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(page.locator('.page-chip').first()).toContainText('AI title 1');
 
   // The edited folio can go back to the guided pages without losing the plan.
-  await page.getByRole('button', { name: /Start from photos|Open guided studio/ }).click();
+  await page.getByRole('button', { name: /Start from photos|Guided studio/ }).click();
   await expect(page.locator('.guided-screen')).toBeVisible();
-  await page.locator('.guided-screen').getByRole('tab', { name: /Layout/ }).click();
+  await page.locator('.guided-screen').getByRole('tab', { name: /Photos & layout/ }).click();
   await expect(page.locator('.guided-result-card')).toHaveCount(2);
 });
 
@@ -152,10 +154,11 @@ test('a large photo selection stays responsive and auto-arranges', async ({ page
   );
   await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(24, { timeout: 60_000 });
 
-  await studio.getByRole('button', { name: 'Continue' }).click();
+  // The merged screen already shows the arranged-pages column and reacts to
+  // a full selection without a step change.
   await expect(studio.getByRole('heading', { name: 'Arranged pages' })).toBeVisible();
 
-  // Ctrl+A selects all photos in the window; the layout step must answer fast.
+  // Ctrl+A selects all photos in the window; the layout panel must answer fast.
   await studio.locator('.guided-pool .ai-library-item').first().focus();
   await page.keyboard.press('Control+a');
   await expect(studio.locator('.guided-template').first()).toBeVisible({ timeout: 5_000 });

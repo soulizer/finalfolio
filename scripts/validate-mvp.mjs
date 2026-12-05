@@ -2448,7 +2448,7 @@ try {
     assert.doesNotMatch(guidedStudio, /guided-results__section/);
     assert.match(guidedStudio, /guided-pool/);
     assert.match(guidedStudio, /Set as cover/);
-    assert.match(guidedStudio, /pickPhoto/);
+    assert.match(guidedStudio, /togglePoolItem/);
     assert.match(guidedStudio, /Write with AI/);
     assert.match(guidedStudio, /ai-library-item__importing/);
     assert.match(editorPage, /GuidedStudio/);

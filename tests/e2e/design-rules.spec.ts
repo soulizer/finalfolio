@@ -208,9 +208,30 @@ test('admin uploads and projects use the same icon-only delete', async ({ browse
   await adminContext.close();
 });
 
+test('the project start entries share one equal row and never clip', async ({ page }) => {
+  await signIn(page, '/editor');
+  const guided = page.getByRole('button', { name: 'Start from photos' });
+  const ai = page.getByRole('button', { name: 'Lay out with AI' });
+  const guidedBox = await guided.boundingBox();
+  const aiBox = await ai.boundingBox();
+  expect(guidedBox && aiBox).toBeTruthy();
+  if (!guidedBox || !aiBox) {
+    return;
+  }
+  expect(Math.abs(guidedBox.y - aiBox.y)).toBeLessThan(2);
+  expect(Math.abs(guidedBox.width - aiBox.width)).toBeLessThan(2);
+  for (const locator of [guided, ai]) {
+    expect(
+      await locator.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+    ).toBe(true);
+  }
+  const templates = await page.getByRole('button', { name: 'Project templates' }).boundingBox();
+  expect(templates?.width ?? 0).toBeGreaterThan(guidedBox.width * 2);
+});
+
 test('AI entry points are marked experimental', async ({ page }) => {
   await signIn(page, '/editor');
-  await expect(page.locator('.editor-project-ai .experimental-badge')).toHaveText('Experimental');
+  await expect(page.locator('.editor-project-ai .experimental-badge')).toHaveText('Beta');
 
   await page.getByRole('button', { name: 'Lay out with AI' }).click();
   const dialog = page.locator('.ai-dialog');

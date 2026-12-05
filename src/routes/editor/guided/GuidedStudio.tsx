@@ -69,8 +69,7 @@ type GuidedStudioProps = {
 };
 
 const STEP_LABELS: Record<GuidedStep, string> = {
-  photos: 'Photos',
-  layout: 'Layout',
+  photos: 'Photos & layout',
   copy: 'Copy',
 };
 
@@ -224,9 +223,7 @@ export function GuidedStudio({
   const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null);
   const [photoDraft, setPhotoDraft] = useState<string[]>([]);
-  const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [photoOrientationFilter, setPhotoOrientationFilter] = useState<'all' | 'landscape' | 'portrait' | 'square'>('all');
-  const [usedOpen, setUsedOpen] = useState(false);
   const [copyPages, setCopyPages] = useState<PageData[] | null>(null);
   const [copyStatus, setCopyStatus] = useState<Record<string, 'ai' | 'edited'>>({});
   const [copyEditingTemplateId, setCopyEditingTemplateId] = useState<string | null>(null);
@@ -244,7 +241,6 @@ export function GuidedStudio({
   // Photos created inside the studio that the editor's library merge may not
   // have picked up yet. They render and apply immediately either way.
   const [extraAssets, setExtraAssets] = useState<Asset[]>([]);
-  const pickedAnchorRef = useRef<string | null>(null);
 
   const assetsById = useMemo(() => {
     const map = new Map<string, Asset>();
@@ -267,7 +263,6 @@ export function GuidedStudio({
   );
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const pickedSet = useMemo(() => new Set(pickedIds), [pickedIds]);
   const matchesOrientationFilter = useCallback(
     (asset: Asset) =>
       photoOrientationFilter === 'all' || photoOrientation(asset) === photoOrientationFilter,
@@ -285,24 +280,10 @@ export function GuidedStudio({
   }, [arrangedPages, coverIds]);
 
   const unusedIds = useMemo(() => selectedIds.filter((id) => !usedIds.has(id)), [selectedIds, usedIds]);
-  const filteredUnusedIds = useMemo(
-    () =>
-      unusedIds.filter((id) => {
-        const asset = assetsById.get(id);
-        return asset ? matchesOrientationFilter(asset) : true;
-      }),
-    [assetsById, matchesOrientationFilter, unusedIds],
-  );
-  const usedPhotoIds = useMemo(() => selectedIds.filter((id) => usedIds.has(id)), [selectedIds, usedIds]);
-  const visiblePoolIds = useMemo(
-    () => (usedOpen ? [...unusedIds, ...usedPhotoIds] : unusedIds),
-    [unusedIds, usedOpen, usedPhotoIds],
-  );
-
-  const pickedCount = pickedIds.length;
+  const pickedCount = unusedIds.length;
   const pickedOrientations = useMemo(
-    () => pickedIds.map((id) => photoOrientation(assetsById.get(id))),
-    [assetsById, pickedIds],
+    () => unusedIds.map((id) => photoOrientation(assetsById.get(id))),
+    [assetsById, unusedIds],
   );
   const recommendations = useMemo(
     () => rankTemplatesForPhotos(recommendTemplates(pickedCount), pickedOrientations),
@@ -331,7 +312,7 @@ export function GuidedStudio({
   const canContinue =
     !busy &&
     pendingImports === 0 &&
-    (step === 'photos' ? selectedIds.length > 0 : step === 'layout' ? pageCount > 0 : Boolean(copyPages?.length));
+    (step === 'photos' ? pageCount > 0 : Boolean(copyPages?.length));
 
   const rememberAssets = useCallback((incoming: Asset[]) => {
     if (!incoming.length) {
@@ -410,7 +391,6 @@ export function GuidedStudio({
       );
       if (!selecting) {
         setCoverIds((current) => current.filter((id) => id !== item.asset.id));
-        setPickedIds((current) => current.filter((id) => id !== item.asset.id));
         setArrangedPages((current) =>
           current
             .map((page) => ({ ...page, assetIds: page.assetIds.filter((id) => id !== item.asset.id) }))
@@ -491,45 +471,22 @@ export function GuidedStudio({
 
   const coverTemplate = coverTemplateOverride ?? coverTemplateFor(coverIds.length) ?? 'cover';
 
-  /** Plain click toggles, Shift selects a range. No modifier is needed for multi-select. */
-  function pickPhoto(assetId: string, event: { shiftKey: boolean }) {
-    if (event.shiftKey) {
-      const anchor = pickedAnchorRef.current;
-      const from = anchor ? visiblePoolIds.indexOf(anchor) : -1;
-      const to = visiblePoolIds.indexOf(assetId);
-      if (from < 0 || to < 0) {
-        pickedAnchorRef.current = assetId;
-        setPickedIds([assetId]);
-        return;
-      }
-      const [start, end] = from <= to ? [from, to] : [to, from];
-      setPickedIds(visiblePoolIds.slice(start, end + 1));
-      return;
-    }
-
-    pickedAnchorRef.current = assetId;
-    setPickedIds((current) =>
-      current.includes(assetId) ? current.filter((id) => id !== assetId) : [...current, assetId],
-    );
-  }
-
   function matchTemplate(template: TemplateId) {
     const size = templateSlotCount(template);
-    const photos = pickedIds.slice(0, size);
+    const photos = unusedIds.slice(0, size);
     if (!photos.length) {
       return;
     }
     setArrangedPages((current) => [...current, { id: makePageId(), template, assetIds: photos }]);
-    setPickedIds([]);
     setError(null);
   }
 
   function matchSizes(sizes: number[]) {
-    if (!pickedIds.length) {
+    if (!unusedIds.length) {
       return;
     }
     const templates = templatesForSizes(sizes);
-    const chunks = chunkAssets(pickedIds, sizes);
+    const chunks = chunkAssets(unusedIds, sizes);
     const pages = templates
       .map((template, index) => ({
         template,
@@ -543,7 +500,6 @@ export function GuidedStudio({
       ...current,
       ...pages.map((page) => ({ ...page, id: makePageId() })),
     ]);
-    setPickedIds([]);
     setError(null);
   }
 
@@ -574,7 +530,6 @@ export function GuidedStudio({
       ...current,
       ...pages.map((page) => ({ ...page, id: makePageId() })),
     ]);
-    setPickedIds([]);
     setError(null);
     setNotice(
       t('Arranged %s photos across %s pages.')
@@ -1088,11 +1043,6 @@ export function GuidedStudio({
   }
 
   function goTo(next: GuidedStep) {
-    if (next === 'layout') {
-      // The photos chosen on the wall are the layout input; carrying the
-      // selection removes the "select everything again" step.
-      setPickedIds(unusedIds);
-    }
     if (next === 'copy') {
       setCopyPages(buildGuidedPages(plan, { createPageId, theme }));
       setCopyStatus({});
@@ -1111,8 +1061,6 @@ export function GuidedStudio({
     setCoverIds([]);
     setCoverTemplateOverride(null);
     setArrangedPages([]);
-    setPickedIds([]);
-    setUsedOpen(false);
     setEditingTemplateId(null);
     setEditingPhotosId(null);
     setPhotoDraft([]);
@@ -1141,8 +1089,7 @@ export function GuidedStudio({
   }
 
   const stepCounts: Record<GuidedStep, number> = {
-    photos: selectedIds.length,
-    layout: pageCount,
+    photos: pageCount,
     copy: copyPages?.length ?? 0,
   };
 
@@ -1182,141 +1129,6 @@ export function GuidedStudio({
 
       <div className="guided-screen__body">
         {step === 'photos' ? (
-          <div className="guided-photos">
-            <div className="guided-photos__toolbar">
-              <div className="ai-photo-actions">
-                <span className="panel-tag">{countLabel(selectedIds.length, '1 photo', '%s photos')}</span>
-                <button type="button" className="button button--ghost button--small" onClick={() => fileInputRef.current?.click()} disabled={busy}>
-                  {busy ? t('Uploading…') : t('Upload from device')}
-                </button>
-                <button type="button" className="button button--ghost button--small" onClick={() => setUrlOpen((current) => !current)}>
-                  {t('Import from URL')}
-                </button>
-              </div>
-              <p className="panel-note guided-cover-hint">
-                {coverIds.length
-                  ? t('Cover set: %s').replace('%s', coverIds.map((id) => assetsById.get(id)?.name ?? '').join(' · '))
-                  : t('Click a photo to select it, click again to remove it. Use “Set as cover” on one of them; if you skip it, the first photo opens the folio.')}
-              </p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                multiple
-                hidden
-                aria-label={t('Upload photo')}
-                onChange={(event) => {
-                  const input = event.currentTarget;
-                  const files = Array.from(input.files ?? []);
-                  input.value = '';
-                  void handleUpload(files);
-                }}
-              />
-            </div>
-
-            {renderOrientationFilter()}
-
-            {urlOpen ? (
-              <div className="guided-url-row">
-                <label className="field">
-                  <span>{t('Image URL')}</span>
-                  <input
-                    value={urlValue}
-                    onChange={(event) => setUrlValue(event.target.value)}
-                    placeholder="https://example.com/photo.jpg"
-                    disabled={busy}
-                  />
-                </label>
-                <button type="button" className="button button--primary button--small" disabled={!urlValue.trim() || busy} onClick={() => void handleUrlImport()}>
-                  {busy ? t('Importing…') : t('Import URL')}
-                </button>
-              </div>
-            ) : null}
-
-            <div className="guided-photos__scroll">
-              {poolItems.length ? (
-                <MarqueeGrid
-                  className="ai-library-grid guided-photo-grid"
-                  onMarquee={(ids) => {
-                    setSelectedIds((current) => {
-                      const next = [...current];
-                      ids.forEach((id) => {
-                        if (id.startsWith('unalbum:')) {
-                          return;
-                        }
-                        const assetId = id.slice('asset:'.length);
-                        if (!next.includes(assetId)) {
-                          next.push(assetId);
-                        }
-                      });
-                      return next;
-                    });
-                  }}
-                >
-                  {filteredPoolItems.map((item) => {
-                    const importing = Boolean(item.photo && importingIds.has(item.photo.id));
-                    const selected = item.photo
-                      ? remoteSelected.has(item.photo.id) || selectedSet.has(item.asset.id)
-                      : selectedSet.has(item.asset.id);
-                    const isCover = coverIds.includes(item.asset.id);
-                    return (
-                      <div key={item.key} className="guided-photo-cell" data-marquee-id={item.photo ? '' : `asset:${item.asset.id}`}>
-                        <PhotoTile
-                          asset={item.asset}
-                          selected={selected}
-                          disabled={importing}
-                          onToggle={() => togglePoolItem(item)}
-                        />
-                        {item.photo ? null : selected ? (
-                          <button
-                            type="button"
-                            className={`guided-cover-toggle${isCover ? ' is-on' : ''}`}
-                            aria-pressed={isCover}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              toggleCover(item.asset.id);
-                            }}
-                          >
-                            {isCover ? t('Cover') : t('Set as cover')}
-                          </button>
-                        ) : null}
-                        {importing ? (
-                          <span className="ai-library-item__importing" role="status">
-                            <span className="ai-library-item__spinner" aria-hidden="true" />
-                            {t('Importing…')}
-                          </span>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </MarqueeGrid>
-              ) : poolItems.length ? (
-                <div className="ai-library-empty">
-                  <strong>{t('No photos match this filter.')}</strong>
-                  <p className="panel-note">{t('Choose another orientation or All.')}</p>
-                </div>
-              ) : (
-                <div className="ai-library-empty">
-                  <strong>{t('No photos yet')}</strong>
-                  <p className="panel-note">{t('Upload from this device, import a URL, or connect UnAlbum to start.')}</p>
-                </div>
-              )}
-            </div>
-
-            {unalbumHasMore ? (
-              <button
-                type="button"
-                className="button button--ghost button--small ai-library-more"
-                disabled={unalbumLoading}
-                onClick={() => void onLoadMoreUnalbum()}
-              >
-                {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {step === 'layout' ? (
           <div className="guided-layout">
             <div className="guided-layout__main">
               <section className="guided-pool-panel">
@@ -1324,30 +1136,75 @@ export function GuidedStudio({
                   <div>
                     <h2>{t('Photos')}</h2>
                     <p className="panel-note">
-                      {t('Click to select, click again to remove. Shift selects a range.')}
+                      {t('Pick photos here and the layouts on the right update as you go. Click again to remove, Shift to select a range.')}
                     </p>
                     {renderOrientationFilter()}
                   </div>
                   <div className="guided-pool__actions">
-                    <span className="panel-tag">{countLabel(pickedCount, '1 selected', '%s selected')}</span>
+                    <span className="panel-tag">{countLabel(selectedIds.length, '1 selected', '%s selected')}</span>
                     <button
                       type="button"
                       className="button button--ghost button--micro"
-                      disabled={!filteredUnusedIds.length}
-                      onClick={() => setPickedIds(filteredUnusedIds)}
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={busy}
                     >
-                      {t('Select all')}
+                      {busy ? t('Uploading…') : t('Upload')}
                     </button>
                     <button
                       type="button"
                       className="button button--ghost button--micro"
-                      disabled={!pickedIds.length}
-                      onClick={() => setPickedIds([])}
+                      onClick={() => setUrlOpen((current) => !current)}
+                    >
+                      {t('Import from URL')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--ghost button--micro"
+                      disabled={!selectedIds.length}
+                      onClick={() => setSelectedIds([])}
                     >
                       {t('Clear')}
                     </button>
                   </div>
                 </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                  multiple
+                  hidden
+                  aria-label={t('Upload photo')}
+                  onChange={(event) => {
+                    const input = event.currentTarget;
+                    const files = Array.from(input.files ?? []);
+                    input.value = '';
+                    void handleUpload(files);
+                  }}
+                />
+
+                {urlOpen ? (
+                  <div className="guided-url-row">
+                    <label className="field">
+                      <span>{t('Image URL')}</span>
+                      <input
+                        value={urlValue}
+                        onChange={(event) => setUrlValue(event.target.value)}
+                        placeholder="https://example.com/photo.jpg"
+                        disabled={busy}
+                      />
+                    </label>
+                    <button type="button" className="button button--primary button--small" disabled={!urlValue.trim() || busy} onClick={() => void handleUrlImport()}>
+                      {busy ? t('Importing…') : t('Import URL')}
+                    </button>
+                  </div>
+                ) : null}
+
+                <p className="panel-note guided-cover-hint">
+                  {coverIds.length
+                    ? t('Cover set: %s').replace('%s', coverIds.map((id) => assetsById.get(id)?.name ?? '').join(' · '))
+                    : t('Use “Set as cover” on one selected photo; if you skip it, the first photo opens the folio.')}
+                </p>
 
                 <div
                   className="guided-pool"
@@ -1357,66 +1214,95 @@ export function GuidedStudio({
                   onKeyDown={(event) => {
                     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
                       event.preventDefault();
-                      setPickedIds(filteredUnusedIds);
+                      setSelectedIds(
+                        filteredPoolItems
+                          .filter((item) => !item.photo)
+                          .map((item) => item.asset.id),
+                      );
                     } else if (event.key === 'Escape') {
-                      setPickedIds([]);
+                      setSelectedIds([]);
                     }
                   }}
                 >
-                  {filteredUnusedIds.length ? (
+                  {filteredPoolItems.length ? (
                     <MarqueeGrid
-                      className="ai-library-grid guided-pool-grid"
+                      className="ai-library-grid guided-photo-grid"
                       onMarquee={(ids) => {
-                        const assetIds = ids.filter((id) => !id.startsWith('unalbum:')).map((id) => id.slice('asset:'.length));
-                        setPickedIds((current) => Array.from(new Set([...current, ...assetIds])));
+                        setSelectedIds((current) => {
+                          const next = [...current];
+                          ids.forEach((id) => {
+                            if (id.startsWith('unalbum:')) {
+                              return;
+                            }
+                            const assetId = id.slice('asset:'.length);
+                            if (!next.includes(assetId)) {
+                              next.push(assetId);
+                            }
+                          });
+                          return next;
+                        });
                       }}
                     >
-                      {filteredUnusedIds.map((id) => {
-                        const asset = assetsById.get(id);
-                        if (!asset) {
-                          return null;
-                        }
+                      {filteredPoolItems.map((item) => {
+                        const importing = Boolean(item.photo && importingIds.has(item.photo.id));
+                        const selected = item.photo
+                          ? remoteSelected.has(item.photo.id) || selectedSet.has(item.asset.id)
+                          : selectedSet.has(item.asset.id);
+                        const isCover = coverIds.includes(item.asset.id);
                         return (
-                          <div key={id} className="guided-photo-cell" data-marquee-id={`asset:${id}`}>
-                            <PhotoTile asset={asset} selected={pickedSet.has(id)} onToggle={(event) => pickPhoto(id, event)} />
+                          <div key={item.key} className="guided-photo-cell" data-marquee-id={item.photo ? '' : `asset:${item.asset.id}`}>
+                            <PhotoTile
+                              asset={item.asset}
+                              selected={selected}
+                              used={usedIds.has(item.asset.id)}
+                              disabled={importing}
+                              onToggle={() => togglePoolItem(item)}
+                            />
+                            {item.photo ? null : selected ? (
+                              <button
+                                type="button"
+                                className={`guided-cover-toggle${isCover ? ' is-on' : ''}`}
+                                aria-pressed={isCover}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggleCover(item.asset.id);
+                                }}
+                              >
+                                {isCover ? t('Cover') : t('Set as cover')}
+                              </button>
+                            ) : null}
+                            {importing ? (
+                              <span className="ai-library-item__importing" role="status">
+                                <span className="ai-library-item__spinner" aria-hidden="true" />
+                                {t('Importing…')}
+                              </span>
+                            ) : null}
                           </div>
                         );
                       })}
                     </MarqueeGrid>
-                  ) : unusedIds.length ? (
-                    <p className="panel-note">{t('No photos match this filter.')}</p>
+                  ) : poolItems.length ? (
+                    <div className="ai-library-empty">
+                      <strong>{t('No photos match this filter.')}</strong>
+                      <p className="panel-note">{t('Choose another orientation or All.')}</p>
+                    </div>
                   ) : (
-                    <p className="panel-note">{t('All selected photos are placed. You can open “Used photos” to reuse one.')}</p>
+                    <div className="ai-library-empty">
+                      <strong>{t('No photos yet')}</strong>
+                      <p className="panel-note">{t('Upload from this device, import a URL, or connect UnAlbum to start.')}</p>
+                    </div>
                   )}
                 </div>
 
-                {usedPhotoIds.length ? (
-                  <div className="guided-used">
-                    <button
-                      type="button"
-                      className="guided-used__toggle"
-                      aria-expanded={usedOpen}
-                      onClick={() => setUsedOpen((current) => !current)}
-                    >
-                      {t('Used photos (%s)').replace('%s', String(usedPhotoIds.length))}
-                      <span aria-hidden="true">{usedOpen ? '▾' : '▸'}</span>
-                    </button>
-                    {usedOpen ? (
-                      <div className="guided-pool guided-pool--used">
-                        {usedPhotoIds.map((id) => {
-                          const asset = assetsById.get(id);
-                          if (!asset) {
-                            return null;
-                          }
-                          return (
-                            <div key={id} className="guided-photo-cell">
-                              <PhotoTile asset={asset} used selected={pickedSet.has(id)} onToggle={(event) => pickPhoto(id, event)} />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
+                {unalbumHasMore ? (
+                  <button
+                    type="button"
+                    className="button button--ghost button--small ai-library-more"
+                    disabled={unalbumLoading}
+                    onClick={() => void onLoadMoreUnalbum()}
+                  >
+                    {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
+                  </button>
                 ) : null}
               </section>
 
@@ -1427,7 +1313,9 @@ export function GuidedStudio({
                     <p className="panel-note">
                       {pickedCount
                         ? t('Containers that hold %s').replace('%s', countLabel(pickedCount, '1 photo', '%s photos'))
-                        : t('Select photos above to see the layouts that fit them.')}
+                        : selectedIds.length
+                          ? t('All selected photos are placed. Remove a page to reuse one.')
+                          : t('Select photos above to see the layouts that fit them.')}
                     </p>
                   </div>
                   <div className="guided-inline-actions">
@@ -1876,7 +1764,7 @@ export function GuidedStudio({
         <div className="guided-screen__footer-note">
           {error ? <p className="ai-dialog__error">{error}</p> : null}
           {!error && notice ? <p className="panel-note">{notice}</p> : null}
-          {!error && !notice && step === 'layout' && unusedIds.length && pageCount ? (
+          {!error && !notice && step === 'photos' && unusedIds.length && pageCount ? (
             <p className="panel-note">
               {t('%s photos are still unused. You can keep matching, or continue without them.').replace('%s', String(unusedIds.length))}
             </p>
