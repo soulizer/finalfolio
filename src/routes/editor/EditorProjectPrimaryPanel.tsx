@@ -1,7 +1,7 @@
 import { useT } from '../../i18n';
+import { ExperimentalBadge } from '../../ui/ExperimentalBadge';
 import { PROJECT_ISSUE_LIMIT, PROJECT_SUBTITLE_LIMIT, PROJECT_TITLE_LIMIT } from '../../editor/limits';
 import { PanelCollapseToggle } from '../../ui/PanelCollapseToggle';
-import { ExperimentalBadge } from '../../ui/ExperimentalBadge';
 
 type EditorProjectPrimaryPanelProps = {
   title: string;
@@ -104,29 +104,16 @@ export function EditorProjectPrimaryPanel({
           </label>
         </div>
       </details>
-      <div className="editor-button-grid editor-button-grid--single editor-project-start" role="group" aria-label={t('Start a folio')}>
-        <button type="button" className="button button--primary button--small" onClick={onOpenGuidedStudio}>
-          {hasContent ? t('Open guided studio') : t('Start from photos')}
-        </button>
-        <button
-          type="button"
-          className="button button--ghost button--small editor-project-action editor-project-action--ai"
-          onClick={onOpenAiArrange}
-        >
-          {t('Lay out with AI')}
-        </button>
-        <button type="button" className="button button--ghost button--small" onClick={onOpenTemplatePacks}>
-          {t('Project templates')}
-        </button>
-      </div>
-      <p className="panel-note editor-project-action__hint">
-        <ExperimentalBadge /> {t('Choose photos and let AI build a complete layout.')}
-      </p>
-      <div className="editor-button-grid editor-button-grid--two" role="group" aria-label={t('Save and start')}>
-        <button type="button" className="button button--ghost button--small" disabled={saveDisabled} onClick={onSaveProject}>
-          {saveActionLabel}
-        </button>
-        <button type="button" className="button button--ghost button--small" disabled={newDraftDisabled} onClick={onStartNewDraft}>
+      <button
+        type="button"
+        className="button button--primary button--small editor-project-save"
+        disabled={saveDisabled}
+        onClick={onSaveProject}
+      >
+        {saveActionLabel}
+      </button>
+      <div className="editor-project-secondary" role="group" aria-label={t('Save and start')}>
+        <button type="button" className="button button--ghost button--micro" disabled={newDraftDisabled} onClick={onStartNewDraft}>
           {t('New draft')}
         </button>
       </div>
@@ -149,6 +136,27 @@ export function EditorProjectPrimaryPanel({
         >
           {t('Redo')}
         </button>
+      </div>
+      <div className="editor-project-start" role="group" aria-label={t('Start a folio')}>
+        <button type="button" className="button button--ghost button--small" onClick={onOpenGuidedStudio}>
+          {hasContent ? t('Open guided studio') : t('Start from photos')}
+        </button>
+        <div className="editor-project-links">
+          <span className="editor-project-ai">
+            <button
+              type="button"
+              className="button button--ghost button--micro editor-project-action editor-project-action--ai"
+              onClick={onOpenAiArrange}
+              title={t('Choose photos and let AI build a complete layout.')}
+            >
+              {t('Lay out with AI')}
+            </button>
+            <ExperimentalBadge />
+          </span>
+          <button type="button" className="button button--ghost button--micro" onClick={onOpenTemplatePacks}>
+            {t('Project templates')}
+          </button>
+        </div>
       </div>
     </section>
   );

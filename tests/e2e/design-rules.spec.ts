@@ -210,7 +210,7 @@ test('admin uploads and projects use the same icon-only delete', async ({ browse
 
 test('AI entry points are marked experimental', async ({ page }) => {
   await signIn(page, '/editor');
-  await expect(page.locator('.editor-project-action__hint .experimental-badge')).toHaveText('Experimental');
+  await expect(page.locator('.editor-project-ai .experimental-badge')).toHaveText('Experimental');
 
   await page.getByRole('button', { name: 'Lay out with AI' }).click();
   const dialog = page.locator('.ai-dialog');
