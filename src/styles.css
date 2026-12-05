@@ -410,6 +410,14 @@ a:focus-visible {
   max-width: 10ch;
 }
 
+.hero h1,
+.split-panel h2,
+.quote-panel h2,
+.cta-panel h2,
+.feature-card h2 {
+  text-wrap: balance;
+}
+
 .hero__lede {
   max-width: 30rem;
   margin: 26px 0 0;
@@ -1250,8 +1258,10 @@ a:focus-visible {
 .quote-panel,
 .cta-panel {
   display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: clamp(20px, 2.4vw, 32px);
+  /* Give the statement column enough room to keep the CTA on one line and
+     let the right-hand body sit a little further right. */
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: clamp(24px, 2.6vw, 36px);
   align-items: start;
   padding: 32px;
   border-radius: var(--radius-xl);
