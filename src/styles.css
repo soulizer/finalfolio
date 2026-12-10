@@ -97,6 +97,9 @@
   /* Uppercase micro-label used by editor, admin and crop controls. */
   --label-font: 0.72rem;
   --label-tracking: 0.06em;
+  /* Label inside an inset field box (.field, .guided-field). */
+  --field-label-size: 0.8rem;
+  --field-label-weight: 600;
   /* Secondary note inside a dialog or a dense card. */
   --note-font-sm: 0.8rem;
   /* Heading scale. One size per role, so a panel header is never 1.6rem in
@@ -9411,8 +9414,8 @@ html[lang='zh-CN'] body {
 
 .field > span {
   font-family: var(--font-ui);
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: var(--field-label-size);
+  font-weight: var(--field-label-weight);
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
@@ -12914,17 +12917,22 @@ html[lang='zh-CN'] body {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  color: var(--muted);
-  font-size: 0.68rem;
   line-height: 1.3;
 }
 
+/* Same label as every inset .field: 12.8px semibold ink. It used to inherit
+   the counter's 10.9px muted type, so the guided copy cards looked like a
+   different product from the editor's Page content fields. */
 .guided-field__label {
-  letter-spacing: 0.02em;
+  color: var(--ink);
+  font-size: var(--field-label-size);
+  font-weight: var(--field-label-weight);
+  letter-spacing: 0.01em;
 }
 
 .guided-field__count {
   color: rgba(17, 17, 17, 0.34);
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -13683,15 +13691,10 @@ html[lang='zh-CN'] body {
   background: rgba(255, 255, 255, 0.5);
 }
 
+/* Uses the shared badge surface; only its inline placement is local. */
 .works-draft__tag {
-  display: inline-block;
   margin-right: 8px;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: rgba(17, 17, 17, 0.08);
-  font-family: var(--font-ui);
-  font-size: 0.68rem;
-  color: var(--muted);
+  vertical-align: middle;
 }
 
 .works-draft strong {

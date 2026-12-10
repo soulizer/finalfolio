@@ -213,7 +213,11 @@ export function EditorWorksChooser() {
 
         <section className="works-start" aria-label={t('Start a new folio')}>
           <div className="works-start__option">
-            <button type="button" className="button button--primary" onClick={() => void startNew('guided')}>
+            <button
+              type="button"
+              className={`button ${draft ? 'button--ghost' : 'button--primary'}`}
+              onClick={() => void startNew('guided')}
+            >
               {t('Start from photos')}
             </button>
             <p>{t('Upload, arrange and write with the guided studio.')}</p>
@@ -229,7 +233,7 @@ export function EditorWorksChooser() {
         {draft ? (
           <section className="works-draft" aria-label={t('Local draft')}>
             <div>
-              <span className="works-draft__tag">{t('Local draft')}</span>
+              <span className="panel-tag panel-tag--soft works-draft__tag">{t('Local draft')}</span>
               <strong>{draft.title}</strong>
               <p>
                 {countLabel(draft.pages.length, '1 page', '%s pages')} ·{' '}
