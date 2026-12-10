@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { getTemplateSlots } from '../editor/demoData';
 import { CustomTemplateDefinition, TemplateId } from '../editor/types';
 
 /**
@@ -499,6 +500,31 @@ function sceneFor(templateId: TemplateId, customTemplate?: CustomTemplateDefinit
   }
 
   return scene;
+}
+
+/**
+ * The image boxes of one page in page millimetres, in the template's canonical
+ * slot order, plus the share of the 178 × 248 mm content canvas each one takes.
+ *
+ * This is the same drawing the layout cards render, so the copy writer can tell
+ * the model how large a photo area really is: a 178 × 210 mm hero and an
+ * 87 × 110 mm grid cell are not the same writing job, and the model cannot see
+ * the page otherwise.
+ */
+export function pageFrameBoxes(
+  templateId: TemplateId,
+  customTemplate?: CustomTemplateDefinition | null,
+): Array<{ slot: string; w: number; h: number; share: number }> {
+  const slots = getTemplateSlots(templateId, customTemplate);
+  const photos = sceneFor(templateId, customTemplate).filter((node) => node.photo);
+  const contentArea = CONTENT.w * CONTENT.h;
+
+  return photos.map((node, index) => ({
+    slot: slots[index] ?? `frame-${index + 1}`,
+    w: Math.round(node.w),
+    h: Math.round(node.h),
+    share: Math.round(((node.w * node.h) / contentArea) * 100) / 100,
+  }));
 }
 
 export function LayoutThumbnail({

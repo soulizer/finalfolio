@@ -2453,6 +2453,34 @@ try {
     assert.match(guidedStudio, /togglePoolItem/);
     assert.match(guidedStudio, /Write with AI/);
     assert.match(guidedStudio, /ai-library-item__importing/);
+    // The copy request carries the real page geometry, and navigating back to
+    // the photos step must not throw away copy the model already wrote.
+    assert.match(guidedStudio, /pageFrameBoxes/);
+    assert.match(guidedStudio, /mergeGuidedCopyPages/);
+    assert.doesNotMatch(guidedStudio, /setCopyPages\(buildGuidedPages/);
+    assert.match(layoutThumb, /export function pageFrameBoxes/);
+    const aiArrangeSource = await fs.readFile(path.join(rootDir, 'src/routes/editor/AiArrangeDialog.tsx'), 'utf8');
+    // Arrangement starts from the pages the project already holds, with an
+    // explicit choice of what to adjust.
+    assert.match(aiArrangeSource, /existingPages/);
+    assert.match(aiArrangeSource, /adjustMode/);
+    assert.match(aiArrangeSource, /ADJUST_SCOPE_OPTIONS/);
+    assert.match(serverAi, /function describeCopyLayout/);
+    assert.match(serverAi, /function copyFieldBudget/);
+    assert.match(serverAi, /function buildExistingLayoutGuide/);
+    assert.match(styles, /\.ai-adjust \{/);
+    // Row actions use the control radius; a circle read as a different control
+    // family (the account delete button was round while everything else was a
+    // rounded rectangle).
+    const iconButtonRule = styles.match(/\.button--icon \{[^}]*\}/)?.[0] ?? '';
+    assert.match(iconButtonRule, /border-radius: var\(--control-radius\)/);
+    // Copy is a cancellable, polled job: a synchronous answer outlived the
+    // proxy and surfaced as a bare error with no message.
+    assert.match(serverApp, /app\.get\('\/api\/ai\/copy\/:jobId'/);
+    assert.match(guidedStudio, /cancelCopy/);
+    assert.match(photoThumbSource, /fallbackSrc/);
+    const assetResourcesSource = await fs.readFile(path.join(rootDir, 'src/editor/assetResources.ts'), 'utf8');
+    assert.match(assetResourcesSource, /export function getAssetThumbFallback/);
     assert.match(editorPage, /GuidedStudio/);
     assert.match(editorPage, /EditorProjectPrimaryPanel/);
     assert.match(editorPage, /hasStoredDraftProject/);
@@ -2961,7 +2989,15 @@ try {
       const body = {
         brief: '江南梅雨季',
         pages: [
-          { label: 'Cover', templateLabel: 'Cover', slotCount: 1, fields: ['title', 'deck'], photos: [{ name: 'a.jpg', description: '', tags: [] }] },
+          {
+            label: 'Cover',
+            template: 'cover',
+            templateLabel: 'Cover',
+            slotCount: 1,
+            fields: ['title', 'deck'],
+            frames: [{ slot: 'hero', w: 178, h: 210, share: 0.74 }],
+            photos: [{ name: 'a.jpg', description: '', tags: [], slot: 'hero' }],
+          },
           { label: 'Page 2', templateLabel: 'Diptych', slotCount: 2, fields: ['title', 'body'], photos: [] },
         ],
       };
@@ -2977,13 +3013,39 @@ try {
         headers: { cookie, 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      assert.equal(response.status, 200);
-      const payload = await response.json();
+      // Copy answers through a job: holding the request open outran the proxy
+      // and came back as an empty 524.
+      assert.equal(response.status, 202);
+      const started = await response.json();
+      assert.ok(started.jobId, 'the copy job must return its id');
+
+      let payload = null;
+      for (let attempt = 0; attempt < 100 && !payload; attempt += 1) {
+        const poll = await fetch(`${baseUrl}/api/ai/copy/${encodeURIComponent(started.jobId)}`, {
+          headers: { cookie },
+        });
+        assert.equal(poll.status, 200);
+        const state = await poll.json();
+        if (state.status === 'succeeded') {
+          payload = state.result;
+        } else if (state.status === 'failed') {
+          assert.fail(`copy job failed: ${state.error}`);
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+      }
+      assert.ok(payload, 'the copy job should finish');
       assert.equal(payload.providerName, 'Mock AI');
       assert.equal(payload.pages.length, 2);
       assert.equal(payload.pages[0].title, 'Copy 1');
       assert.equal(received?.length, 2);
       assert.equal(received?.[1]?.templateLabel, 'Diptych');
+      // The layout facts the writer needs reach the server: template id, image
+      // boxes in millimetres, and which frame each photo sits in.
+      assert.equal(received?.[0]?.template, 'cover');
+      assert.equal(received?.[0]?.frames?.[0]?.slot, 'hero');
+      assert.equal(received?.[0]?.frames?.[0]?.w, 178);
+      assert.equal(received?.[0]?.photos?.[0]?.slot, 'hero');
     } finally {
       await new Promise((resolve) => server.close(resolve));
       await fs.rm(copyRoot, { recursive: true, force: true });

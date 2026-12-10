@@ -89,6 +89,48 @@ function normalizePlanTheme(value) {
   return best;
 }
 
+const ADJUST_SCOPES = {
+  order: '照片顺序',
+  layout: '版式（模板选择与照片在图框中的落位）',
+  copy: '文字',
+};
+
+/**
+ * The layout the project already holds, for runs that adjust instead of
+ * restarting. Without this the model designs a folio from scratch and throws
+ * away a finished sequence — the user then watches their layout disappear.
+ */
+function buildExistingLayoutGuide(existing, mode, scope) {
+  if (mode === 'rebuild' || !Array.isArray(existing) || existing.length === 0) {
+    return '';
+  }
+  const pages = existing
+    .slice(0, 40)
+    .map((page, index) => {
+      const template = typeof page?.template === 'string' ? page.template.slice(0, 40) : 'page';
+      const photos = Array.isArray(page?.photos)
+        ? page.photos
+            .slice(0, 6)
+            .map((name, photoIndex) => `${photoIndex + 1}号「${String(name).slice(0, 40)}」`)
+            .join('、')
+        : '';
+      return `${index + 1}. ${template}${photos ? `：${photos}` : ''}`;
+    })
+    .join('\n');
+
+  const scopes = (Array.isArray(scope) ? scope : []).filter((entry) => entry in ADJUST_SCOPES);
+  const scopeText = scopes.length
+    ? `本次只调整${scopes.map((entry) => ADJUST_SCOPES[entry]).join('、')}，其余保持原样。`
+    : '你可以调整照片顺序、版式和文字。';
+
+  return (
+    `【现有排版】用户已经排好 ${Math.min(existing.length, 40)} 页（按阅读顺序，照片是该页图框中的照片）：\n` +
+    `${pages}\n` +
+    `请以它为起点：保留仍然成立的页序、模板与照片落位，只改不足之处，不要推倒重来。${scopeText}` +
+    '3 套方案都要能在现有排版上直接套用；如果你认为整体需要重排，可以把其中一套作为更彻底的对比方案，并在 summary 里说明改动。'
+  );
+}
+
 function buildPageBudgetInstruction(imageCount) {
   const count = Number.isFinite(imageCount) ? imageCount : 0;
   return `【本次照片】本次共 ${count} 张照片。页数、章节和风格由你根据照片内容决定，不设固定页数；建议使用偶数页，开篇、收尾和每个章节的开头要有明确的轻重节奏。照片较多时请适当增加页数以容纳叙事，但不要为了凑页数重复照片；系统会补齐仍未使用的照片，请不要依赖补页。`;
@@ -228,6 +270,69 @@ const AI_TEMPLATE_BLUEPRINT = {
     text: { kicker: 10, title: 16, deck: 34, caption: 22, body: 0 },
   },
 };
+
+/**
+ * What each template can hold, used by the copy writer. The 19 planned
+ * templates reuse the measured blueprint above; the three overlay templates
+ * carry over-image copy, so their budgets are deliberately tighter than the
+ * page-global limits (copy printed over a photograph must stay short).
+ *
+ * `0` means the template does not render that field at all — the writer only
+ * ever receives the fields the template actually draws, so a zero budget is
+ * never applied as a truncation.
+ */
+const COPY_LAYOUT_FACTS = {
+  ...AI_TEMPLATE_BLUEPRINT,
+  overlay: {
+    frames: [{ slot: 'hero', aspect: 0.71 }],
+    text: { kicker: 10, title: 16, deck: 34, caption: 22, body: 0 },
+  },
+  poster: {
+    frames: [{ slot: 'hero', aspect: 0.71 }],
+    text: { kicker: 10, title: 16, deck: 30, caption: 20, body: 0 },
+  },
+  cameo: {
+    frames: [
+      { slot: 'hero', aspect: 0.71 },
+      { slot: 'inset', aspect: 0.68 },
+    ],
+    text: { kicker: 10, title: 16, deck: 26, caption: 22, body: 0 },
+  },
+};
+
+/** Frame shape in words, so the model can picture the box without measuring. */
+function describeFrameAspect(aspect) {
+  const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+  if (ratio >= 1.6) {
+    return `约 ${ratio.toFixed(1)}:1 横幅`;
+  }
+  if (ratio >= 1.1) {
+    return `约 ${ratio.toFixed(1)}:1 偏横`;
+  }
+  if (ratio >= 0.85) {
+    return '接近方形';
+  }
+  if (ratio >= 0.6) {
+    return `约 4:${(1 / ratio).toFixed(1)} 竖幅`;
+  }
+  return `约 1:${(1 / ratio).toFixed(1)} 竖长条`;
+}
+
+/** Image boxes sent by the client, in page millimetres and canvas share. */
+function sanitizeCopyFrames(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .slice(0, 8)
+    .map((frame) => ({
+      slot: typeof frame?.slot === 'string' ? frame.slot.slice(0, 24) : '',
+      w: Number.isFinite(frame?.w) ? Math.round(Math.min(300, Math.max(1, frame.w))) : 0,
+      h: Number.isFinite(frame?.h) ? Math.round(Math.min(400, Math.max(1, frame.h))) : 0,
+      share: Number.isFinite(frame?.share) ? Math.min(1, Math.max(0, frame.share)) : 0,
+    }))
+    .filter((frame) => frame.slot && frame.w > 0 && frame.h > 0);
+}
 
 function normalizeAiCrop(value) {
   const crop = value && typeof value === 'object' ? value : {};
@@ -1429,7 +1534,7 @@ function recoverChatContent(raw) {
     );
   }
 
-  async function generatePlans({ userId, images, prompt }) {
+  async function generatePlans({ userId, images, prompt, existing, mode, scope }) {
     const config = await assertQuota(userId);
     if (!Array.isArray(images) || images.length === 0) {
       throw createBadRequest('Select at least one photo.');
@@ -1511,8 +1616,14 @@ function recoverChatContent(raw) {
     const listIntro = profilesOnly
       ? `请根据以下 ${normalizedImages.length} 张照片的本地分析档案设计排版。标签中的编号就是 assetIndexes 使用的编号。档案来自此前的视觉分析，包含主体框和画幅；请据此安排画框、裁切和文字，不要编造档案里没有的物种、人物或地点。`
       : `请逐张查看以下 ${normalizedImages.length} 张照片。标签与图片交替出现，标签中的编号就是 assetIndexes 使用的编号。缩略图是视觉事实来源；本地档案和既有分析只作为辅助，不能直接照抄其中的物种、人物或物体名称。`;
+    const existingGuide = buildExistingLayoutGuide(existing, mode, scope);
     const messages = [
-      { role: 'system', content: `${userPrompt}\n\n${AI_LAYOUT_GUIDE}\n\n${buildPageBudgetInstruction(normalizedImages.length)}` },
+      {
+        role: 'system',
+        content: `${userPrompt}\n\n${AI_LAYOUT_GUIDE}\n\n${buildPageBudgetInstruction(normalizedImages.length)}${
+          existingGuide ? `\n\n${existingGuide}` : ''
+        }`,
+      },
       {
         role: 'user',
         content: [
@@ -1694,7 +1805,42 @@ function recoverChatContent(raw) {
   }
 
   const COPY_FIELD_LIMITS = { kicker: 48, title: 120, deck: 220, body: 1200, caption: 220 };
-  const AI_COPY_TIMEOUT_MS = 90_000;
+  // Copy output grows with the page count (a 24-page batch is thousands of
+  // tokens), so a flat timeout either cut off healthy generations or let one
+  // hung provider block the whole pool. The budget scales with the answer and
+  // is capped; the request runs as a job, so nothing here races a proxy limit.
+  const copyTimeoutMs = (pageCount) => Math.min(150_000, 45_000 + Math.max(1, pageCount) * 5_000);
+
+  /**
+   * The real budget of one field on one page: the global field limit capped by
+   * what that template's text box can hold. A 1200-character body budget means
+   * nothing on a page whose body box fits ~150 characters — the text would be
+   * clipped on paper anyway, so the model is told the smaller number and the
+   * answer is cut to it.
+   */
+  function copyFieldBudget(page, field) {
+    const global = COPY_FIELD_LIMITS[field];
+    if (!Number.isFinite(global)) {
+      return 0;
+    }
+    const perTemplate = Number(COPY_LAYOUT_FACTS[page.template]?.text?.[field]);
+    return Number.isFinite(perTemplate) && perTemplate > 0 ? Math.min(global, perTemplate) : global;
+  }
+
+  /** Cut to the budget, preferring the last full sentence so nothing reads truncated mid-clause. */
+  function clampToBudget(value, limit) {
+    if (value.length <= limit) {
+      return value;
+    }
+    const cut = value.slice(0, limit);
+    const stops = ['。', '！', '？', '!', '?', '；', ';', '\n'];
+    const lastStop = Math.max(...stops.map((stop) => cut.lastIndexOf(stop)));
+    if (lastStop >= Math.floor(limit * 0.6)) {
+      return cut.slice(0, lastStop + 1).trim();
+    }
+    return cut;
+  }
+
   function validatePageCopy(parsed, pages) {
     const list = Array.isArray(parsed?.pages) ? parsed.pages : null;
     if (!list || list.length === 0) {
@@ -1705,9 +1851,9 @@ function recoverChatContent(raw) {
       const source = list[index] && typeof list[index] === 'object' ? list[index] : {};
       const row = {};
       for (const field of page.fields) {
-        const limit = COPY_FIELD_LIMITS[field];
+        const limit = copyFieldBudget(page, field);
         const value = typeof source[field] === 'string' ? source[field].trim() : '';
-        row[field] = value.slice(0, limit);
+        row[field] = clampToBudget(value, limit);
       }
       return row;
     });
@@ -1735,6 +1881,36 @@ function recoverChatContent(raw) {
         ]),
       ),
     );
+  }
+
+  /**
+   * One line describing how a page is actually built: every image box in
+   * millimetres with its share of the content canvas and its shape, the real
+   * character budget of each text field, and which photo sits in which frame.
+   * This is the information the model cannot infer from a template name.
+   */
+  function describeCopyLayout(page) {
+    const facts = COPY_LAYOUT_FACTS[page.template];
+    const frameText = page.frames
+      .map((frame, index) => {
+        const fact = facts?.frames?.find((entry) => entry.slot === frame.slot) ?? facts?.frames?.[index];
+        const shape = fact ? `，${describeFrameAspect(fact.aspect)}` : '';
+        const share = Math.round(frame.share * 100);
+        return `${frame.slot} ${frame.w}×${frame.h}mm${share > 0 ? `（约占内容区 ${share}%）` : ''}${shape}`;
+      })
+      .join('，');
+    const budgets = page.fields.map((field) => `${field} ≤ ${copyFieldBudget(page, field)} 字`).join('，');
+    const placement = page.photos
+      .map((photo, index) => `${index + 1}号 → ${photo.slot || '图框'}`)
+      .join('，');
+
+    return [
+      frameText ? `图框：${frameText}` : '',
+      budgets ? `字数上限：${budgets}` : '',
+      placement ? `照片落位：${placement}` : '',
+    ]
+      .filter(Boolean)
+      .join('｜');
   }
 
   /**
@@ -1773,6 +1949,7 @@ function recoverChatContent(raw) {
           name: typeof photo?.name === 'string' ? photo.name.slice(0, 80) : '',
           description: typeof photo?.description === 'string' ? photo.description.slice(0, 300) : '',
           tags: Array.isArray(photo?.tags) ? photo.tags.slice(0, 8).map((tag) => String(tag).slice(0, 24)) : [],
+          slot: typeof photo?.slot === 'string' ? photo.slot.slice(0, 24) : '',
           dataUrl,
         };
       });
@@ -1780,9 +1957,11 @@ function recoverChatContent(raw) {
       return {
         index,
         label: typeof page?.label === 'string' ? page.label.slice(0, 60) : `Page ${index + 1}`,
+        template: typeof page?.template === 'string' ? page.template.slice(0, 40) : '',
         templateLabel: typeof page?.templateLabel === 'string' ? page.templateLabel.slice(0, 40) : `Page ${index + 1}`,
         slotCount: Number.isFinite(page?.slotCount) ? Math.max(1, Math.min(4, Math.round(page.slotCount))) : 1,
         fields: (Array.isArray(page?.fields) ? page.fields : ['title']).filter((field) => field in COPY_FIELD_LIMITS),
+        frames: sanitizeCopyFrames(page?.frames),
         photos,
       };
     });
@@ -1793,11 +1972,13 @@ function recoverChatContent(raw) {
 
     const briefText = sanitizeText(brief, 'Brief', 2000, { allowEmpty: true });
     const hasImages = normalizedPages.some((page) => page.photos.some((photo) => photo.dataUrl));
+    normalizedPages.forEach((page) => {
+      page.layout = describeCopyLayout(page);
+    });
     const fieldGuide = normalizedPages
       .map(
         (page) =>
-          `第 ${page.index + 1} 页（${page.templateLabel}，${page.slotCount} 张图）：` +
-          page.fields.map((field) => `${field} 不超过 ${COPY_FIELD_LIMITS[field]} 字`).join('，'),
+          `第 ${page.index + 1} 页（${page.templateLabel}，${page.slotCount} 张图）：${page.layout}`,
       )
       .join('\n');
 
@@ -1811,8 +1992,11 @@ function recoverChatContent(raw) {
       '5. 各页之间不要重复同一句标题或同一段描述。\n' +
       '6. 严格遵守每一页的字段和字数上限；字段未列出的，返回空字符串。\n' +
       '7. 只输出 JSON，不要 Markdown，不要解释。格式：{"pages":[{"kicker":"","title":"","deck":"","body":"","caption":""}]}\n' +
-      '8. pages 数组的长度和顺序必须与输入完全一致。\n\n' +
-      `字段与上限：\n${fieldGuide}`;
+      '8. pages 数组的长度和顺序必须与输入完全一致。\n' +
+      '9. 每页给出的「图框」是照片在页面上的实际显示区域：毫米尺寸、占内容区的比例和形状（竖长条／竖幅／近方形／横幅）。文字要贴合照片在这个区域里的构图和留白：竖长条里的文字写短句，横幅里的文字可以展开，小格子（占比低于 20%）里的图注只写一两个短句。\n' +
+      '10.「字数上限」是该处文字框真实能容纳的字数，超出的部分会被直接截断，宁可写短也不要写满；同一字段在不同页的上限可能不同，以每页给出的数字为准。\n' +
+      '11.「照片落位」是照片在本页图框中的顺序。一页有多张照片时，文字必须按这个顺序和主次来写，并说明它们之间的关系。\n\n' +
+      `【每页版面】\n${fieldGuide}`;
 
     const userContent = hasImages
       ? [
@@ -1826,13 +2010,15 @@ function recoverChatContent(raw) {
           ...normalizedPages.flatMap((page) => [
             {
               type: 'text',
-              text: `第 ${page.index + 1} 页｜${page.templateLabel}｜${page.slotCount} 张｜字段：${page.fields.join('、')}`,
+              text:
+                `第 ${page.index + 1} 页｜${page.templateLabel}｜${page.slotCount} 张｜字段：${page.fields.join('、')}` +
+                (page.layout ? `｜${page.layout}` : ''),
             },
-            ...page.photos.flatMap((photo) => [
+            ...page.photos.flatMap((photo, photoIndex) => [
               {
                 type: 'text',
                 text:
-                  `照片：${photo.name || '未命名'}` +
+                  `照片 ${photoIndex + 1}（图框 ${photo.slot || '—'}）：${photo.name || '未命名'}` +
                   (photo.description ? `｜描述：${photo.description}` : '') +
                   (photo.tags.length ? `｜标签：${photo.tags.join('、')}` : ''),
               },
@@ -1851,7 +2037,9 @@ function recoverChatContent(raw) {
                   pages: normalizedPages.map((page) => ({
                     index: page.index,
                     template: page.templateLabel,
+                    layout: page.layout,
                     photos: page.photos.map((photo) => ({
+                      slot: photo.slot,
                       name: photo.name,
                       description: photo.description,
                       tags: photo.tags,
@@ -1875,33 +2063,41 @@ function recoverChatContent(raw) {
     }
 
     const failures = [];
+    const timeoutMs = copyTimeoutMs(normalizedPages.length);
     for (const { provider } of providers) {
       try {
+        const attemptStartedAt = Date.now();
         const result = await callProvider(provider, messages, {
-          timeoutMs: AI_COPY_TIMEOUT_MS,
+          timeoutMs,
           maxTokens: 6000,
         });
         let copy = validatePageCopy(extractJson(result.content), normalizedPages);
 
         // Structured-output success is not enough: if the model talked about the
-        // layout, make it look at the photos again before giving up.
+        // layout, make it look at the photos again before giving up. When the
+        // attempt already spent its budget there is no time for a second round,
+        // so the offending sentences are dropped instead of shipped.
         if (copyDescribesLayout(copy)) {
-          const corrected = await callProvider(
-            provider,
-            [
-              ...messages,
-              { role: 'assistant', content: result.content.slice(0, 4_000) },
-              {
-                role: 'user',
-                content:
-                  '你上一条回复写成了关于排版/页面的说明（出现“这一页”“排版”“几张照片”“接下来”等元叙述），与照片内容无关。' +
-                  '请重写：只写照片里能看到的具体事物与场景，不要提版式、页数、照片数量或制作过程。仍然只输出 JSON，页面数量与顺序保持不变。',
-              },
-            ],
-            { timeoutMs: AI_COPY_TIMEOUT_MS, maxTokens: 6000 },
-          );
-          const second = validatePageCopy(extractJson(corrected.content), normalizedPages);
-          copy = copyDescribesLayout(second) ? stripLayoutSentences(second) : second;
+          if (Date.now() - attemptStartedAt < 60_000) {
+            const corrected = await callProvider(
+              provider,
+              [
+                ...messages,
+                { role: 'assistant', content: result.content.slice(0, 4_000) },
+                {
+                  role: 'user',
+                  content:
+                    '你上一条回复写成了关于排版/页面的说明（出现“这一页”“排版”“几张照片”“接下来”等元叙述），与照片内容无关。' +
+                    '请重写：只写照片里能看到的具体事物与场景，不要提版式、页数、照片数量或制作过程。仍然只输出 JSON，页面数量与顺序保持不变。',
+                },
+              ],
+              { timeoutMs: Math.max(20_000, timeoutMs - (Date.now() - attemptStartedAt)), maxTokens: 6000 },
+            );
+            const second = validatePageCopy(extractJson(corrected.content), normalizedPages);
+            copy = copyDescribesLayout(second) ? stripLayoutSentences(second) : second;
+          } else {
+            copy = stripLayoutSentences(copy);
+          }
         }
 
         await recordProviderStat(provider.id, { latencyMs: result.latencyMs, ok: true }).catch(() => null);

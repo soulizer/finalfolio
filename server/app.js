@@ -3541,6 +3541,9 @@ export function createApp({
           userId: user.id,
           images: request.body?.images,
           prompt: request.body?.prompt,
+          existing: request.body?.existing,
+          mode: request.body?.mode,
+          scope: request.body?.scope,
         })
         .then(async (result) => {
           job.status = 'succeeded';
@@ -3588,24 +3591,96 @@ export function createApp({
     try {
       const user = requireAuthenticated(request);
       await securityStore.consumeRateLimit({ ...AI_PLAN_RATE_LIMIT, key: user.id });
-      const result = await aiStore.generatePageCopy({
+      // Copy runs as a job like arrangement does: a synchronous answer can
+      // outlive the proxy's ~100s limit, and the 524 that comes back carries no
+      // body, so the browser only saw "error" with nothing to show.
+      sweepAiPlanJobs();
+      const jobId = `aicopy-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+      const job = {
+        id: jobId,
         userId: user.id,
-        brief: request.body?.brief,
-        pages: request.body?.pages,
-      });
-      await opsStore
-        .recordEvent({
-          type: 'ai',
-          status: 'ok',
+        status: 'pending',
+        createdAt: Date.now(),
+        startedAt: Date.now(),
+        finishedAt: null,
+        result: null,
+        error: null,
+        code: null,
+      };
+      aiPlanJobs.set(jobId, job);
+      response.status(202).json({ jobId });
+
+      void aiStore
+        .generatePageCopy({
           userId: user.id,
-          detail: {
-            action: 'generate-page-copy',
-            provider: result.providerName ?? null,
-            pageCount: Array.isArray(result.pages) ? result.pages.length : 0,
-          },
+          brief: request.body?.brief,
+          pages: request.body?.pages,
         })
-        .catch(() => null);
-      response.json(result);
+        .then(async (result) => {
+          job.status = 'succeeded';
+          job.result = result;
+          job.finishedAt = Date.now();
+          await opsStore
+            .recordEvent({
+              type: 'ai',
+              status: 'ok',
+              userId: user.id,
+              detail: {
+                action: 'generate-page-copy',
+                provider: result.providerName ?? null,
+                pageCount: Array.isArray(result.pages) ? result.pages.length : 0,
+              },
+            })
+            .catch(() => null);
+        })
+        .catch(async (error) => {
+          job.status = 'failed';
+          job.error = error instanceof Error ? error.message : 'AI copy writing failed.';
+          job.code = error?.code ?? null;
+          job.finishedAt = Date.now();
+          await opsStore
+            .recordEvent({
+              type: 'ai',
+              status: 'error',
+              userId: user.id,
+              detail: {
+                action: 'generate-page-copy',
+                message: job.error.slice(0, 800),
+                code: job.code,
+              },
+            })
+            .catch(() => null);
+        });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const readAiJob = (jobId, user) => {
+    const job = aiPlanJobs.get(String(jobId ?? ''));
+    if (!job) {
+      return { status: 404, body: { error: 'This AI job is no longer available. Start a new generation.' } };
+    }
+    if (job.userId !== user.id && user.role !== 'admin') {
+      return { status: 403, body: { error: 'This AI job belongs to another account.' } };
+    }
+    return {
+      status: 200,
+      body: {
+        status: job.status,
+        result: job.result ?? undefined,
+        error: job.error ?? undefined,
+        code: job.code ?? undefined,
+        elapsedMs: (job.finishedAt ?? Date.now()) - job.startedAt,
+      },
+    };
+  };
+
+  app.get('/api/ai/copy/:jobId', async (request, response, next) => {
+    try {
+      const user = requireAuthenticated(request);
+      const { status, body } = readAiJob(request.params.jobId, user);
+      response.status(status).json(body);
     } catch (error) {
       next(error);
     }
@@ -3614,22 +3689,8 @@ export function createApp({
   app.get('/api/ai/plans/:jobId', async (request, response, next) => {
     try {
       const user = requireAuthenticated(request);
-      const job = aiPlanJobs.get(String(request.params.jobId ?? ''));
-      if (!job) {
-        response.status(404).json({ error: 'This AI job is no longer available. Start a new generation.' });
-        return;
-      }
-      if (job.userId !== user.id && user.role !== 'admin') {
-        response.status(403).json({ error: 'This AI job belongs to another account.' });
-        return;
-      }
-      response.json({
-        status: job.status,
-        result: job.result ?? undefined,
-        error: job.error ?? undefined,
-        code: job.code ?? undefined,
-        elapsedMs: (job.finishedAt ?? Date.now()) - job.startedAt,
-      });
+      const { status, body } = readAiJob(request.params.jobId, user);
+      response.status(status).json(body);
     } catch (error) {
       next(error);
     }

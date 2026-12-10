@@ -11,6 +11,12 @@ type PhotoThumbProps = {
   loading?: 'lazy' | 'eager';
   /** ThumbHash preview of the photo, shown blurred until the real one loads. */
   placeholder?: string | null;
+  /**
+   * Second source tried once when `src` fails. Remote photos are proxied so
+   * protected CDNs work; if that proxy is unavailable the direct upstream URL
+   * still often loads, and a tile showing the photo beats a broken one.
+   */
+  fallbackSrc?: string | null;
 };
 
 /**
@@ -18,14 +24,17 @@ type PhotoThumbProps = {
  * flight a decoded ThumbHash paints a blurred preview, so the tile never reads
  * as an empty grey box or a broken image.
  */
-export function PhotoThumb({ src, alt, className = '', fill = false, loading = 'lazy', placeholder }: PhotoThumbProps) {
+export function PhotoThumb({ src, alt, className = '', fill = false, loading = 'lazy', placeholder, fallbackSrc }: PhotoThumbProps) {
   const t = useT();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const previewUrl = thumbhashToDataUrl(placeholder);
+  const resolvedSrc = attempt > 0 && fallbackSrc ? fallbackSrc : src;
 
   useEffect(() => {
     setState('loading');
+    setAttempt(0);
     const image = imageRef.current;
     if (!image) {
       return undefined;
@@ -50,13 +59,20 @@ export function PhotoThumb({ src, alt, className = '', fill = false, loading = '
       {showPreview ? <img className="photo-thumb__preview" src={previewUrl ?? undefined} alt="" aria-hidden="true" /> : null}
       <img
         ref={imageRef}
-        src={src}
+        src={resolvedSrc}
         alt={alt}
         loading={loading}
         decoding="async"
         className={state === 'ready' ? undefined : 'is-pending'}
         onLoad={() => setState('ready')}
-        onError={() => setState('error')}
+        onError={() => {
+          if (fallbackSrc && attempt === 0 && fallbackSrc !== src) {
+            setAttempt(1);
+            setState('loading');
+            return;
+          }
+          setState('error');
+        }}
       />
       {state === 'error' ? (
         <span className="photo-thumb__state is-error" role="status">

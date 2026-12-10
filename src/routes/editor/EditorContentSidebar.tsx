@@ -6,7 +6,7 @@ import {
   getAssetDeliveryTooltip,
   getAssetDeliveryTone,
 } from '../../editor/assetDelivery';
-import { getAssetSource } from '../../editor/assetResources';
+import { getAssetSource, getAssetThumbFallback } from '../../editor/assetResources';
 import { createDefaultCrop, DEFAULT_FILL_SCALE } from '../../editor/demoData';
 import {
   PAGE_BODY_LIMIT,
@@ -488,7 +488,13 @@ export function EditorContentSidebar({
                       }
                     }}
                   >
-                    <PhotoThumb className="asset-tile__thumb" alt={asset.name} src={getAssetSource(asset, 'thumb')} placeholder={asset.placeholder} />
+                    <PhotoThumb
+                      className="asset-tile__thumb"
+                      alt={asset.name}
+                      src={getAssetSource(asset, 'thumb')}
+                      fallbackSrc={getAssetThumbFallback(asset)}
+                      placeholder={asset.placeholder}
+                    />
                     <span className="asset-tile__copy">
                       <span className="asset-tile__title-row">
                         <strong>{asset.name}</strong>
@@ -577,7 +583,13 @@ export function EditorContentSidebar({
                   disabled={importing}
                   onClick={() => void handleImportUnalbumPhoto(photo)}
                 >
-                  <PhotoThumb className="asset-tile__thumb" alt={asset.name} src={getAssetSource(asset, 'thumb')} placeholder={asset.placeholder} />
+                  <PhotoThumb
+                      className="asset-tile__thumb"
+                      alt={asset.name}
+                      src={getAssetSource(asset, 'thumb')}
+                      fallbackSrc={getAssetThumbFallback(asset)}
+                      placeholder={asset.placeholder}
+                    />
                   <span className="asset-tile__copy">
                     <span className="asset-tile__title-row">
                       <strong>{asset.name}</strong>

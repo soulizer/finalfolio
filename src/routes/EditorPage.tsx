@@ -523,6 +523,11 @@ export function EditorPage() {
     [assetUsageCounts, project.assets],
   );
   const exportAdvisories = useMemo(() => buildExportAdvisories(exportSettings), [exportSettings]);
+  /** The current layout, handed to AI arrangement so it adjusts pages instead of replacing them. */
+  const aiExistingPages = useMemo(
+    () => project.pages.map((page) => ({ id: page.id, template: page.template, slots: page.slots })),
+    [project.pages],
+  );
   const usedAssetFingerprint = useMemo(
     () => usedAssets.map((asset) => `${asset.id}:${getAssetSource(asset, 'original')}:${asset.delivery?.state ?? 'local'}`).sort().join('|'),
     [usedAssets],
@@ -2834,6 +2839,7 @@ export function EditorPage() {
             unalbumHasMore={Boolean(unalbumPhotos.nextCursor)}
             onLoadMoreUnalbum={unalbumPhotos.loadMore}
             onImportUnalbumPhoto={importUnalbumPhoto}
+            existingPages={aiExistingPages}
           />
         </Suspense>
       ) : null}

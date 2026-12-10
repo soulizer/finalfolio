@@ -182,12 +182,16 @@ export function AccountPage() {
     setProjectBusyAction('delete');
     setMessage(null);
 
+    // The row leaves as soon as the deletion is confirmed. Waiting for the
+    // round trip made a confirmed delete look like it had done nothing.
+    const removed = filteredProjects.find((project) => project.id === projectId) ?? null;
+    removeProjectRecord(projectId);
+    if (projectEditingId === projectId) {
+      stopEditingProject();
+    }
+
     try {
       await deleteProject(projectId);
-      removeProjectRecord(projectId);
-      if (projectEditingId === projectId) {
-        stopEditingProject();
-      }
       try {
         await refreshAll();
       } catch {
@@ -196,6 +200,10 @@ export function AccountPage() {
       }
       setMessage(t('Project deleted.'));
     } catch (error) {
+      // Put the row back: nothing was deleted, so the list must not pretend.
+      if (removed) {
+        replaceProjectRecord(removed);
+      }
       setMessage(error instanceof Error ? error.message : t('Unable to delete project.'));
     } finally {
       setProjectBusyId(null);

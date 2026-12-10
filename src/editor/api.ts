@@ -1007,15 +1007,24 @@ export async function analyzeAiPhotos(
 
 export type PageCopyField = 'kicker' | 'title' | 'deck' | 'body' | 'caption';
 
+/** One image box of a page, in page millimetres, with its content-canvas share. */
+export type PageCopyFrame = { slot: string; w: number; h: number; share: number };
+
 export type PageCopyRequestPage = {
   label: string;
+  /** Real template id, so the server can look up the measured text budgets. */
+  template: string;
   templateLabel: string;
   slotCount: number;
   fields: PageCopyField[];
+  /** Image display areas in slot order — how big each photo actually prints. */
+  frames: PageCopyFrame[];
   photos: Array<{
     name: string;
     description: string;
     tags: string[];
+    /** Which frame of this page the photo sits in. */
+    slot?: string;
     /** Small JPEG data URL; only sent when there is no written analysis. */
     dataUrl?: string;
   }>;
@@ -1024,17 +1033,39 @@ export type PageCopyRequestPage = {
 export type PageCopyResult = Array<Partial<Record<PageCopyField, string>>>;
 
 /**
- * Fills the copy of pages that are already laid out. Text generation is short
- * compared with vision planning, so this answers in one request instead of a
- * polled job.
+ * Fills the copy of pages that are already laid out. The server runs it as a
+ * job and the client polls: a synchronous answer can outlive the proxy's
+ * ~100-second limit, and Cloudflare's 524 carries no body — that is what
+ * "very slow, then an error with no message" looked like.
  */
-export function generatePageCopy(brief: string, pages: PageCopyRequestPage[]) {
-  return readJson<{ pages: PageCopyResult; providerName?: string }>('/api/ai/copy', {
+export async function generatePageCopy(brief: string, pages: PageCopyRequestPage[], signal?: AbortSignal) {
+  const started = await readJson<{ jobId?: string; pages?: PageCopyResult; providerName?: string }>('/api/ai/copy', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ brief, pages }),
-    signal: AbortSignal.timeout(150_000),
+    signal: signal ?? AbortSignal.timeout(30_000),
   });
+  if (!started.jobId) {
+    // Direct answer (older server or a test stub).
+    return { pages: started.pages ?? [], providerName: started.providerName };
+  }
+
+  const deadline = Date.now() + 4 * 60_000;
+  while (Date.now() < deadline) {
+    await waitForPoll(1200, signal);
+    const poll = await readJson<{
+      status: 'pending' | 'succeeded' | 'failed';
+      result?: { pages: PageCopyResult; providerName?: string };
+      error?: string;
+    }>(`/api/ai/copy/${encodeURIComponent(started.jobId)}`, { signal });
+    if (poll.status === 'succeeded' && poll.result) {
+      return poll.result;
+    }
+    if (poll.status === 'failed') {
+      throw new Error(poll.error || 'The AI copy writer failed. Please try again.');
+    }
+  }
+  throw new Error('Writing copy timed out. Please try again.');
 }
 
 export async function generateAiPlans(
@@ -1055,6 +1086,16 @@ export async function generateAiPlans(
       };
     }>;
     prompt?: string;
+    /**
+     * The pages the project already holds, in order, with the photo names they
+     * use. Without it the model designs a folio from scratch and throws the
+     * finished layout away.
+     */
+    existing?: Array<{ template: string; photos: string[] }>;
+    /** `adjust` builds on `existing`; `rebuild` ignores it. */
+    mode?: 'adjust' | 'rebuild';
+    /** What `adjust` is allowed to change. Ignored when `mode` is `rebuild`. */
+    scope?: Array<'order' | 'layout' | 'copy'>;
   },
   signal?: AbortSignal,
 ) {

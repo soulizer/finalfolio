@@ -91,7 +91,15 @@ test.beforeEach(async ({ page }) => {
 
 test('AI arrangement previews three plans and applies the chosen one', async ({ page }) => {
   await page.route('**/api/ai/status', (route) => route.fulfill({ json: status }));
-  await page.route('**/api/ai/plans', (route) => route.fulfill({ json: bundle }));
+  let plansRequest: {
+    existing?: Array<{ template: string; photos: string[] }>;
+    mode?: string;
+    scope?: string[];
+  } | null = null;
+  await page.route('**/api/ai/plans', (route) => {
+    plansRequest = route.request().postDataJSON();
+    return route.fulfill({ json: bundle });
+  });
   await signIn(page, '/editor');
 
   await page.getByRole('button', { name: 'Lay out with AI' }).click();
@@ -122,6 +130,24 @@ test('AI arrangement previews three plans and applies the chosen one', async ({ 
   await page.getByRole('button', { name: 'Lay out with AI' }).click();
   await expect(page.locator('.ai-plan-card')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Apply this plan' })).toBeVisible();
+
+  // Once the project has pages, the dialog offers an adjustment instead of a
+  // silent restart: what to keep, what to change, and the pages themselves are
+  // all part of the request.
+  await page.getByRole('button', { name: 'Back to photos' }).click();
+  const adjust = dialog.locator('.ai-adjust');
+  await expect(adjust).toBeVisible();
+  await expect(adjust.getByRole('radio', { name: 'The existing layout' })).toHaveAttribute('aria-checked', 'true');
+  await expect(adjust.getByRole('button', { name: 'Photo order' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(adjust.getByRole('button', { name: 'Layout' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(adjust.getByRole('button', { name: 'Copy text' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ai-library-item.is-selected')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Generate plans' }).click();
+  await expect(page.locator('.ai-plan-card')).toHaveCount(3);
+  expect(plansRequest?.existing?.length).toBe(2);
+  expect(plansRequest?.mode).toBe('adjust');
+  expect(plansRequest?.scope).toEqual(['order', 'layout', 'copy']);
 });
 
 

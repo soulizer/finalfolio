@@ -89,7 +89,9 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
     brief?: string;
     pages: Array<{
       label?: string;
-      photos: Array<{ description?: string; tags?: string[]; dataUrl?: string }>;
+      template?: string;
+      frames?: Array<{ slot?: string; w?: number; h?: number; share?: number }>;
+      photos: Array<{ description?: string; tags?: string[]; dataUrl?: string; slot?: string }>;
     }>;
   };
   let copyRequest: CopyRequest | null = null;
@@ -137,7 +139,29 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   );
   expect(grounded).toBeTruthy();
 
-  await studio.getByRole('button', { name: 'Finish and edit' }).click();
+  // Every page tells the model how it is built: the template id, the real
+  // image boxes in millimetres, and which frame each photo sits in.
+  expect(request.pages.every((page) => Boolean(page.template))).toBeTruthy();
+  expect(
+    request.pages.every(
+      (page) =>
+        (page.frames ?? []).length > 0 &&
+        (page.frames ?? []).every((frame) => (frame.w ?? 0) > 0 && (frame.h ?? 0) > 0),
+    ),
+  ).toBeTruthy();
+  expect(request.pages.every((page) => page.photos.every((photo) => Boolean(photo.slot)))).toBeTruthy();
+
+  // Copy survives a round trip to the photos step: only pages whose layout
+  // changed are rebuilt, so finished copy and its status are never thrown away.
+  const footer = studio.locator('.guided-screen__footer');
+  await footer.getByRole('button', { name: 'Back' }).click();
+  await expect(studio.getByRole('tab', { name: /Photos & layout/ })).toBeVisible();
+  await footer.getByRole('button', { name: 'Continue' }).click();
+  await expect(firstCopyCard.getByLabel('Title')).toHaveValue('AI title 1');
+  await expect(firstCopyCard.getByLabel('Deck')).toHaveValue('Harbour light');
+  await expect(firstCopyCard.locator('.guided-copy-status')).toHaveText('Edited');
+
+  await footer.getByRole('button', { name: 'Finish and edit' }).click();
   await expect(studio).toHaveCount(0);
   await expect(page.locator('.page-chip')).toHaveCount(2);
   await expect(page.locator('.page-chip').first()).toContainText('AI title 1');

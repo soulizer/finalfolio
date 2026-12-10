@@ -525,7 +525,9 @@ a:focus-visible {
   height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   padding: 0;
-  border-radius: 50%;
+  /* Same radius as every other control: a circle read as a different control
+     family and made row actions look like a foreign component. */
+  border-radius: var(--control-radius);
   justify-content: center;
 }
 
@@ -11606,6 +11608,31 @@ html[lang='zh-CN'] body {
   gap: 6px;
 }
 
+/* Adjust vs rebuild: what one AI arrangement run is allowed to touch. */
+.ai-adjust {
+  display: grid;
+  gap: 6px;
+}
+
+.ai-adjust__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-adjust__label {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.ai-adjust__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
 .ai-style-card {
   display: grid;
   gap: 3px;
@@ -12069,6 +12096,19 @@ html[lang='zh-CN'] body {
   gap: 12px;
 }
 
+/* Cancel sits beside Write with AI while a generation is running, so a slow
+   run is never a dead end. */
+.guided-section-heading__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guided-copy-progress {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .guided-section-heading h2 {
   margin: 0;
   font-family: var(--font-ui);
@@ -12216,6 +12256,12 @@ html[lang='zh-CN'] body {
   max-height: none;
   overflow: visible;
   padding-right: 0;
+}
+
+/* Lives at the end of the scrolling photo list, not below the panel. */
+.guided-pool__more {
+  width: 100%;
+  margin-top: 10px;
 }
 
 .guided-pool--used {

@@ -194,6 +194,57 @@ export function buildGuidedPages(
   });
 }
 
+/** Layout identity of a copy page: template plus the photo in every slot. */
+function copyPageSignature(page: PageData): string {
+  return `${page.template}::${getPageSlotOrder(page)
+    .map((slot) => page.slots[slot] ?? '')
+    .join('|')}`;
+}
+
+/**
+ * Rebuilds the copy step from the plan while keeping the copy that already
+ * exists. Navigating back to the photos step and forward again used to
+ * regenerate every page from scratch, which threw away the AI-written text and
+ * the manual edits — and made people pay for the same generation twice.
+ *
+ * Only pages whose layout actually changed (a different template, or photos
+ * moved between slots) start over; everything else keeps its text and its id so
+ * the per-page "written by AI / edited" marks survive too.
+ */
+export function mergeGuidedCopyPages(
+  current: PageData[] | null,
+  plan: GuidedPlan,
+  { createPageId, theme }: { createPageId: () => string; theme: PageThemeId },
+): PageData[] {
+  const fresh = buildGuidedPages(plan, { createPageId, theme });
+  if (!current?.length) {
+    return fresh;
+  }
+
+  const previousBySignature = new Map(current.map((page) => [copyPageSignature(page), page]));
+  const takenIds = new Set<string>();
+
+  return fresh.map((page) => {
+    const previous = previousBySignature.get(copyPageSignature(page));
+    if (!previous) {
+      return page;
+    }
+    const keepId = !takenIds.has(previous.id);
+    if (keepId) {
+      takenIds.add(previous.id);
+    }
+    return {
+      ...page,
+      id: keepId ? previous.id : page.id,
+      kicker: previous.kicker,
+      title: previous.title,
+      deck: previous.deck,
+      body: previous.body,
+      caption: previous.caption,
+    };
+  });
+}
+
 export type PhotoOrientation = 'landscape' | 'portrait' | 'square';
 
 export function photoOrientation(asset: { width?: number; height?: number } | null | undefined): PhotoOrientation | null {

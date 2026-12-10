@@ -15,7 +15,7 @@ import {
   type PageCopyRequestPage,
   type PageCopyResult,
 } from '../../../editor/api';
-import { getAssetSource } from '../../../editor/assetResources';
+import { getAssetSource, getAssetThumbFallback } from '../../../editor/assetResources';
 import { getPageSlotOrder, getTemplateLabel, remapPageToTemplate } from '../../../editor/demoData';
 import { assetCacheKey, readCachedProfile, readCachedThumbnail } from '../../../editor/aiCache';
 import { createThumbnail, loadImageElement } from '../../../editor/thumbnails';
@@ -26,7 +26,7 @@ import {
   PAGE_KICKER_LIMIT,
   PAGE_TITLE_LIMIT,
 } from '../../../editor/limits';
-import { LayoutThumbnail } from '../../../components/LayoutThumbnail';
+import { LayoutThumbnail, pageFrameBoxes } from '../../../components/LayoutThumbnail';
 import { parseUrlLines, type UrlImportResult } from '../../../editor/urlImport';
 import { PhotoThumb } from '../../../ui/PhotoThumb';
 import { MarqueeGrid } from '../../../ui/MarqueeGrid';
@@ -39,6 +39,7 @@ import {
   chunkAssets,
   coverTemplateFor,
   copyFieldsForTemplate,
+  mergeGuidedCopyPages,
   recommendTemplates,
   suggestCombinations,
   templateSlotCount,
@@ -152,7 +153,13 @@ function PhotoTile({ asset, selected, onToggle, disabled, used }: PhotoTileProps
       disabled={disabled}
       onClick={onToggle}
     >
-      <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} placeholder={asset.placeholder} />
+      <PhotoThumb
+        fill
+        src={getAssetSource(asset, 'thumb')}
+        fallbackSrc={getAssetThumbFallback(asset)}
+        alt={asset.name}
+        placeholder={asset.placeholder}
+      />
       <span className="ai-library-item__name">{asset.name}</span>
       {used ? <span className="guided-used-badge">{t('Used')}</span> : null}
       {orientation ? (
@@ -234,6 +241,7 @@ export function GuidedStudio({
   const [busy, setBusy] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
   const [copyTargetCount, setCopyTargetCount] = useState(0);
+  const copyAbortRef = useRef<AbortController | null>(null);
   const [copyElapsed, setCopyElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -716,14 +724,21 @@ export function GuidedStudio({
     };
   }
 
+  /** Filled frames of a page in the template's canonical slot order. */
+  function pagePhotoSlots(page: PageData): Array<{ slot: string; id: string }> {
+    return getPageSlotOrder(page)
+      .map((slot) => ({ slot, id: page.slots[slot] }))
+      .filter((entry): entry is { slot: string; id: string } => typeof entry.id === 'string' && Boolean(entry.id));
+  }
+
   async function buildCopyRequest(target: PageData[]): Promise<PageCopyRequestPage[]> {
     // At most one lead photo per page, and at most six images overall. Copy
     // grounded in analysis profiles is sent as text and answers much faster.
     const leadImagePages = new Set<string>();
     let imageBudget = 6;
     for (const page of target) {
-      const leadId = Object.values(page.slots).find((id): id is string => typeof id === 'string');
-      if (leadId && imageBudget > 0) {
+      const lead = pagePhotoSlots(page)[0];
+      if (lead && imageBudget > 0) {
         leadImagePages.add(page.id);
         imageBudget -= 1;
       }
@@ -732,15 +747,16 @@ export function GuidedStudio({
     return Promise.all(
       target.map(async (page) => {
         const fields = copyFieldsForTemplate(page.template);
-        const photoIds = Object.values(page.slots).filter((id): id is string => typeof id === 'string');
+        const placed = pagePhotoSlots(page);
         const photos = (
           await Promise.all(
-            photoIds.map(async (id, index) => {
+            placed.map(async ({ slot, id }, index) => {
               const asset = assetsById.get(id);
               if (!asset) {
                 return null;
               }
-              return buildPhotoContext(asset, index === 0 && leadImagePages.has(page.id));
+              const context = await buildPhotoContext(asset, index === 0 && leadImagePages.has(page.id));
+              return context ? { ...context, slot } : null;
             }),
           )
         ).filter((photo): photo is NonNullable<typeof photo> => Boolean(photo));
@@ -749,9 +765,13 @@ export function GuidedStudio({
           // The starter page title is layout advice ("Use a two-image page"),
           // never content, so it must not reach the model.
           label: '',
-          templateLabel: getTemplateLabel(page.template),
-          slotCount: Math.max(1, photoIds.length),
+          template: page.template,
+          templateLabel: getTemplateLabel(page.template, page.customTemplate),
+          slotCount: Math.max(1, placed.length),
           fields,
+          // Real image-box sizes in millimetres, so the model knows how much
+          // photo and how much room each page actually gives it.
+          frames: pageFrameBoxes(page.template, page.customTemplate),
           photos,
         };
       }),
@@ -770,6 +790,8 @@ export function GuidedStudio({
     setCopyBusy(true);
     setCopyTargetCount(target.length);
     setError(null);
+    const controller = new AbortController();
+    copyAbortRef.current = controller;
     try {
       // Placeholder copy describes the editing workflow, not the folio.
       const briefParts = [
@@ -779,7 +801,7 @@ export function GuidedStudio({
           ? ''
           : projectSubtitle.trim(),
       ].filter(Boolean);
-      const result = await generatePageCopy(briefParts.join(' · '), await buildCopyRequest(target));
+      const result = await generatePageCopy(briefParts.join(' · '), await buildCopyRequest(target), controller.signal);
       applyCopyResult(result.pages, target, source);
       setCopyStatus((current) => {
         const next = { ...current };
@@ -790,10 +812,24 @@ export function GuidedStudio({
       });
       setNotice(t('Copy generated for %s pages.').replace('%s', String(target.length)));
     } catch (copyFailure) {
-      setError(copyFailure instanceof Error ? copyFailure.message : t('Unable to write copy right now.'));
+      if (controller.signal.aborted) {
+        // Cancelling is a choice, not a failure: the fields keep whatever they
+        // had and the panel says so instead of showing an error.
+        setNotice(t('Copy writing cancelled. Your text is unchanged.'));
+      } else {
+        const raw = copyFailure instanceof Error ? copyFailure.message.trim() : '';
+        // An empty message produced a silent failure: the button went back to
+        // normal and nothing on the screen changed.
+        setError(raw || t('Unable to write copy right now.'));
+      }
     } finally {
+      copyAbortRef.current = null;
       setCopyBusy(false);
     }
+  }
+
+  function cancelCopy() {
+    copyAbortRef.current?.abort();
   }
 
   function applyCopyResult(result: PageCopyResult, target: PageData[], source: PageData[]) {
@@ -1102,8 +1138,9 @@ export function GuidedStudio({
 
   function goTo(next: GuidedStep) {
     if (next === 'copy') {
-      setCopyPages(buildGuidedPages(plan, { createPageId, theme }));
-      setCopyStatus({});
+      // Rebuilding from the plan would discard every page the model has
+      // already written; only pages whose layout changed start over.
+      setCopyPages((current) => mergeGuidedCopyPages(current, plan, { createPageId, theme }));
       setCopyEditingTemplateId(null);
       setCopyEditingPhotosId(null);
       setCopyPhotoDraft([]);
@@ -1351,18 +1388,21 @@ export function GuidedStudio({
                       <p className="panel-note">{t('Upload from this device, import a URL, or connect UnAlbum to start.')}</p>
                     </div>
                   )}
-                </div>
 
-                {unalbumHasMore ? (
-                  <button
-                    type="button"
-                    className="button button--ghost button--small ai-library-more"
-                    disabled={unalbumLoading}
-                    onClick={() => void onLoadMoreUnalbum()}
-                  >
-                    {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
-                  </button>
-                ) : null}
+                  {/* Inside the scroller: the action belongs to the list it
+                      extends, so it scrolls with the photos instead of
+                      floating below the panel. */}
+                  {unalbumHasMore ? (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small ai-library-more guided-pool__more"
+                      disabled={unalbumLoading}
+                      onClick={() => void onLoadMoreUnalbum()}
+                    >
+                      {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
+                    </button>
+                  ) : null}
+                </div>
               </section>
 
               <section className="guided-recommend">
@@ -1701,14 +1741,21 @@ export function GuidedStudio({
                   </p>
                 ) : null}
               </div>
-              <button
-                type="button"
-                className="button button--primary button--small"
-                disabled={copyBusy || !copyPages?.length}
-                onClick={() => void writeCopy()}
-              >
-                {copyBusy ? t('Writing…') : t('Write with AI')}
-              </button>
+              <div className="guided-section-heading__actions">
+                {copyBusy ? (
+                  <button type="button" className="button button--ghost button--small" onClick={cancelCopy}>
+                    {t('Cancel')}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="button button--primary button--small"
+                  disabled={copyBusy || !copyPages?.length}
+                  onClick={() => void writeCopy()}
+                >
+                  {copyBusy ? t('Writing…') : t('Write with AI')}
+                </button>
+              </div>
             </div>
             <div
               className="guided-text-scroll"

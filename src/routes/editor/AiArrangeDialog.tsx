@@ -6,7 +6,7 @@ import {
   generateAiPlans,
   type AiStatus,
 } from '../../editor/api';
-import { getAssetSource } from '../../editor/assetResources';
+import { getAssetSource, getAssetThumbFallback } from '../../editor/assetResources';
 import { confirmAction } from '../../ui/confirm';
 import type { UnalbumPhoto } from '../../editor/api';
 import { PhotoThumb } from '../../ui/PhotoThumb';
@@ -73,6 +73,12 @@ type AiArrangeDialogProps = {
   unalbumHasMore: boolean;
   onLoadMoreUnalbum: () => void | Promise<void>;
   onImportUnalbumPhoto: (photo: UnalbumPhoto) => Promise<Asset | null>;
+  /**
+   * The pages the project already holds, in reading order. Passing them lets
+   * the model adjust a finished layout instead of designing a new folio and
+   * discarding the user's work.
+   */
+  existingPages?: Array<{ id: string; template: string; slots: Record<string, string | null> }>;
 };
 
 type Phase = 'select' | 'generating' | 'results' | 'applying';
@@ -103,6 +109,15 @@ const AI_STYLE_PRESETS = [
     prompt: '杂志专题感，封面故事结构，图文并茂，有明确的起承转合和章节节奏。',
   },
 ] as const;
+
+/** What an adjustment is allowed to touch; all three are on by default. */
+const ADJUST_SCOPE_OPTIONS = [
+  { id: 'order', label: 'Photo order' },
+  { id: 'layout', label: 'Layout' },
+  { id: 'copy', label: 'Copy text' },
+] as const;
+
+type AdjustScope = (typeof ADJUST_SCOPE_OPTIONS)[number]['id'];
 
 function createPhotoId(file: File) {
   return `${file.name}:${file.size}:${file.lastModified}:${Math.random().toString(36).slice(2, 7)}`;
@@ -484,6 +499,7 @@ export function AiArrangeDialog({
   unalbumHasMore,
   onLoadMoreUnalbum,
   onImportUnalbumPhoto,
+  existingPages,
 }: AiArrangeDialogProps) {
   const t = useT();
   const [buildId] = useState(readBuildId);
@@ -498,6 +514,10 @@ export function AiArrangeDialog({
   const [basePrompt, setBasePrompt] = useState('');
   const [stylePresetId, setStylePresetId] = useState<(typeof AI_STYLE_PRESETS)[number]['id']>('editorial');
   const [ideas, setIdeas] = useState('');
+  // Whether this run adjusts the pages the project already has (`adjust`) or
+  // designs a new folio from the selected photos (`rebuild`).
+  const [adjustMode, setAdjustMode] = useState<'adjust' | 'rebuild'>('adjust');
+  const [adjustScope, setAdjustScope] = useState<AdjustScope[]>(['order', 'layout', 'copy']);
   const [phase, setPhase] = useState<Phase>('select');
   const [fastMode, setFastMode] = useState(() => {
     try {
@@ -555,6 +575,19 @@ export function AiArrangeDialog({
     return Array.from(merged.values());
   }, [availableAssets, uploadedAssets]);
   const localPhotos = useMemo(() => photos.filter((photo) => photo.kind === 'local'), [photos]);
+  const assetsById = useMemo(() => new Map(allAssets.map((asset) => [asset.id, asset])), [allAssets]);
+  const hasExistingLayout = Boolean(existingPages?.length);
+  /** The current layout in a form the model can act on: template + photo names. */
+  const existingLayout = useMemo(
+    () =>
+      (existingPages ?? []).map((page) => ({
+        template: page.template,
+        photos: Object.values(page.slots)
+          .map((id) => (typeof id === 'string' ? assetsById.get(id)?.name ?? '' : ''))
+          .filter(Boolean),
+      })),
+    [existingPages, assetsById],
+  );
   // One ordered list of every tile in the grid: library assets first, then the
   // UnAlbum photos rendered after them. Shift ranges and the rubber band walk
   // this order, so remote photos are selectable like any other photo.
@@ -611,6 +644,47 @@ export function AiArrangeDialog({
     }
     enqueueAiPreAnalysis(allAssets);
   }, [open, allAssets]);
+
+  // Opening the dialog on a project that already has pages preselects the
+  // photos those pages use. "Adjust my layout" is impossible with an empty
+  // selection, and re-picking eight photos by hand before every adjustment is
+  // exactly the friction this dialog is supposed to remove.
+  const seededLayoutRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open || !existingPages?.length || photosRef.current.length) {
+      return;
+    }
+    const signature = existingPages.map((page) => page.id).join('|');
+    if (seededLayoutRef.current === signature) {
+      return;
+    }
+    if (maxPhotos <= 0) {
+      // The ceiling arrives with the AI status; try again once it is known.
+      return;
+    }
+    const usedIds = Array.from(
+      new Set(
+        existingPages.flatMap((page) =>
+          Object.values(page.slots).filter((id): id is string => typeof id === 'string' && Boolean(id)),
+        ),
+      ),
+    );
+    const usedAssets = usedIds
+      .map((id) => assetsById.get(id))
+      .filter((asset): asset is Asset => Boolean(asset))
+      // Never overshoot the selection ceiling: that would pop an error dialog
+      // the moment the AI dialog opens.
+      .slice(0, maxPhotos);
+    if (!usedAssets.length) {
+      // Wait for the library to arrive before giving up on the seed.
+      if (assetsById.size > 0) {
+        seededLayoutRef.current = signature;
+      }
+      return;
+    }
+    seededLayoutRef.current = signature;
+    void addAssetPhotos(usedAssets);
+  }, [open, existingPages, assetsById, maxPhotos]);
 
   useEffect(() => {
     if (!open) {
@@ -1214,6 +1288,15 @@ export function AiArrangeDialog({
               };
             }),
             prompt: composedPrompt,
+            ...(hasExistingLayout
+              ? {
+                  existing: existingLayout,
+                  mode: adjustMode,
+                  // A rebuild ignores the old layout entirely, so a scope would
+                  // only confuse the model.
+                  scope: adjustMode === 'adjust' ? adjustScope : [],
+                }
+              : {}),
           },
           controller.signal,
         );
@@ -1526,7 +1609,13 @@ export function AiArrangeDialog({
                           disabled={disabled}
                           onClick={(event) => handleAssetTileClick(asset, event)}
                         >
-                          <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} placeholder={asset.placeholder} />
+                          <PhotoThumb
+                            fill
+                            src={getAssetSource(asset, 'thumb')}
+                            fallbackSrc={getAssetThumbFallback(asset)}
+                            alt={asset.name}
+                            placeholder={asset.placeholder}
+                          />
                           <span className="ai-library-item__name">{asset.name}</span>
                           {hasUsableAnalysis(asset.analysis) ? (
                             <span className="ai-library-item__tag">{t('Analyzed')}</span>
@@ -1566,7 +1655,13 @@ export function AiArrangeDialog({
                           aria-pressed={selected}
                           onClick={(event) => handleRemoteTileClick(photo, event)}
                         >
-                          <PhotoThumb fill src={getAssetSource(asset, 'thumb')} alt={asset.name} placeholder={asset.placeholder} />
+                          <PhotoThumb
+                            fill
+                            src={getAssetSource(asset, 'thumb')}
+                            fallbackSrc={getAssetThumbFallback(asset)}
+                            alt={asset.name}
+                            placeholder={asset.placeholder}
+                          />
                           <span className="ai-library-item__name">{asset.name}</span>
                           {importing ? (
                             <span className="ai-library-item__importing" role="status">
@@ -1792,6 +1887,66 @@ export function AiArrangeDialog({
                     );
                   })}
                 </div>
+                {hasExistingLayout ? (
+                  <div className="ai-adjust">
+                    <div className="ai-adjust__row" role="radiogroup" aria-label={t('Start from')}>
+                      <span className="ai-adjust__label">{t('Start from')}</span>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={adjustMode === 'adjust'}
+                        className={`ai-style-pill${adjustMode === 'adjust' ? ' is-active' : ''}`}
+                        onClick={() => setAdjustMode('adjust')}
+                      >
+                        {t('The existing layout')}
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={adjustMode === 'rebuild'}
+                        className={`ai-style-pill${adjustMode === 'rebuild' ? ' is-active' : ''}`}
+                        onClick={() => setAdjustMode('rebuild')}
+                      >
+                        {t('The selected photos')}
+                      </button>
+                    </div>
+                    {adjustMode === 'adjust' ? (
+                      <>
+                        <div className="ai-adjust__row" role="group" aria-label={t('Adjust')}>
+                          <span className="ai-adjust__label">{t('Adjust')}</span>
+                          {ADJUST_SCOPE_OPTIONS.map((option) => {
+                            const active = adjustScope.includes(option.id);
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                aria-pressed={active}
+                                className={`ai-style-pill${active ? ' is-active' : ''}`}
+                                onClick={() =>
+                                  setAdjustScope((current) => {
+                                    if (!current.includes(option.id)) {
+                                      return [...current, option.id];
+                                    }
+                                    // Keep one scope ticked: an empty selection
+                                    // would mean "change nothing at all".
+                                    return current.length > 1
+                                      ? current.filter((entry) => entry !== option.id)
+                                      : current;
+                                  })
+                                }
+                              >
+                                {t(option.label)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="ai-adjust__hint">
+                          {t('AI keeps your pages and only changes what you tick.')}
+                        </p>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
                 <label className="field">
                   <span>{t('Your notes (optional)')}</span>
                   <textarea

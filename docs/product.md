@@ -170,13 +170,20 @@ library and the layout result share one screen. Two steps:
   Every card shows its template icon and square photo thumbnails at one height,
   can swap template/photos again, and carries a status pill (`Not written`,
   `AI draft`, `Edited`) with a left accent once edited. Labels sit to the left
-  of the control, not above it. "Write with AI" (or per-page "Rewrite") calls
-  `POST /api/ai/copy`, grounded in the page's photos and the folio brief;
+  of the control, not above it. "Write with AI" (or per-page "Rewrite") posts to
+  `/api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing. Copy is text-first: photos with
   an analysis profile are sent as descriptions/tags, not pixels, and a request
   carries at most six fallback images (one lead photo per page). Photo context
   is resolved in parallel and the panel shows page count and elapsed seconds
-  while the model writes.
+  while the model writes, next to a **Cancel** that aborts the run and leaves
+  the existing text untouched. A failed run prints its real reason in the step
+  footer instead of reverting to an idle button with nothing said.
+- **Copy survives navigation**: each copy page carries a signature of its
+  template plus which photo sits in which frame. Going back to *Photos & layout*
+  and returning rebuilds only the pages whose layout actually changed, so a
+  finished draft keeps its text, its `AI draft`/`Edited` status and its edited
+  fields. Editing one field never invalidates the others.
 - Both the library and the recommendation panel filter by orientation
   (all / landscape / portrait / square).
 - Recommendations share one card: single layouts show one schematic, multi-page
@@ -256,14 +263,38 @@ Entry points are marked **Experimental / 实验功能**.
 - Signed-in users select up to 50 photos (library, device upload, URL import,
   UnAlbum) and receive three folio plans.
 - `POST /api/ai/copy` is the non-experimental companion used by the guided
-  studio: it writes the copy for pages the user already laid out, one request per
+  studio: it writes the copy for pages the user already laid out, one job per
   batch (or per page for "Rewrite"), grounded in each page's photos and the folio
   brief, and clamped to the template's field limits. Each photo is sent with its
   cached AI profile (or the thumbnail itself when no analysis exists), never as a
   bare placeholder; the default folio subtitle and starter page titles are not
   sent at all. Copy that talks about the layout ("这一页", "排版", "几张照片",
-  "接下来") is rejected: the model gets one correction round and any remaining
-  offending sentence is dropped instead of shipped.
+  "接下来") is rejected: the model gets one correction round while budget
+  remains, and any remaining offending sentence is dropped instead of shipped.
+- **Copy sees the actual layout.** Every page in a copy request carries its
+  template id, its real image boxes in millimetres (`{ slot, w, h, share }`
+  taken from the 178 × 248 mm content canvas) and the frame each photo sits in.
+  The prompt renders a 【每页版面】 block: frame geometry per page, how much of
+  the page the image area covers, a shape phrase (tall / wide / square), and a
+  `field ≤ N 字` budget per field from the measured template table plus the
+  global page limits. The server then clamps each returned field to
+  `min(global, template)` at a sentence boundary, never below 60 % of the
+  budget, so copy fits the page it was written for instead of being cut mid-word
+  by CSS.
+- Copy runs as a polled job (`202` + `jobId` at `/api/ai/copy`,
+  `GET /api/ai/copy/:jobId`). The previous synchronous request could outlive
+  Cloudflare's ~100 s proxy limit; the 524 that came back carried no body, which
+  is exactly the "very slow, then an error with no message" report. The client
+  shows page count and elapsed seconds, offers Cancel, and surfaces the job's
+  error text in the step footer.
+- **Adjust instead of restart**: when the project already has pages, the arrange
+  dialog opens on the project's own photos and asks what the run may touch —
+  *The existing layout* (keep pages, change only what is ticked) or *The
+  selected photos* (rebuild) — with `Photo order` / `Layout` / `Copy text`
+  scopes (all ticked by default, at least one required). The request carries
+  `existing` (per page: template + photo names), `mode` (`adjust` / `rebuild`)
+  and `scope`; the prompt instructs the model to preserve working pages and
+  change only the ticked dimensions.
 - Admin owns the provider pool, ordering, connection tests, default prompt,
   global switch, per-user total/daily limits and per-request photo cap.
 - Generation is a background job (`202` + `jobId`, polling) so long requests do
