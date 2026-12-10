@@ -246,6 +246,14 @@ Upload validation: JPEG/PNG/WebP/AVIF/GIF magic bytes, size limits, generated
 preview/thumb variants. URL import additionally re-checks redirects and blocks
 private origins.
 
+Photographs upload four at a time. Each file has its own queue row
+(`Queued / Optimizing / Uploading / Added / failed reason`), and a file that
+fails does not stop the others. When a batch ends with failures the library
+keeps those files and shows **1 photo did not upload. · Retry**, so a failed
+upload is a retry button rather than a message that disappears with the
+progress panel. Resumable/chunked uploads are still not implemented; a retry
+re-sends the file from the start.
+
 ### Loading placeholders
 
 Every mirrored upload carries a **ThumbHash** of its thumbnail, fetched from

@@ -1316,6 +1316,8 @@ const zh: Record<string, string> = {
   'Admin account required.': '需要管理员账户',
   'Create first admin': '创建首个管理员',
   'Retry': '重试',
+  '1 photo did not upload.': '1 张照片未能上传。',
+  '%s photos did not upload.': '%s 张照片未能上传。',
   'Upload your selects': '上传精选照片',
   'Photos live in a real project, so they are still there after a refresh or on another device.': '照片存进真实项目，刷新页面、换个设备，它们都还在。',
   'Set the page rhythm': '安排页面节奏',

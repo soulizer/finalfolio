@@ -76,6 +76,9 @@ type EditorContentSidebarProps = {
   updateSelectedCrop: (updater: (crop: CropSettings) => CropSettings) => void;
   updateSelectedPage: (updater: (page: PageData) => PageData) => void;
   uploadBusy: boolean;
+  /** Photos whose last upload attempt failed; they can be retried in place. */
+  failedUploadCount: number;
+  onRetryFailedUploads: () => void;
   uploadProgressDetail: string | null;
   uploadProgressLabel: string;
   uploadProgressPercent: number;
@@ -128,6 +131,8 @@ export function EditorContentSidebar({
   updateSelectedCrop,
   updateSelectedPage,
   uploadBusy,
+  failedUploadCount,
+  onRetryFailedUploads,
   uploadProgressDetail,
   uploadProgressLabel,
   uploadProgressPercent,
@@ -385,6 +390,16 @@ export function EditorContentSidebar({
             </button>
             <span className="import-url-form__hint">{t('One URL per line.')}</span>
           </form>
+        ) : null}
+        {!uploadBusy && failedUploadCount ? (
+          <div className="upload-retry" role="status">
+            <span>
+              {countLabel(failedUploadCount, '1 photo did not upload.', '%s photos did not upload.')}
+            </span>
+            <button type="button" className="button button--ghost button--small" onClick={onRetryFailedUploads}>
+              {t('Retry')}
+            </button>
+          </div>
         ) : null}
         {uploadBusy ? (
           <div className="upload-progress" role="status" aria-live="polite">

@@ -280,6 +280,9 @@ export function EditorPage() {
   });
 
   const [uploadState, setUploadState] = useState<UploadState>(() => createIdleUploadState());
+  // Files that failed their upload, kept so the library can offer one retry
+  // instead of losing them when the progress panel closes.
+  const [failedUploads, setFailedUploads] = useState<File[]>([]);
   const [printState, setPrintState] = useState<PrintState>({ phase: 'idle' });
   const {
     applyAccountExportSettings,
@@ -1206,10 +1209,21 @@ export function EditorPage() {
         return;
       }
 
-      void handleUploadFiles(files);
+      void handleUploadFiles(files, {
+        onFailures: (failed) => setFailedUploads(failed),
+      });
     },
     [handleUploadFiles, project.assets.length, setMessage, t],
   );
+
+  const retryFailedUploads = useCallback(() => {
+    const files = failedUploads;
+    if (!files.length) {
+      return;
+    }
+    setFailedUploads([]);
+    handleUploadFilesWithLimit(files);
+  }, [failedUploads, handleUploadFilesWithLimit]);
 
   // The guided studio and AI dialog upload through this guard: they show the
   // thrown message inside their own surfaces instead of letting a save fail
@@ -2475,6 +2489,8 @@ export function EditorPage() {
           onDeleteAssets={handleDeleteAssets}
           handleRetryAssetMirror={handleRetryAssetMirror}
           handleUploadFiles={handleUploadFilesWithLimit}
+          failedUploadCount={failedUploads.length}
+          onRetryFailedUploads={retryFailedUploads}
           importUrlBusy={importUrlBusy}
           onImportUrls={handleImportUrls}
           unalbumPhotos={remoteUnalbumPhotos}

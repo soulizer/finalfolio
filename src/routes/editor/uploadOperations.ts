@@ -48,6 +48,12 @@ type UploadFilesIntoProjectOptions = {
   setMessage: SetMessage;
   setUploadState: SetUploadState;
   updateProject: UpdateProject;
+  /**
+   * Receives the files that failed, in upload order, so the caller can offer a
+   * retry. Failures were only visible in a transient message before; once the
+   * progress panel closed there was no way back to the file.
+   */
+  onFailures?: (failed: File[]) => void;
 };
 
 type CreateEditorUploadActionsOptions = {
@@ -452,7 +458,9 @@ export async function uploadFilesIntoProject({
   setMessage,
   setUploadState,
   updateProject,
+  onFailures,
 }: UploadFilesIntoProjectOptions) {
+  const failedFileList: File[] = [];
   const guestMode = !session;
   const originalBytes = files.reduce((total, file) => total + file.size, 0);
   const queue = files.map((file, index) => ({
@@ -639,6 +647,7 @@ export async function uploadFilesIntoProject({
       }
 
       failedFiles += 1;
+      failedFileList.push(file);
       const errorMessage = error instanceof Error ? error.message : 'Upload failed.';
       setUploadState((current) => ({
         ...current,
@@ -672,6 +681,10 @@ export async function uploadFilesIntoProject({
   // Upload several photos at once: four workers keep the network busy without
   // flooding the browser or the server.
   await Promise.all(Array.from({ length: Math.min(4, files.length) }, () => runWorker()));
+
+  if (failedFileList.length) {
+    onFailures?.(failedFileList);
+  }
 
   if (failedFiles > 0) {
     setMessage(
@@ -720,7 +733,7 @@ export function createEditorUploadActions({
     }
   }
 
-  async function handleUploadFiles(files: File[]) {
+  async function handleUploadFiles(files: File[], options?: { onFailures?: (failed: File[]) => void }) {
     return uploadFilesIntoProject({
       files,
       navigate,
@@ -728,6 +741,7 @@ export function createEditorUploadActions({
       setMessage,
       setUploadState,
       updateProject,
+      ...(options?.onFailures ? { onFailures: options.onFailures } : {}),
     });
   }
 

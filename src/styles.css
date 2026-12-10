@@ -1732,6 +1732,24 @@ a:focus-visible {
   cursor: pointer;
 }
 
+/* A failed batch stays visible after the progress panel closes, with one
+   retry action instead of a message the user has to act on from memory. */
+.upload-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(17, 17, 17, 0.16);
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+}
+
 .upload-progress {
   display: grid;
   gap: 8px;
