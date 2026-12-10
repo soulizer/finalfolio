@@ -1735,9 +1735,10 @@ export function GuidedStudio({
                 <p className="panel-note">{t('The layout is set. Fill the text, or let AI write a first draft from the photos.')}</p>
                 {copyBusy ? (
                   <p className="panel-note guided-copy-progress" role="status">
-                    {t('Writing %s pages… %ss')
-                      .replace('%s', String(copyTargetCount))
-                      .replace('%s', String(copyElapsed))}
+                    {(copyTargetCount === 1
+                      ? t('Writing 1 page… %ss')
+                      : t('Writing %s pages… %ss').replace('%s', String(copyTargetCount))
+                    ).replace('%s', String(copyElapsed))}
                   </p>
                 ) : null}
               </div>

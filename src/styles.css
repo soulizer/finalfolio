@@ -11633,6 +11633,15 @@ html[lang='zh-CN'] body {
   line-height: 1.45;
 }
 
+/* A ticked scope has to be readable at a glance next to unticked ones, so it
+   borrows the selected style card's ink ring instead of only a shadow. */
+.ai-adjust .ai-style-pill.is-active {
+  border-color: #111111;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 0 0 1px #111111;
+  color: var(--ink);
+}
+
 .ai-style-card {
   display: grid;
   gap: 3px;
