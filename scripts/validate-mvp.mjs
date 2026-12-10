@@ -2474,6 +2474,19 @@ try {
     // rounded rectangle).
     const iconButtonRule = styles.match(/\.button--icon \{[^}]*\}/)?.[0] ?? '';
     assert.match(iconButtonRule, /border-radius: var\(--control-radius\)/);
+    // One shared style per role: dialogs, badges, uppercase labels and
+    // headings come from tokens instead of per-surface numbers.
+    assert.match(styles, /--heading-dialog: 1\.35rem/);
+    assert.match(styles, /\.panel-tag,\s*\.admin-pill \{/);
+    assert.match(styles, /\.ai-dialog \{[^}]*border-radius: var\(--dialog-radius\)/);
+    assert.match(styles, /\.editor-stack-field__label \{[^}]*font-size: var\(--label-font\)/);
+    const closeButtonSource = await fs.readFile(path.join(rootDir, 'src/ui/CloseIconButton.tsx'), 'utf8');
+    assert.match(closeButtonSource, /button button--ghost button--icon close-icon-button/);
+    // Filter chips share one selected treatment, and the guided/close glyph
+    // hooks no longer carry their own button surface.
+    assert.match(styles, /\.editor-filter-chip\.is-active,\s*\n\.ai-style-pill\.is-active \{/);
+    assert.doesNotMatch(styles, /\.guided-icon-button \{[^}]*border-radius/);
+    assert.doesNotMatch(styles, /\.layout-editor-close \{[^}]*border-radius/);
     // Copy is a cancellable, polled job: a synchronous answer outlived the
     // proxy and surfaced as a bare error with no message.
     assert.match(serverApp, /app\.get\('\/api\/ai\/copy\/:jobId'/);

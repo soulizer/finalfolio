@@ -7,7 +7,7 @@ import { useT } from '../i18n';
 export function CloseIconButton({
   onClick,
   disabled = false,
-  className = 'layout-editor-close',
+  className = '',
 }: {
   onClick: () => void;
   disabled?: boolean;
@@ -17,7 +17,7 @@ export function CloseIconButton({
   return (
     <button
       type="button"
-      className={className}
+      className={`button button--ghost button--icon close-icon-button${className ? ` ${className}` : ''}`}
       aria-label={t('Close')}
       title={t('Close')}
       disabled={disabled}

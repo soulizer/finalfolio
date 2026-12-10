@@ -18,12 +18,16 @@ Non-negotiables:
 
 | Token | Height | Use |
 | --- | --- | --- |
-| `--control-height-xs` | 24px | Gallery corner actions, page-chip actions, collapse chevrons |
-| `--control-height-sm` | 36px | Dense editor/admin rows, `button--small`, inline fields |
+| `--control-height-xs` | 24px | Gallery corner actions, page-chip actions, collapse chevrons, badges |
+| `--control-height-compact` | 28px | Filter/toggle pills (`ai-style-pill`, layout filters, orientation) |
+| `--control-height-sm` | 36px | Dense editor/admin rows, `button--small`, icon buttons, inline fields |
 | `--control-height` | 40px | Default buttons and fields |
 | `--touch-target` | 44px | Coarse-pointer targets (and mobile reader controls) |
 
 - Controls in one row use the same tier.
+- Icon-only controls are `.button button--ghost button--icon`; close buttons are
+  `CloseIconButton` on the same classes with a `close-icon-button` glyph hook.
+  No icon control owns its own border, radius or shadow.
 - Dense contexts re-scope `--control-height` instead of hardcoding heights.
 - Icon-only controls on touch are 44×44.
 - Disabled controls do not move; pressed controls translate 1px down.
@@ -34,6 +38,12 @@ Radius tokens: `--radius-xs` 4, `--radius-sm` 8, `--radius-md` 12,
 `--radius-lg` 20, `--radius-xl` 28, `--radius-pill` 999.
 Literal radii are only acceptable for circles, 1–2px schematic art, or the
 user-controlled page frame radius.
+
+- `--surface-radius` (8) is the default card surface; `--radius-md` (12) is a
+  card that holds controls; `--dialog-radius` (= `--radius-lg`) is every modal,
+  including the AI, layout-editor and confirm dialogs.
+- `--popover-bg` and `--popover-shadow` are the only floating-panel material;
+  menus and the colour popover sit on `--z-popover`.
 
 Spacing tokens: `--space-1..10` (4–48px). Component tokens:
 `--panel-pad`, `--card-pad`, `--row-gap`, `--grid-gap`, `--page-gutter`,
@@ -48,6 +58,12 @@ Spacing tokens: `--space-1..10` (4–48px). Component tokens:
 ## 3. Typography
 
 - UI: `--font-ui`.
+- One size per heading role: `--heading-panel` 1.6rem, `--heading-dialog`
+  1.35rem, `--heading-card` 1.2rem, `--heading-section` 1rem. A panel header is
+  not 1.65rem on one screen and 1.6rem on another.
+- Uppercase micro-labels (editor stack fields, admin inline fields, crop
+  controls) use `--label-font` 0.72rem and `--label-tracking` 0.06em.
+- Dialog and card notes use `--note-font-sm` 0.8rem; body notes are 0.9rem.
 - Mono: zoom input, elapsed time, page numbers, captcha.
 - Display: `--font-display` / project fonts, only inside the folio page.
 - Every page text node carries a role class (`magazine-text--title`,
@@ -59,6 +75,9 @@ Spacing tokens: `--space-1..10` (4–48px). Component tokens:
 ## 4. Buttons and actions
 
 - Shared material: warm gradient, 1px inset highlight, soft shadow, 4px radius.
+- Selected filter chips are one ink fill everywhere (`.editor-filter-chip` and
+  `.ai-style-pill` share the `.is-active` rule). Multi-select toggles such as the
+  AI adjust scopes use the ink ring through `[aria-pressed='true']` instead.
 - Primary: dark ink material. Ghost: warm translucent. Danger: danger glyph/tone.
   Filled danger buttons use light text (`#fff7f7`) on the red surface; danger
   ghost keeps the red text on a light surface.
@@ -101,7 +120,10 @@ Selection is communicated by the check control, not by framing the photo.
 - `FormGrid`: two columns at ≥640px, one below. Settings pages stay single
   column.
 - Empty states use one structure: eyebrow + title + optional body + actions.
-- Dialogs share one backdrop/panel/focus recipe; no thick inner rings.
+- Dialogs share one backdrop/panel/focus recipe; no thick inner rings. All
+  dialogs use `--dialog-radius` and the `CloseIconButton` control.
+- Badges: `.panel-tag` and `.admin-pill` are one 24px pill surface; variants
+  only change colour.
 
 ## 7. Page shells and layout system
 

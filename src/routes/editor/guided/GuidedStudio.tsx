@@ -1501,7 +1501,7 @@ export function GuidedStudio({
                       </span>
                       <button
                         type="button"
-                        className="guided-icon-button"
+                        className="button button--ghost button--icon guided-icon-button"
                         aria-label={t('Remove cover')}
                         title={t('Remove cover')}
                         onClick={removeCover}
@@ -1626,7 +1626,7 @@ export function GuidedStudio({
                         </span>
                         <button
                           type="button"
-                          className="guided-icon-button"
+                          className="button button--ghost button--icon guided-icon-button"
                           aria-label={t('Move page earlier')}
                           title={t('Move page earlier')}
                           disabled={index === 0}
@@ -1638,7 +1638,7 @@ export function GuidedStudio({
                         </button>
                         <button
                           type="button"
-                          className="guided-icon-button"
+                          className="button button--ghost button--icon guided-icon-button"
                           aria-label={t('Move page later')}
                           title={t('Move page later')}
                           disabled={index === arrangedPages.length - 1}
@@ -1650,7 +1650,7 @@ export function GuidedStudio({
                         </button>
                         <button
                           type="button"
-                          className="guided-icon-button"
+                          className="button button--ghost button--icon guided-icon-button"
                           aria-label={t('Remove from arranged pages')}
                           title={t('Remove from arranged pages')}
                           onClick={() => removeArrangedPage(pageId)}

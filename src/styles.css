@@ -92,11 +92,32 @@
   --radius: var(--radius-lg);
   --surface-radius: var(--radius-sm);
   --control-radius: var(--radius-xs);
+  /* Dialogs are one step larger than a panel in every surface. */
+  --dialog-radius: var(--radius-lg);
+  /* Uppercase micro-label used by editor, admin and crop controls. */
+  --label-font: 0.72rem;
+  --label-tracking: 0.06em;
+  /* Secondary note inside a dialog or a dense card. */
+  --note-font-sm: 0.8rem;
+  /* Heading scale. One size per role, so a panel header is never 1.6rem in
+     one product area and 1.65rem in another. */
+  --heading-panel: 1.6rem;
+  --heading-dialog: 1.35rem;
+  --heading-section: 1rem;
+  --heading-card: 1.2rem;
+  /* Floating surfaces (menus, popovers) share one material and one layer. */
+  --popover-bg: rgba(253, 251, 247, 0.98);
+  --popover-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 16px 34px rgba(17, 17, 17, 0.16);
   /* Three control tiers only: xs = icon/micro controls, sm = dense rows that
      sit next to small buttons, the default = every standalone field. */
   --control-height-xs: 24px;
   --control-height: 40px;
   --control-height-sm: 36px;
+  /* Fourth tier, but only for filter/toggle pills: dense enough to sit in a
+     row of five, large enough to keep 28px of ink. */
+  --control-height-compact: 28px;
   --control-pad-x: 16px;
   --control-pad-x-sm: 12px;
   --control-font: 0.9rem;
@@ -1511,24 +1532,34 @@ a:focus-visible {
 .editor-panel h2 {
   margin: 4px 0 0;
   font-family: var(--font-ui);
-  font-size: 1.65rem;
+  font-size: var(--heading-panel);
   font-weight: 500;
   line-height: 1.08;
 }
 
 
-.panel-tag {
+/* One badge surface for the whole product: a 24px pill with 11.5px UI text.
+   `.admin-pill` used to be a near-copy with its own border and text colour. */
+.panel-tag,
+.admin-pill {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  min-height: 24px;
-  padding: 0 8px;
-  font-size: 0.72rem;
-  line-height: 1;
+  height: var(--control-height-xs);
+  min-height: var(--control-height-xs);
+  padding: 0 var(--space-2);
+  gap: 4px;
   border-radius: var(--radius-pill);
+  border: 1px solid var(--line-2);
   background: rgba(252, 250, 246, 0.96);
-  border: 1px solid rgba(17, 17, 17, 0.14);
-  color: rgba(17, 17, 17, 0.82);
+  color: rgba(17, 17, 17, 0.8);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  line-height: 1;
+  text-transform: none;
+}
+
+.panel-tag {
   max-width: min(100%, 16rem);
   overflow-wrap: anywhere;
 }
@@ -1546,8 +1577,8 @@ a:focus-visible {
 .editor-stack-field__label {
   color: var(--muted);
   font-family: var(--font-ui);
-  font-size: 0.76rem;
-  letter-spacing: 0.06em;
+  font-size: var(--label-font);
+  letter-spacing: var(--label-tracking);
   text-transform: uppercase;
 }
 
@@ -1568,8 +1599,6 @@ a:focus-visible {
   color: rgba(17, 17, 17, 0.78);
   font-family: var(--font-ui);
   font-size: 0.74rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   transition:
     border-color 160ms ease,
     background 160ms ease,
@@ -1581,7 +1610,10 @@ a:focus-visible {
   background: rgba(255, 255, 255, 0.86);
 }
 
-.editor-filter-chip.is-active {
+/* Every selected filter chip is the same ink fill, whether it lives in the
+   account console or in a layout/AI picker. */
+.editor-filter-chip.is-active,
+.ai-style-pill.is-active {
   background: rgba(17, 17, 17, 0.9);
   border-color: rgba(17, 17, 17, 0.9);
   color: #f6f1e8;
@@ -1630,7 +1662,7 @@ a:focus-visible {
   max-height: min(88vh, 920px);
   overflow: auto;
   padding: 18px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--dialog-radius);
   border: var(--overlay-border);
   background: var(--overlay-bg-strong);
   box-shadow: var(--overlay-shadow);
@@ -1657,7 +1689,7 @@ a:focus-visible {
 
 .export-dialog__header h2 {
   margin: 4px 0 0;
-  font-size: 1.32rem;
+  font-size: var(--heading-dialog);
 }
 
 .export-dialog__body {
@@ -2826,7 +2858,7 @@ a:focus-visible {
 .admin-stat-card.template-card {
   gap: 6px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--surface-radius);
 }
 
 .admin-stat-card.template-card strong {
@@ -2879,7 +2911,7 @@ a:focus-visible {
 .admin-overview-card__header strong,
 .admin-detail-card__header h2 {
   font-family: var(--font-ui);
-  font-size: 1.2rem;
+  font-size: var(--heading-card);
   font-weight: 500;
   line-height: 1.04;
 }
@@ -3081,23 +3113,6 @@ a:focus-visible {
   color: var(--muted);
   font-size: 0.84rem;
   line-height: 1.35;
-}
-
-.admin-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  min-height: 24px;
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(17, 17, 17, 0.12);
-  background: rgba(255, 255, 255, 0.96);
-  color: rgba(17, 17, 17, 0.76);
-  font-family: var(--font-ui);
-  font-size: 0.72rem;
-  letter-spacing: 0;
-  line-height: 1;
-  text-transform: none;
 }
 
 .admin-pill--strong {
@@ -3413,8 +3428,8 @@ a:focus-visible {
 .admin-inline-field__label {
   color: rgba(17, 17, 17, 0.72);
   font-family: var(--font-ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
+  font-size: var(--label-font);
+  letter-spacing: var(--label-tracking);
   text-transform: uppercase;
 }
 
@@ -3433,11 +3448,6 @@ a:focus-visible {
 .admin-config-row .admin-inline-field {
   grid-template-columns: minmax(58px, 74px) minmax(0, 1fr);
   gap: 8px;
-}
-
-.admin-config-row .admin-inline-field__label {
-  font-size: 0.68rem;
-  letter-spacing: 0.05em;
 }
 
 .admin-settings-stack .admin-inline-field {
@@ -5058,7 +5068,7 @@ button.asset-frame {
 .page-strip-panel__header h2 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.6rem;
+  font-size: var(--heading-panel);
   font-weight: 500;
   line-height: 1.08;
 }
@@ -7208,8 +7218,8 @@ button.asset-frame {
 .editor-crop-cluster__label {
   color: var(--muted);
   font-family: var(--font-ui);
-  font-size: 0.68rem;
-  letter-spacing: 0.05em;
+  font-size: var(--label-font);
+  letter-spacing: var(--label-tracking);
   text-transform: uppercase;
 }
 
@@ -8275,7 +8285,8 @@ html[lang='zh-CN'] .admin-stat-card strong {
 .confirm-dialog h2 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.6rem;
+  font-size: var(--heading-dialog);
+  font-weight: 600;
   line-height: 1.1;
 }
 
@@ -8424,14 +8435,15 @@ html[lang='zh-CN'] .admin-stat-card strong {
 
 .page-color-popover {
   position: fixed;
-  z-index: 90;
+  z-index: var(--z-popover);
   width: min(188px, calc(100vw - 48px));
   padding: 10px;
   display: grid;
   gap: 10px;
   border-radius: var(--radius-md);
-  background: rgba(252, 250, 246, 0.99);
-  box-shadow: 0 16px 32px rgba(17, 17, 17, 0.16);
+  border: 1px solid var(--line);
+  background: var(--popover-bg);
+  box-shadow: var(--popover-shadow);
 }
 
 .page-color-popover__swatches {
@@ -8907,11 +8919,6 @@ html[lang='zh-CN'] body {
   align-items: start;
 }
 
-.admin-config-row__fields .admin-inline-field__label {
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-}
-
 /* Secondary disclosure inside a panel: Folio details, Image corners, the
    frame tools under Page content. A native <details> cannot trigger the
    site-wide panel collapse, so a sub-section never folds its parent panel. */
@@ -9154,7 +9161,7 @@ html[lang='zh-CN'] body {
 
 .editor-section-heading h3 {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--heading-section);
   font-weight: 600;
 }
 
@@ -9506,7 +9513,7 @@ html[lang='zh-CN'] body {
 .layout-editor-header__copy h2 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.35rem;
+  font-size: var(--heading-dialog);
   font-weight: 600;
   line-height: 1.1;
 }
@@ -9518,52 +9525,14 @@ html[lang='zh-CN'] body {
   flex: 0 0 auto;
 }
 
-.layout-editor-close {
-  display: inline-grid;
-  place-items: center;
-  width: var(--control-height-sm);
-  min-width: var(--control-height-sm);
-  height: var(--control-height-sm);
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(17, 17, 17, 0.14);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(242, 237, 229, 0.82)),
-    rgba(255, 255, 255, 0.94);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 2px 6px rgba(17, 17, 17, 0.08);
-  color: var(--muted);
-  cursor: pointer;
-  transition:
-    color 160ms ease,
-    border-color 160ms ease,
-    background 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.layout-editor-close svg {
-  width: 13px;
-  height: 13px;
+/* Close buttons are ordinary icon buttons: the surface comes from
+   `.button--icon`, this hook only draws the × glyph. */
+.close-icon-button svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.layout-editor-close:hover {
-  color: var(--ink);
-  border-color: rgba(17, 17, 17, 0.26);
-}
-
-.layout-editor-close:active {
-  box-shadow: var(--pressed-card-shadow);
-}
-
-.layout-editor-close:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 
@@ -9937,7 +9906,7 @@ html[lang='zh-CN'] body {
 
 .admin-ai-provider-card__footer .panel-note {
   flex: 1 1 220px;
-  font-size: 0.78rem;
+  font-size: var(--note-font-sm);
 }
 
 @media (max-width: 760px) {
@@ -9996,14 +9965,14 @@ html[lang='zh-CN'] body {
 .ai-dialog__header h2 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.35rem;
+  font-size: var(--heading-dialog);
   font-weight: 600;
   line-height: 1.15;
 }
 
 .ai-dialog__header .panel-note {
   margin-top: 4px;
-  font-size: 0.82rem;
+  font-size: var(--note-font-sm);
 }
 
 .ai-dialog__body {
@@ -10042,7 +10011,7 @@ html[lang='zh-CN'] body {
 .ai-section-heading h3 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1rem;
+  font-size: var(--heading-section);
   font-weight: 600;
 }
 
@@ -10092,7 +10061,7 @@ html[lang='zh-CN'] body {
   position: relative;
   margin: 0;
   aspect-ratio: 1;
-  border-radius: var(--radius-xs);
+  border-radius: var(--surface-radius);
   border: 1px solid rgba(17, 17, 17, 0.12);
   background: rgba(255, 255, 255, 0.6);
   overflow: hidden;
@@ -10262,7 +10231,7 @@ html[lang='zh-CN'] body {
 
 .ai-dialog__footer .panel-note {
   flex: 1 1 260px;
-  font-size: 0.76rem;
+  font-size: var(--note-font-sm);
 }
 
 .ai-dialog__footer-actions {
@@ -10284,7 +10253,7 @@ html[lang='zh-CN'] body {
 .ai-waiting h3 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.2rem;
+  font-size: var(--heading-card);
   font-weight: 600;
 }
 
@@ -10332,7 +10301,7 @@ html[lang='zh-CN'] body {
 .ai-results__intro h3 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.1rem;
+  font-size: var(--heading-section);
   font-weight: 600;
 }
 
@@ -10696,14 +10665,14 @@ html[lang='zh-CN'] body {
 .admin-ai-dialog__header h2 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.3rem;
+  font-size: var(--heading-dialog);
   font-weight: 600;
   line-height: 1.1;
 }
 
 .admin-ai-dialog__header .panel-note {
   margin-top: 4px;
-  font-size: 0.8rem;
+  font-size: var(--note-font-sm);
 }
 
 .admin-ai-dialog__body {
@@ -10777,7 +10746,7 @@ html[lang='zh-CN'] body {
 .admin-section-heading h3 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1rem;
+  font-size: var(--heading-section);
   font-weight: 600;
 }
 
@@ -10901,7 +10870,7 @@ html[lang='zh-CN'] body {
 }
 
 .ai-style-pill {
-  height: 28px;
+  height: var(--control-height-compact);
   padding: 0 10px;
   border-radius: var(--radius-pill);
   border: var(--field-border);
@@ -10914,15 +10883,6 @@ html[lang='zh-CN'] body {
   color: rgba(17, 17, 17, 0.74);
   font-size: 0.74rem;
   cursor: pointer;
-}
-
-.ai-style-pill.is-active {
-  border-color: rgba(17, 17, 17, 0.16);
-  background:
-    linear-gradient(180deg, rgba(236, 231, 223, 0.96), rgba(246, 242, 236, 0.92)),
-    rgba(255, 255, 255, 0.9);
-  box-shadow: var(--pressed-card-shadow);
-  color: var(--ink);
 }
 
 .ai-library-grid {
@@ -11348,7 +11308,7 @@ html[lang='zh-CN'] body {
   max-height: min(860px, calc(100dvh - 32px));
   grid-template-rows: auto auto auto;
   border: var(--overlay-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--dialog-radius);
   background: var(--overlay-bg-strong);
   box-shadow: var(--overlay-shadow);
   backdrop-filter: var(--overlay-blur);
@@ -11617,7 +11577,7 @@ html[lang='zh-CN'] body {
 
 .ai-library-empty .panel-note {
   max-width: 340px;
-  font-size: 0.78rem;
+  font-size: var(--note-font-sm);
 }
 
 .ai-style-grid {
@@ -11651,9 +11611,10 @@ html[lang='zh-CN'] body {
   line-height: 1.45;
 }
 
-/* A ticked scope has to be readable at a glance next to unticked ones, so it
-   borrows the selected style card's ink ring instead of only a shadow. */
-.ai-adjust .ai-style-pill.is-active {
+/* "Start from" is one-of-many, so its active pill uses the shared ink fill.
+   The scope row is many-of-many: a pressed pill reads as a toggle with the
+   selected style card's ink ring instead of the same solid fill. */
+.ai-adjust .ai-style-pill[aria-pressed='true'] {
   border-color: #111111;
   background: rgba(255, 255, 255, 0.95);
   box-shadow: inset 0 0 0 1px #111111;
@@ -11665,7 +11626,7 @@ html[lang='zh-CN'] body {
   gap: 3px;
   align-content: start;
   padding: 9px 10px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--surface-radius);
   border: 1px solid rgba(17, 17, 17, 0.12);
   background: rgba(255, 255, 255, 0.56);
   color: var(--ink);
@@ -12142,7 +12103,7 @@ html[lang='zh-CN'] body {
 .guided-section-heading h2 {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 1.02rem;
+  font-size: var(--heading-section);
   font-weight: 600;
 }
 
@@ -12551,45 +12512,13 @@ html[lang='zh-CN'] body {
   font-size: 0.74rem;
 }
 
-/* Square icon button: a text button with padding turned the × into a
-   rectangle. */
+/* Glyph-only hook for the guided page actions; the button surface is shared. */
 .guided-icon-button svg {
-  width: 14px;
-  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.guided-icon-button {
-  display: grid;
-  place-items: center;
-  width: var(--control-height-sm);
-  min-width: var(--control-height-sm);
-  height: var(--control-height-sm);
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(17, 17, 17, 0.14);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(242, 237, 229, 0.82)),
-    rgba(255, 255, 255, 0.94);
-  color: var(--muted);
-  font-size: 0.95rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.guided-icon-button:hover {
-  border-color: rgba(17, 17, 17, 0.3);
-  color: var(--ink);
-}
-
-.guided-icon-button:disabled {
-  opacity: 0.35;
-  cursor: default;
 }
 
 /* Chapter name shares the swap row: it takes the space the buttons leave. */
@@ -13535,14 +13464,14 @@ html[lang='zh-CN'] body {
 .menu-button__panel {
   position: absolute;
   top: calc(100% + 5px);
-  z-index: 60;
+  z-index: var(--z-popover);
   display: grid;
   min-width: 170px;
   padding: 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
-  background: #ffffff;
-  box-shadow: 0 14px 32px rgba(17, 17, 17, 0.16);
+  background: var(--popover-bg);
+  box-shadow: var(--popover-shadow);
 }
 
 .menu-button__panel--end {
@@ -13799,7 +13728,7 @@ html[lang='zh-CN'] body {
 .works-list__heading h2 {
   margin: 12px 0 0;
   font-family: var(--font-ui);
-  font-size: 1.15rem;
+  font-size: var(--heading-card);
   font-weight: 500;
 }
 
