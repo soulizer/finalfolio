@@ -267,3 +267,30 @@ test('the layout picker filters by photo count', async ({ page }) => {
   await expect(names.filter({ hasText: /^Quintet$/ })).toHaveCount(1);
   await expect(names.filter({ hasText: /^Hexa$/ })).toHaveCount(1);
 });
+
+test('the guided studio keeps the photo library and its step labels on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.removeItem('finalfolio-editor-entry');
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor/new');
+
+  const studio = page.locator('.guided-screen');
+  await expect(studio.getByRole('tab', { name: /Photos & layout/ })).toBeVisible();
+  await expect(studio.getByRole('tab', { name: /Copy/ })).toBeVisible();
+
+  // The library used to collapse to zero height on one column, which pushed the
+  // recommendations over the arranged pages and left nothing to pick photos in.
+  const pool = studio.locator('.guided-pool');
+  await expect(pool).toBeVisible();
+  const poolBox = await pool.boundingBox();
+  expect(poolBox?.height ?? 0).toBeGreaterThan(200);
+
+  const recommendBox = await studio.locator('.guided-recommend').boundingBox();
+  expect(recommendBox?.y ?? 0).toBeGreaterThanOrEqual((poolBox?.y ?? 0) + (poolBox?.height ?? 0) - 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

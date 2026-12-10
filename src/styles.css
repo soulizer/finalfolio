@@ -12047,7 +12047,10 @@ html[lang='zh-CN'] body {
 
 .segmented-control--steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Two steps since photos and layout merged: a fixed three-column track left
+     an empty third cell and squeezed both tabs. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 0;
 }
@@ -13045,6 +13048,9 @@ html[lang='zh-CN'] body {
   }
 
   .guided-screen__body {
+    /* Flow, not a fixed grid row: a definite body height let every `auto`
+       track shrink, which collapsed the photo panel to zero. */
+    display: block;
     overflow-y: auto;
   }
 
@@ -13054,7 +13060,17 @@ html[lang='zh-CN'] body {
     height: auto;
   }
 
+  /* One column: every section sizes to its content. Leaving the 1fr row meant
+     the photo panel collapsed to 0px while the recommendations spilled over
+     the arranged pages below. */
+  .guided-layout__main {
+    grid-template-rows: auto auto;
+  }
+
+  /* The flex child sizes from `height`, not from a 0 flex-basis: in a
+     content-sized column `flex: 1 1 0` collapsed the whole photo list. */
   .guided-pool {
+    flex: 0 0 auto;
     height: 320px;
   }
 
@@ -13087,10 +13103,6 @@ html[lang='zh-CN'] body {
     min-width: 0;
     padding: 0 8px;
     font-size: 0.74rem;
-  }
-
-  .guided-step__label {
-    display: none;
   }
 
   .guided-text-list {

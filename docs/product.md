@@ -186,6 +186,9 @@ library and the layout result share one screen. Two steps:
   fields. Editing one field never invalidates the others.
 - Both the library and the recommendation panel filter by orientation
   (all / landscape / portrait / square).
+- On a phone the studio is one flowing column: step tabs keep their labels, the
+  photo library gets a fixed 320 px window, and the recommendations and arranged
+  pages stack below it in reading order.
 - Recommendations share one card: single layouts show one schematic, multi-page
   combinations keep the same card height and add one schematic per page, with
   the card widening instead. Nothing is boxed differently by page count.
