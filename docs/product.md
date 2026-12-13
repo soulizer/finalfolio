@@ -182,8 +182,9 @@ library and the layout result share one screen. Two steps:
   `/api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing. Copy is text-only: each photo is
   described by the AI **when it is selected**, the description is stored in
-  IndexedDB keyed by the asset, and the copy request carries only those
-  descriptions/tags plus the page geometry. No pixels are sent at the copy
+  IndexedDB keyed by the asset and copied onto the asset record (so it is saved
+  with the folio and survives reloads/devices), and the copy request carries
+  only those descriptions/tags plus the page geometry. No pixels are sent at the copy
   stage, so a 12-page write is a single fast text call. If a photo reached the
   copy step before its description finished, the panel says
   `Describing photos n/m…` and waits for it; the button is **Cancel**-able and

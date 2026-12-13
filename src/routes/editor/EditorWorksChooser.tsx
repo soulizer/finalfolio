@@ -226,7 +226,7 @@ export function EditorWorksChooser() {
             <button type="button" className="button button--ghost" onClick={() => void startNew('classic')}>
               {t('New blank folio')}
             </button>
-            <p>{t('Open the full editor with one empty cover page.')}</p>
+            <p>{t('Open the full editor with one empty page.')}</p>
           </div>
         </section>
 

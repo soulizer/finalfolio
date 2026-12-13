@@ -2379,7 +2379,7 @@ const zh: Record<string, string> = {
   'Start a new folio': '新建作品',
   'Upload, arrange and write with the guided studio.': '上传、编排、写作，用引导工作室一气呵成。',
   'New blank folio': '新建空白作品',
-  'Open the full editor with one empty cover page.': '打开完整编辑器，从一张空白封面开始。',
+  'Open the full editor with one empty page.': '打开完整编辑器，从一张空白页面开始。',
   'Continue draft': '继续草稿',
   'Discard': '丢弃',
   'Saved works': '已保存作品',

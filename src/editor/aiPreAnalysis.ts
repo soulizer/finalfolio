@@ -26,6 +26,21 @@ let running = false;
 let suspended = false;
 let startedAt = 0;
 
+export type AiProfileListener = (asset: Asset, profile: AiPhotoProfile) => void;
+const profileListeners = new Set<AiProfileListener>();
+
+/**
+ * Lets the editor copy a finished profile onto the asset record, so the
+ * description is saved with the folio and survives a reload or another device
+ * instead of living only in IndexedDB.
+ */
+export function subscribeAiProfiles(listener: AiProfileListener) {
+  profileListeners.add(listener);
+  return () => {
+    profileListeners.delete(listener);
+  };
+}
+
 function fastModeEnabled() {
   try {
     return window.localStorage.getItem('finalfolio-ai-fast-mode') !== '0';
@@ -86,10 +101,12 @@ async function buildProfileInput(asset: Asset) {
     image = await loadImageElement(source);
   }
   const thumbnail = createThumbnail(image);
-  return { key, name: asset.name, ...thumbnail };
+  return { key, asset, name: asset.name, ...thumbnail };
 }
 
-async function analyseBatch(batch: Array<{ key: string; name: string; width: number; height: number; thumbnail: string }>) {
+async function analyseBatch(
+  batch: Array<{ key: string; asset: Asset; name: string; width: number; height: number; thumbnail: string }>,
+) {
   const result = await analyzeAiPhotos(
     batch.map((item) => ({
       name: item.name,
@@ -113,6 +130,13 @@ async function analyseBatch(batch: Array<{ key: string; name: string; width: num
       analyzedAt: new Date().toISOString(),
     };
     writeCachedProfile(target.key, nextProfile);
+    profileListeners.forEach((listener) => {
+      try {
+        listener(target.asset, nextProfile);
+      } catch {
+        // A listener must never break the queue.
+      }
+    });
   });
 }
 

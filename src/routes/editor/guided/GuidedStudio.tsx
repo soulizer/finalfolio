@@ -807,6 +807,7 @@ export function GuidedStudio({
       }
     } finally {
       copyAbortRef.current = null;
+      setAnalysisProgress(null);
       setCopyBusy(false);
     }
   }

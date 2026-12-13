@@ -35,6 +35,7 @@ import {
   PROJECT_PAGE_LIMIT,
 } from '../editor/limits';
 import { applyAiPlanToProject, type AiPlan, type AiPlanBundle } from '../editor/aiPlans';
+import { subscribeAiProfiles } from '../editor/aiPreAnalysis';
 import { customTemplatesEqual, type CustomLayoutRecord } from '../editor/customLayouts';
 import { buildExportAdvisories } from '../editor/export';
 import { hasStoredDraftProject, readDraftProject } from '../editor/storage';
@@ -412,6 +413,34 @@ export function EditorPage() {
   useEffect(() => {
     resetHistory();
   }, [projectId, resetHistory]);
+
+  // A finished photo profile is written to the asset record as well as the
+  // local cache, so the description travels with the saved folio.
+  useEffect(
+    () =>
+      subscribeAiProfiles((asset, profile) => {
+        setProject((current) => {
+          let changed = false;
+          const assets = current.assets.map((entry) => {
+            if (entry.id !== asset.id || entry.analysis?.description === profile.description) {
+              return entry;
+            }
+            changed = true;
+            return {
+              ...entry,
+              analysis: {
+                description: profile.description,
+                tags: profile.tags,
+                source: 'ai-analysis',
+                ...(profile.analyzedAt ? { analyzedAt: profile.analyzedAt } : {}),
+              },
+            };
+          });
+          return changed ? { ...current, assets } : current;
+        });
+      }),
+    [setProject],
+  );
 
   useEffect(() => {
     if (!authReady || !session?.needsTermsAcceptance) {
