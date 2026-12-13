@@ -26,8 +26,12 @@ const TEMPLATE_PREFERENCE: Record<number, TemplateId[]> = {
   6: ['hexa'],
 };
 
-/** Cover openers by photo count; a cover is usually one photo, two at most. */
-const COVER_PREFERENCE: Record<number, TemplateId> = {
+/**
+ * Opening layouts by photo count. There is no separate cover step: the first
+ * arranged page is the cover, so a fresh sequence simply starts with a layout
+ * that reads as an opener (a full cover for one photo, a panorama for two).
+ */
+const OPENING_PREFERENCE: Record<number, TemplateId> = {
   1: 'cover',
   2: 'panorama',
 };
@@ -48,7 +52,6 @@ export type GuidedGroup = {
 };
 
 export type GuidedPlan = {
-  cover: GuidedPageSpec | null;
   pages: GuidedPageSpec[];
 };
 
@@ -77,8 +80,8 @@ export function bestTemplateFor(photoCount: number): TemplateId | null {
   return recommendTemplates(photoCount)[0] ?? null;
 }
 
-export function coverTemplateFor(photoCount: number): TemplateId | null {
-  return COVER_PREFERENCE[photoCount] ?? null;
+export function openingTemplateFor(photoCount: number): TemplateId | null {
+  return OPENING_PREFERENCE[photoCount] ?? null;
 }
 
 /** Evenly split `total` photos across `pages`, bigger pages first. */
@@ -173,17 +176,15 @@ export function countGroupPhotos(groups: GuidedGroup[]): number {
 }
 
 /**
- * Turns the guided plan into real pages, in reading order: cover, then each
- * matched group. Each template's slots are filled left to right with the chosen
- * photos; missing slots stay empty so the editor can flag them.
+ * Turns the guided plan into real pages, in reading order. The first page is
+ * the cover by position; each template's slots are filled left to right with
+ * the chosen photos, and missing slots stay empty so the editor can flag them.
  */
 export function buildGuidedPages(
   plan: GuidedPlan,
   { createPageId, theme }: { createPageId: () => string; theme: PageThemeId },
 ): PageData[] {
-  const specs = [plan.cover, ...plan.pages].filter((spec): spec is GuidedPageSpec => Boolean(spec));
-
-  return specs.map((spec) => {
+  return plan.pages.map((spec) => {
     const slots = getPageSlotOrder({ template: spec.template, customTemplate: null });
     const slotMap = Object.fromEntries(slots.map((slot, index) => [slot, spec.assetIds[index] ?? null]));
     return createPageDraft(spec.template, createPageId(), {

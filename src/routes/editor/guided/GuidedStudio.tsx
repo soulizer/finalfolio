@@ -17,8 +17,8 @@ import {
 } from '../../../editor/api';
 import { getAssetSource, getAssetThumbFallback } from '../../../editor/assetResources';
 import { getPageSlotOrder, getTemplateLabel, remapPageToTemplate } from '../../../editor/demoData';
-import { assetCacheKey, readCachedProfile, readCachedThumbnail } from '../../../editor/aiCache';
-import { createThumbnail, loadImageElement } from '../../../editor/thumbnails';
+import { assetCacheKey, readCachedProfile } from '../../../editor/aiCache';
+import { enqueueAiPreAnalysis, ensureAiProfiles } from '../../../editor/aiPreAnalysis';
 import {
   PAGE_BODY_LIMIT,
   PAGE_CAPTION_LIMIT,
@@ -37,8 +37,8 @@ import {
   GUIDED_STEPS,
   buildGuidedPages,
   chunkAssets,
-  coverTemplateFor,
   copyFieldsForTemplate,
+  openingTemplateFor,
   mergeGuidedCopyPages,
   recommendTemplates,
   suggestCombinations,
@@ -218,18 +218,15 @@ export function GuidedStudio({
   onUseTemplates,
 }: GuidedStudioProps) {
   const t = useT();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [fileDropActive, setFileDropActive] = useState(false);
   const photoDialogRef = useRef<HTMLDivElement | null>(null);
 
   const [step, setStep] = useState<GuidedStep>('photos');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [coverIds, setCoverIds] = useState<string[]>([]);
-  const [coverTemplateOverride, setCoverTemplateOverride] = useState<TemplateId | null>(null);
   const [arrangedPages, setArrangedPages] = useState<GuidedPageSpec[]>([]);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingPhotosId, setEditingPhotosId] = useState<string | null>(null);
   const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null);
   const [photoDraft, setPhotoDraft] = useState<string[]>([]);
   const [photoOrientationFilter, setPhotoOrientationFilter] = useState<'all' | 'landscape' | 'portrait' | 'square'>('all');
   const [copyPages, setCopyPages] = useState<PageData[] | null>(null);
@@ -243,6 +240,7 @@ export function GuidedStudio({
   const [copyTargetCount, setCopyTargetCount] = useState(0);
   const copyAbortRef = useRef<AbortController | null>(null);
   const [copyElapsed, setCopyElapsed] = useState(0);
+  const [analysisProgress, setAnalysisProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [importingIds, setImportingIds] = useState<Set<string>>(new Set());
@@ -278,6 +276,22 @@ export function GuidedStudio({
 
   const mergedAssets = useMemo(() => Array.from(assetsById.values()), [assetsById]);
 
+  // Analysis belongs to the photo, not to the copy step: as soon as a photo is
+  // selected (or placed) it goes into the background queue, and the profile is
+  // stored in IndexedDB keyed by the asset. The copy step then sends words.
+  useEffect(() => {
+    const staged = selectedIds
+      .map((id) => assetsById.get(id))
+      .filter((asset): asset is Asset => Boolean(asset));
+    const placed = arrangedPages
+      .flatMap((page) => page.assetIds)
+      .map((id) => assetsById.get(id))
+      .filter((asset): asset is Asset => Boolean(asset));
+    if (staged.length || placed.length) {
+      enqueueAiPreAnalysis([...staged, ...placed]);
+    }
+  }, [selectedIds, arrangedPages, assetsById]);
+
   const poolItems = useMemo(
     () => [
       ...mergedAssets.map((asset) => ({ key: `asset:${asset.id}`, asset, photo: null as UnalbumPhoto | null })),
@@ -298,10 +312,10 @@ export function GuidedStudio({
   );
 
   const usedIds = useMemo(() => {
-    const used = new Set<string>(coverIds);
+    const used = new Set<string>();
     arrangedPages.forEach((page) => page.assetIds.forEach((id) => used.add(id)));
     return used;
-  }, [arrangedPages, coverIds]);
+  }, [arrangedPages]);
 
   // Selected photos are staged for the next layout. Used photos stay in the
   // library with a veil and can be selected again, so reuse is intentional.
@@ -314,24 +328,23 @@ export function GuidedStudio({
     () => selectedIds.map((id) => photoOrientation(assetsById.get(id))),
     [assetsById, selectedIds],
   );
-  const recommendations = useMemo(
-    () => rankTemplatesForPhotos(recommendTemplates(pickedCount), pickedOrientations),
-    [pickedCount, pickedOrientations],
-  );
+  const recommendations = useMemo(() => {
+    const ranked = rankTemplatesForPhotos(recommendTemplates(pickedCount), pickedOrientations);
+    if (!pickedCount || arrangedPages.length) {
+      return ranked;
+    }
+    // The first page is the cover, so a new sequence starts with the opening
+    // layout for that photo count (a full cover for one, a panorama for two).
+    const opening = openingTemplateFor(pickedCount);
+    return opening ? [opening, ...ranked.filter((template) => template !== opening)] : ranked;
+  }, [pickedCount, pickedOrientations, arrangedPages.length]);
   const combinations = useMemo(() => (pickedCount > 4 ? suggestCombinations(pickedCount) : []), [pickedCount]);
 
-  const plan = useMemo(
-    () => ({
-      cover:
-        coverIds.length > 0
-          ? { template: coverTemplateOverride ?? coverTemplateFor(coverIds.length) ?? 'cover', assetIds: coverIds }
-          : null,
-      pages: arrangedPages,
-    }),
-    [arrangedPages, coverIds],
-  );
+  // There is no separate cover: the first arranged page is the cover, exactly
+  // as it will appear in the exported folio.
+  const plan = useMemo(() => ({ pages: arrangedPages }), [arrangedPages]);
 
-  const pageCount = (coverIds.length ? 1 : 0) + arrangedPages.length;
+  const pageCount = arrangedPages.length;
   const usedCount = usedIds.size;
   const pendingImports = importingIds.size;
 
@@ -415,7 +428,7 @@ export function GuidedStudio({
       }
       setError(null);
       // Deselecting a photo removes it from the staging set only. It must not
-      // silently delete the photo from the cover or an arranged page.
+      // silently delete the photo from an arranged page.
       setSelectedIds((current) =>
         current.includes(item.asset.id)
           ? current.filter((id) => id !== item.asset.id)
@@ -492,32 +505,6 @@ export function GuidedStudio({
     }
   }, [busy, onImportUrls, rememberAssets, t, urlValue]);
 
-  function toggleCover(assetId: string) {
-    const adding = !coverIds.includes(assetId);
-    setCoverIds((current) => {
-      const next = current.includes(assetId)
-        ? current.filter((id) => id !== assetId)
-        : current.length >= 2
-          ? [current[0], assetId]
-          : [...current, assetId];
-      if (coverTemplateOverride && templateSlotCount(coverTemplateOverride) !== next.length) {
-        setCoverTemplateOverride(null);
-      }
-      return next;
-    });
-    if (adding) {
-      // The cover is a placement; take it out of the staging selection so the
-      // same photo is not accidentally added to a page as well.
-      setSelectedIds((current) => current.filter((id) => id !== assetId));
-    }
-  }
-
-  function setCoverTemplate(template: TemplateId) {
-    setCoverTemplateOverride(template);
-  }
-
-  const coverTemplate = coverTemplateOverride ?? coverTemplateFor(coverIds.length) ?? 'cover';
-
   function matchTemplate(template: TemplateId) {
     const size = templateSlotCount(template);
     const photos = selectedIds.slice(0, size);
@@ -589,23 +576,38 @@ export function GuidedStudio({
   }
 
   /** Drop reorders the shelf: the dragged page lands before/after the target. */
-  function dropArrangedPage(draggedId: string, targetId: string, after: boolean) {
-    if (draggedId === targetId) {
+  /**
+   * Drag reordering is a live sort, not a line between cards: as the pointer
+   * crosses another card's midpoint the pages reorder immediately, so the gap
+   * that opens *is* the drop position. Releasing keeps that order.
+   */
+  function handlePageDragOver(event: React.DragEvent<HTMLElement>, pageId: string) {
+    // The data transfer is the source of truth: a synthetic or very fast drag
+    // can deliver `dragover` before React commits the `dragstart` state.
+    const sourceId = draggedPageId || event.dataTransfer.getData('text/plain');
+    if (!sourceId || sourceId === pageId) {
       return;
     }
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const after = event.clientY > rect.top + rect.height / 2;
     setArrangedPages((current) => {
-      const dragged = current.find((page) => page.id === draggedId);
-      if (!dragged) {
+      const from = current.findIndex((page) => page.id === sourceId);
+      const target = current.findIndex((page) => page.id === pageId);
+      if (from < 0 || target < 0) {
         return current;
       }
-      const rest = current.filter((page) => page.id !== draggedId);
-      const targetIndex = rest.findIndex((page) => page.id === targetId);
-      if (targetIndex < 0) {
+      let insert = after ? target + 1 : target;
+      if (from < insert) {
+        insert -= 1;
+      }
+      if (insert === from) {
         return current;
       }
-      rest.splice(targetIndex + (after ? 1 : 0), 0, dragged);
-      const changed = rest.some((page, index) => page.id !== current[index]?.id);
-      return changed ? rest : current;
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      next.splice(insert, 0, moved);
+      return next;
     });
   }
 
@@ -632,12 +634,6 @@ export function GuidedStudio({
   }
 
   function applyTemplateToPage(pageId: string, template: TemplateId) {
-    if (pageId === 'cover') {
-      // The cover keeps its photos; only the opener layout changes.
-      setCoverTemplate(template);
-      setEditingTemplateId(null);
-      return;
-    }
     setArrangedPages((current) =>
       current.map((page) => (page.id === pageId ? { ...page, template } : page)),
     );
@@ -657,20 +653,13 @@ export function GuidedStudio({
   }
 
   function applyPhotosToPage(pageId: string) {
-    const slotCount =
-      pageId === 'cover'
-        ? coverIds.length
-        : templateSlotCount(arrangedPages.find((page) => page.id === pageId)?.template ?? 'cover');
+    const slotCount = templateSlotCount(arrangedPages.find((page) => page.id === pageId)?.template ?? 'cover');
     if (!photoDraft.length || photoDraft.length !== slotCount) {
       return;
     }
-    if (pageId === 'cover') {
-      setCoverIds(photoDraft);
-    } else {
-      setArrangedPages((current) =>
-        current.map((page) => (page.id === pageId ? { ...page, assetIds: photoDraft } : page)),
-      );
-    }
+    setArrangedPages((current) =>
+      current.map((page) => (page.id === pageId ? { ...page, assetIds: photoDraft } : page)),
+    );
     setEditingPhotosId(null);
     setPhotoDraft([]);
   }
@@ -685,43 +674,16 @@ export function GuidedStudio({
   }
 
   /**
-   * Gives the copy model something real to look at: the cached AI profile from
-   * background pre-analysis, the imported tags, or the photo itself. Sending
-   * only an empty label is what produced copy about the layout.
+   * The copy model receives words, never pixels: the description written when
+   * the photo was selected (aiPreAnalysis, stored in IndexedDB keyed by the
+   * asset) plus the tags that came with an UnAlbum import. That is why the copy
+   * step is fast and why one analysis per photo is enough.
    */
-  async function buildPhotoContext(asset: Asset, allowImage: boolean) {
-    const key = assetCacheKey(asset);
-    const profile = await readCachedProfile(key);
+  async function buildPhotoContext(asset: Asset) {
+    const profile = await readCachedProfile(assetCacheKey(asset));
     const description = (asset.analysis?.description ?? '').trim() || profile?.description?.trim() || '';
     const tags = asset.analysis?.tags?.length ? asset.analysis.tags : (profile?.tags ?? []);
-    // A written profile is already grounded in the pixels. Sending the image
-    // again makes the copy request a vision request and multiplies its latency;
-    // only fall back to pixels when there is no description at all.
-    let dataUrl = '';
-
-    if (!description && allowImage) {
-      const cachedThumbnail = await readCachedThumbnail(key);
-      dataUrl = cachedThumbnail?.thumbnail ?? '';
-      if (!dataUrl) {
-        try {
-          const source = getAssetSource(asset, 'thumb') || getAssetSource(asset, 'preview') || asset.src;
-          if (source) {
-            const image = await loadImageElement(source, /^https?:\/\//i.test(source));
-            dataUrl = createThumbnail(image).thumbnail;
-          }
-        } catch {
-          // A tainted canvas or a slow image only costs the visual fallback.
-          dataUrl = '';
-        }
-      }
-    }
-
-    return {
-      name: asset.name,
-      description,
-      tags,
-      ...(dataUrl ? { dataUrl } : {}),
-    };
+    return { name: asset.name, description, tags };
   }
 
   /** Filled frames of a page in the template's canonical slot order. */
@@ -732,31 +694,19 @@ export function GuidedStudio({
   }
 
   async function buildCopyRequest(target: PageData[]): Promise<PageCopyRequestPage[]> {
-    // At most one lead photo per page, and at most six images overall. Copy
-    // grounded in analysis profiles is sent as text and answers much faster.
-    const leadImagePages = new Set<string>();
-    let imageBudget = 6;
-    for (const page of target) {
-      const lead = pagePhotoSlots(page)[0];
-      if (lead && imageBudget > 0) {
-        leadImagePages.add(page.id);
-        imageBudget -= 1;
-      }
-    }
-
     return Promise.all(
       target.map(async (page) => {
         const fields = copyFieldsForTemplate(page.template);
         const placed = pagePhotoSlots(page);
         const photos = (
           await Promise.all(
-            placed.map(async ({ slot, id }, index) => {
+            placed.map(async ({ slot, id }) => {
               const asset = assetsById.get(id);
               if (!asset) {
                 return null;
               }
-              const context = await buildPhotoContext(asset, index === 0 && leadImagePages.has(page.id));
-              return context ? { ...context, slot } : null;
+              const context = await buildPhotoContext(asset);
+              return { ...context, slot };
             }),
           )
         ).filter((photo): photo is NonNullable<typeof photo> => Boolean(photo));
@@ -793,6 +743,39 @@ export function GuidedStudio({
     const controller = new AbortController();
     copyAbortRef.current = controller;
     try {
+      // One analysis per photo, done when it was selected; this waits for any
+      // photo the background queue has not reached yet. The copy request that
+      // follows contains no image data at all.
+      const photoAssets = new Map<string, Asset>();
+      target.forEach((page) =>
+        Object.values(page.slots).forEach((id) => {
+          if (typeof id !== 'string') {
+            return;
+          }
+          const asset = assetsById.get(id);
+          if (asset) {
+            photoAssets.set(asset.id, asset);
+          }
+        }),
+      );
+      let undescribed = 0;
+      if (photoAssets.size) {
+        setAnalysisProgress({ done: 0, total: photoAssets.size });
+        const analysis = await ensureAiProfiles(Array.from(photoAssets.values()), {
+          signal: controller.signal,
+          onProgress: (done, total) => setAnalysisProgress({ done, total }),
+        });
+        undescribed = Math.max(0, analysis.total - analysis.ready);
+      }
+      setAnalysisProgress(null);
+      if (undescribed) {
+        setNotice(
+          t('%s photos have no description yet; copy will stay more general.').replace(
+            '%s',
+            String(undescribed),
+          ),
+        );
+      }
       // Placeholder copy describes the editing workflow, not the folio.
       const briefParts = [
         projectTitle.trim() === t('Untitled Project') ? '' : projectTitle.trim(),
@@ -861,11 +844,6 @@ export function GuidedStudio({
   function startEditTemplate(targetId: string) {
     setEditingPhotosId(null);
     setEditingTemplateId((current) => (current === targetId ? null : targetId));
-  }
-
-  function removeCover() {
-    setCoverIds([]);
-    setCoverTemplateOverride(null);
   }
 
   /** Large-tile picker: the photo wall's selection was too small to read here. */
@@ -968,10 +946,7 @@ export function GuidedStudio({
   }
 
   function renderPhotoPicker(targetId: string, slotCount: number) {
-    const template =
-      targetId === 'cover'
-        ? coverTemplate
-        : arrangedPages.find((page) => page.id === targetId)?.template ?? 'cover';
+    const template = arrangedPages.find((page) => page.id === targetId)?.template ?? 'cover';
     return renderPhotoDialog({
       title: t(getTemplateLabel(template)),
       draft: photoDraft,
@@ -1153,8 +1128,6 @@ export function GuidedStudio({
   function resetStudio() {
     setStep('photos');
     setSelectedIds([]);
-    setCoverIds([]);
-    setCoverTemplateOverride(null);
     setArrangedPages([]);
     setEditingTemplateId(null);
     setEditingPhotosId(null);
@@ -1231,27 +1204,48 @@ export function GuidedStudio({
                   <div>
                     <h2>{t('Photos')}</h2>
                     <p className="panel-note">
-                      {t('Pick photos here and the layouts update as you go. Click again to clear a selection, Shift to select a range. Used photos stay selectable — the veil only marks them as placed.')}
+                      {t('Pick photos and the layouts update as you go. Click again to clear, Shift to select a range. Used photos stay selectable.')}
                     </p>
-                    {renderOrientationFilter()}
                   </div>
-                  <div className="guided-pool__actions">
-                    <span className="panel-tag">{countLabel(selectedIds.length, '1 selected', '%s selected')}</span>
-                    <button
-                      type="button"
-                      className="button button--ghost button--micro"
-                      onClick={() => fileInputRef.current?.click()}
+                </div>
+
+                {/* The two ways to add photos are the first controls on the
+                    screen, not a pair of micro buttons in the heading. */}
+                <div className="guided-import">
+                  <label className="button button--primary guided-import__button">
+                    {busy ? t('Uploading…') : t('Upload photos')}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                      multiple
+                      className="sr-only"
                       disabled={busy}
-                    >
-                      {busy ? t('Uploading…') : t('Upload')}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost button--micro"
-                      onClick={() => setUrlOpen((current) => !current)}
-                    >
-                      {t('Import from URL')}
-                    </button>
+                      aria-label={t('Upload photos')}
+                      onChange={(event) => {
+                        const input = event.currentTarget;
+                        const files = Array.from(input.files ?? []);
+                        input.value = '';
+                        void handleUpload(files);
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="button button--ghost guided-import__button"
+                    aria-expanded={urlOpen}
+                    onClick={() => setUrlOpen((current) => !current)}
+                  >
+                    {t('Import from URL')}
+                  </button>
+                  <span className="guided-import__hint">
+                    {t('JPEG, PNG, WebP or AVIF. You can also drop files onto the photo grid.')}
+                  </span>
+                </div>
+
+                <div className="guided-toolbar">
+                  {renderOrientationFilter()}
+                  <div className="guided-toolbar__end">
+                    <span className="panel-tag">{countLabel(selectedIds.length, '1 selected', '%s selected')}</span>
                     <button
                       type="button"
                       className="button button--ghost button--micro"
@@ -1262,21 +1256,6 @@ export function GuidedStudio({
                     </button>
                   </div>
                 </div>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                  multiple
-                  hidden
-                  aria-label={t('Upload photo')}
-                  onChange={(event) => {
-                    const input = event.currentTarget;
-                    const files = Array.from(input.files ?? []);
-                    input.value = '';
-                    void handleUpload(files);
-                  }}
-                />
 
                 {urlOpen ? (
                   <div className="guided-url-row">
@@ -1296,17 +1275,33 @@ export function GuidedStudio({
                   </div>
                 ) : null}
 
-                <p className="panel-note guided-cover-hint">
-                  {coverIds.length
-                    ? t('Cover set: %s').replace('%s', coverIds.map((id) => assetsById.get(id)?.name ?? '').join(' · '))
-                    : t('Use “Set as cover” on one selected photo; if you skip it, the first photo opens the folio.')}
-                </p>
-
                 <div
-                  className="guided-pool"
+                  className={`guided-pool${fileDropActive ? ' is-file-drop' : ''}`}
                   role="listbox"
                   aria-multiselectable="true"
                   aria-label={t('Photos to place')}
+                  onDragOver={(event) => {
+                    if (!Array.from(event.dataTransfer.types).includes('Files')) {
+                      return;
+                    }
+                    event.preventDefault();
+                    setFileDropActive(true);
+                  }}
+                  onDragLeave={(event) => {
+                    if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      return;
+                    }
+                    setFileDropActive(false);
+                  }}
+                  onDrop={(event) => {
+                    const files = Array.from(event.dataTransfer.files ?? []);
+                    setFileDropActive(false);
+                    if (!files.length) {
+                      return;
+                    }
+                    event.preventDefault();
+                    void handleUpload(files);
+                  }}
                   onKeyDown={(event) => {
                     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
                       event.preventDefault();
@@ -1344,7 +1339,6 @@ export function GuidedStudio({
                         const selected = item.photo
                           ? remoteSelected.has(item.photo.id) || selectedSet.has(item.asset.id)
                           : selectedSet.has(item.asset.id);
-                        const isCover = coverIds.includes(item.asset.id);
                         return (
                           <div key={item.key} className="guided-photo-cell" data-marquee-id={item.photo ? '' : `asset:${item.asset.id}`}>
                             <PhotoTile
@@ -1354,19 +1348,6 @@ export function GuidedStudio({
                               disabled={importing}
                               onToggle={() => togglePoolItem(item)}
                             />
-                            {item.photo ? null : selected || isCover ? (
-                              <button
-                                type="button"
-                                className={`guided-cover-toggle${isCover ? ' is-on' : ''}`}
-                                aria-pressed={isCover}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  toggleCover(item.asset.id);
-                                }}
-                              >
-                                {isCover ? t('Cover') : t('Set as cover')}
-                              </button>
-                            ) : null}
                             {importing ? (
                               <span className="ai-library-item__importing" role="status">
                                 <span className="ai-library-item__spinner" aria-hidden="true" />
@@ -1388,6 +1369,12 @@ export function GuidedStudio({
                       <p className="panel-note">{t('Upload from this device, import a URL, or connect UnAlbum to start.')}</p>
                     </div>
                   )}
+
+                  {fileDropActive ? (
+                    <div className="guided-dropzone" aria-hidden="true">
+                      <strong>{t('Drop photos to upload')}</strong>
+                    </div>
+                  ) : null}
 
                   {/* Inside the scroller: the action belongs to the list it
                       extends, so it scrolls with the photos instead of
@@ -1412,9 +1399,11 @@ export function GuidedStudio({
                     <p className="panel-note">
                       {pickedCount
                         ? t('Containers that hold %s').replace('%s', countLabel(pickedCount, '1 photo', '%s photos'))
-                        : unplacedIds.length
-                          ? t('Select photos above to see the layouts that fit them.')
-                          : t('All photos are placed. Click a used photo to reuse it.')}
+                        : !assetsById.size
+                          ? t('Upload photos and the layouts that fit them appear here.')
+                          : unplacedIds.length
+                            ? t('Select photos above to see the layouts that fit them.')
+                            : t('All photos are placed. Click a used photo to reuse it.')}
                     </p>
                   </div>
                   <div className="guided-inline-actions">
@@ -1491,93 +1480,17 @@ export function GuidedStudio({
               </div>
 
               <div className="guided-results__list">
-                {coverIds.length ? (
-                  <article className="guided-result-card is-cover">
-                    <header className="guided-result-card__head">
-                      <span className="guided-result-card__index">01</span>
-                      <strong>{t('Cover')}</strong>
-                      <span className="guided-result-card__meta">
-                        {countLabel(coverIds.length, '1 photo', '%s photos')}
-                      </span>
-                      <button
-                        type="button"
-                        className="button button--ghost button--icon guided-icon-button"
-                        aria-label={t('Remove cover')}
-                        title={t('Remove cover')}
-                        onClick={removeCover}
-                      >
-                        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-                        </svg>
-                      </button>
-                    </header>
-                    <div className="guided-result-card__media">
-                      <span className="guided-result-card__layout">
-                        <LayoutThumbnail templateId={coverTemplate} />
-                      </span>
-                      <span className="guided-result-card__photos">
-                        {coverIds.map((id) => (
-                          <ResultPhoto key={id} asset={assetsById.get(id)} />
-                        ))}
-                      </span>
-                    </div>
-                    <div className="guided-result-card__actions">
-                      <button
-                        type="button"
-                        aria-pressed={editingPhotosId === 'cover'}
-                        className={`button button--ghost button--micro${editingPhotosId === 'cover' ? ' is-active' : ''}`}
-                        onClick={() => startEditPhotos('cover', coverIds)}
-                      >
-                        {t('Swap photos')}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={editingTemplateId === 'cover'}
-                        className={`button button--ghost button--micro${editingTemplateId === 'cover' ? ' is-active' : ''}`}
-                        onClick={() => startEditTemplate('cover')}
-                      >
-                        {t('Swap template')}
-                      </button>
-                    </div>
-                    {editingPhotosId === 'cover' ? renderPhotoPicker('cover', coverIds.length) : null}
-                    {editingTemplateId === 'cover' ? renderTemplatePicker('cover', coverIds.length, coverTemplate) : null}
-                  </article>
-                ) : null}
-
                 {arrangedPages.map((page, index) => {
                   const pageId = page.id ?? `page-${index}`;
-                  const dropState =
-                    dropTarget?.id === pageId
-                      ? dropTarget.after
-                        ? ' is-drop-after'
-                        : ' is-drop-before'
-                      : '';
                   return (
                     <article
-                      className={`guided-result-card${draggedPageId === pageId ? ' is-dragging' : ''}${dropState}`}
+                      className={`guided-result-card${draggedPageId === pageId ? ' is-dragging' : ''}`}
                       key={pageId}
-                      onDragOver={(event) => {
-                        if (!draggedPageId) {
-                          return;
-                        }
-                        event.preventDefault();
-                        const rect = event.currentTarget.getBoundingClientRect();
-                        const after = event.clientY > rect.top + rect.height / 2;
-                        if (dropTarget?.id !== pageId || dropTarget.after !== after) {
-                          setDropTarget({ id: pageId, after });
-                        }
-                      }}
-                      onDragLeave={() => {
-                        setDropTarget((current) => (current?.id === pageId ? null : current));
-                      }}
+                      data-page-id={pageId}
+                      onDragOver={(event) => handlePageDragOver(event, pageId)}
                       onDrop={(event) => {
                         event.preventDefault();
-                        const fromId = draggedPageId || event.dataTransfer.getData('text/plain');
-                        if (fromId && fromId !== pageId) {
-                          dropArrangedPage(fromId, pageId, dropTarget?.after ?? false);
-                        }
                         setDraggedPageId(null);
-                        setDropTarget(null);
                       }}
                     >
                       <header className="guided-result-card__head">
@@ -1593,10 +1506,7 @@ export function GuidedStudio({
                             event.dataTransfer.effectAllowed = 'move';
                             event.dataTransfer.setData('text/plain', pageId);
                           }}
-                          onDragEnd={() => {
-                            setDraggedPageId(null);
-                            setDropTarget(null);
-                          }}
+                          onDragEnd={() => setDraggedPageId(null)}
                           onKeyDown={(event) => {
                             if (event.key === 'ArrowUp' && (event.altKey || event.metaKey)) {
                               event.preventDefault();
@@ -1618,7 +1528,7 @@ export function GuidedStudio({
                           </svg>
                         </span>
                         <span className="guided-result-card__index">
-                          {String(index + (coverIds.length ? 2 : 1)).padStart(2, '0')}
+                          {String(index + 1).padStart(2, '0')}
                         </span>
                         <strong>{t(getTemplateLabel(page.template))}</strong>
                         <span className="guided-result-card__meta">
@@ -1706,11 +1616,11 @@ export function GuidedStudio({
                   );
                 })}
 
-                {!arrangedPages.length && !coverIds.length ? (
+                {!arrangedPages.length ? (
                   <div className="guided-empty-hint">
                     <strong>{t('How it works')}</strong>
                     <ol>
-                      <li>{t('Select photos in the window on the left.')}</li>
+                      <li>{t('Select photos in the library.')}</li>
                       <li>{t('Pick a layout that holds that many photos.')}</li>
                       <li>{t('The matched page lands here and can be adjusted at any time.')}</li>
                     </ol>
@@ -1733,7 +1643,13 @@ export function GuidedStudio({
               <div>
                 <h2>{t('Write the copy')}</h2>
                 <p className="panel-note">{t('The layout is set. Fill the text, or let AI write a first draft from the photos.')}</p>
-                {copyBusy ? (
+                {copyBusy && analysisProgress ? (
+                  <p className="panel-note guided-copy-progress" role="status">
+                    {t('Describing photos %s/%s…')
+                      .replace('%s', String(analysisProgress.done))
+                      .replace('%s', String(analysisProgress.total))}
+                  </p>
+                ) : copyBusy ? (
                   <p className="panel-note guided-copy-progress" role="status">
                     {(copyTargetCount === 1
                       ? t('Writing 1 page… %ss')
@@ -1754,7 +1670,7 @@ export function GuidedStudio({
                   disabled={copyBusy || !copyPages?.length}
                   onClick={() => void writeCopy()}
                 >
-                  {copyBusy ? t('Writing…') : t('Write with AI')}
+                  {copyBusy ? (analysisProgress ? t('Preparing…') : t('Writing…')) : t('Write with AI')}
                 </button>
               </div>
             </div>
@@ -1882,6 +1798,9 @@ export function GuidedStudio({
             <p className="panel-note">
               {t('%s photos are still unused. You can keep matching, or continue without them.').replace('%s', String(unplacedIds.length))}
             </p>
+          ) : null}
+          {!error && !notice && step === 'photos' && !pageCount ? (
+            <p className="panel-note">{t('Pick a layout to add the first page.')}</p>
           ) : null}
         </div>
         <div className="ai-dialog__footer-actions">

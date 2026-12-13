@@ -12062,6 +12062,9 @@ html[lang='zh-CN'] body {
   padding: 16px 24px;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
+  /* A short window must never clip the recommendation shelf: the workspace
+     scrolls as a whole, while the photo pool keeps its own scroller. */
+  overflow-y: auto;
 }
 
 .guided-screen__footer {
@@ -12140,10 +12143,6 @@ html[lang='zh-CN'] body {
   gap: 10px;
 }
 
-.guided-cover-hint {
-  margin: 0;
-  max-width: 60ch;
-}
 
 .guided-photos__scroll {
   min-height: 0;
@@ -12170,26 +12169,7 @@ html[lang='zh-CN'] body {
 }
 
 /* Cover picker sits on the selected tile itself. */
-.guided-cover-toggle {
-  position: absolute;
-  left: 6px;
-  bottom: 26px;
-  z-index: 3;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  background: rgba(17, 17, 17, 0.6);
-  color: #ffffff;
-  font-size: 0.64rem;
-  line-height: 1.2;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-}
 
-.guided-cover-toggle.is-on {
-  background: #111111;
-  border-color: #111111;
-}
 
 .guided-url-row {
   display: flex;
@@ -12228,14 +12208,70 @@ html[lang='zh-CN'] body {
   overflow: hidden;
 }
 
-.guided-pool__actions {
+/* Adding photos is the first action in the studio, so it gets a full row with
+   a primary button instead of two micro buttons beside the heading. */
+.guided-import {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px dashed rgba(17, 17, 17, 0.18);
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.guided-import__button {
+  min-height: 40px;
+  padding-inline: 18px;
+}
+
+.guided-import__button:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.guided-import__hint {
+  flex: 1 1 220px;
+  color: var(--muted);
+  font-size: var(--note-font-sm);
+  line-height: 1.35;
+}
+
+.guided-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guided-toolbar__end {
+  display: flex;
   align-items: center;
   gap: 6px;
 }
 
+.guided-pool.is-file-drop {
+  border-color: rgba(17, 17, 17, 0.4);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.guided-dropzone {
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  border: 2px dashed rgba(17, 17, 17, 0.35);
+  background: rgba(250, 248, 243, 0.86);
+  color: var(--ink);
+  pointer-events: none;
+}
+
 .guided-pool {
+  position: relative;
   flex: 1 1 0;
   height: auto;
   min-height: 0;
@@ -12348,7 +12384,7 @@ html[lang='zh-CN'] body {
 .guided-recommend__scroll {
   display: grid;
   gap: 10px;
-  max-height: 230px;
+  max-height: clamp(120px, 20vh, 230px);
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -12446,9 +12482,6 @@ html[lang='zh-CN'] body {
   position: relative;
 }
 
-.guided-result-card.is-cover {
-  border-color: rgba(17, 17, 17, 0.3);
-}
 
 .guided-drag-handle {
   display: grid;
@@ -12467,6 +12500,15 @@ html[lang='zh-CN'] body {
 }
 
 .guided-drag-handle:active {
+  cursor: grabbing;
+}
+
+.guided-result-card.is-dragging {
+  /* The card stays in the flow while it is dragged, so the list already shows
+     the order that will be kept on release. */
+  border-color: rgba(17, 17, 17, 0.34);
+  border-style: dashed;
+  opacity: 0.55;
   cursor: grabbing;
 }
 

@@ -168,3 +168,97 @@ async function drain() {
     running = false;
   }
 }
+
+/**
+ * Copy needs one written description per photo. The queue above fills them in
+ * the background as photos are selected; this helper is the foreground check:
+ * it enqueues anything still missing (even when "reuse analysis" is off, since
+ * copy never sends pixels) and reports progress until every asset has a profile
+ * or the budget runs out.
+ */
+export async function ensureAiProfiles(
+  assets: Asset[],
+  {
+    onProgress,
+    signal,
+    timeoutMs = 60_000,
+  }: {
+    onProgress?: (done: number, total: number) => void;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  } = {},
+): Promise<{ total: number; ready: number }> {
+  if (typeof window === 'undefined') {
+    return { total: 0, ready: 0 };
+  }
+  const unique = new Map<string, Asset>();
+  assets.forEach((asset) => {
+    if (asset?.id) {
+      unique.set(assetCacheKey(asset), asset);
+    }
+  });
+  const entries = Array.from(unique.entries());
+  if (!entries.length) {
+    return { total: 0, ready: 0 };
+  }
+
+  const countReady = async () => {
+    let ready = 0;
+    for (const [key] of entries) {
+      if (await readCachedProfile(key)) {
+        ready += 1;
+      }
+    }
+    return ready;
+  };
+
+  let ready = await countReady();
+  onProgress?.(ready, entries.length);
+  if (ready === entries.length) {
+    return { total: entries.length, ready };
+  }
+
+  if (!suspended) {
+    let queued = 0;
+    entries.forEach(([key, asset]) => {
+      if (queue.has(key) || inFlight.has(key)) {
+        return;
+      }
+      queue.set(key, asset);
+      queued += 1;
+    });
+    if (queued) {
+      startedAt = startedAt || Date.now();
+      void drain();
+    }
+  }
+
+  const deadline = Date.now() + timeoutMs;
+  while (ready < entries.length && Date.now() < deadline && !suspended) {
+    await wait(500, signal);
+    const next = await countReady();
+    if (next !== ready) {
+      ready = next;
+      onProgress?.(ready, entries.length);
+    }
+  }
+  return { total: entries.length, ready };
+}
+
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}

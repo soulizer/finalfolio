@@ -209,6 +209,7 @@ export function EditorOperationsSidebar({
             type="button"
             className="button button--ghost button--small"
             disabled={!projectRecord || Boolean(projectActionBusy) || !session}
+            title={!projectRecord ? t('Save this folio first to duplicate it.') : undefined}
             onClick={onDuplicateProject}
           >
             {projectActionBusy === 'duplicate' ? t('Duplicating…') : t('Duplicate')}
@@ -217,6 +218,7 @@ export function EditorOperationsSidebar({
             type="button"
             className="button button--ghost button--small"
             disabled={!projectRecord || Boolean(projectActionBusy) || projectMutationLocked}
+            title={!projectRecord ? t('Save this folio first to archive it.') : undefined}
             onClick={onArchiveToggle}
           >
             {archiveActionLabel}
@@ -227,6 +229,7 @@ export function EditorOperationsSidebar({
             type="button"
             className="button button--ghost button--micro"
             disabled={!session || templateSaveBusy}
+            title={!session ? t('Sign in to save templates.') : undefined}
             onClick={onToggleTemplateComposer}
             aria-expanded={templateComposerOpen}
           >

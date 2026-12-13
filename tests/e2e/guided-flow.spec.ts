@@ -14,6 +14,21 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   });
   await signIn(page, '/editor');
 
+  // Photo analysis happens when the photo is selected, not when copy is
+  // written: the copy request must be text-only.
+  await page.route('**/api/ai/analyze', async (route) => {
+    const body = route.request().postDataJSON() as { images: Array<{ name: string }> };
+    await route.fulfill({
+      json: {
+        profiles: body.images.map((image, index) => ({
+          index,
+          description: `A quiet harbour seen in ${image.name}.`,
+          tags: ['scene:harbour', 'colour:cool'],
+        })),
+      },
+    });
+  });
+
   const studio = page.locator('.guided-screen');
   await expect(studio).toBeVisible();
   await expect(studio.getByRole('heading', { name: 'Build a folio from your photos' })).toBeVisible();
@@ -30,13 +45,10 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   ]);
   await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(2, { timeout: 30_000 });
 
-  // The cover is chosen from the selected photo itself; there is no cover step.
-  const firstCell = studio.locator('.guided-photo-cell').filter({ hasText: 'guided-1' });
-  await firstCell.locator('.guided-cover-toggle').click();
-  await expect(firstCell.locator('.guided-cover-toggle')).toHaveAttribute('aria-pressed', 'true');
-  // Marking the cover places that photo, so only the second photo is staged.
-  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(1);
-  await expect(firstCell.locator('.ai-library-item')).toHaveClass(/is-used/);
+  // There is no separate cover: the first arranged page is the cover. A photo
+  // has no "Set as cover" control, and no page is marked as a special cover.
+  await expect(studio.locator('.guided-cover-toggle')).toHaveCount(0);
+  await expect(studio.locator('.guided-cover-hint')).toHaveCount(0);
 
   // Photos and layout share one screen: choosing photos immediately offers
   // the matching layouts and the arranged pages beside them.
@@ -45,8 +57,9 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   const templateCount = await studio.locator('.guided-template').count();
   expect(templateCount).toBeGreaterThan(0);
   await studio.locator('.guided-template').first().click();
-  await expect(studio.locator('.guided-result-card')).toHaveCount(2);
-  await expect(studio.locator('.guided-result-card.is-cover')).toHaveCount(1);
+  await expect(studio.locator('.guided-result-card')).toHaveCount(1);
+  await expect(studio.locator('.guided-result-card').first().locator('.guided-result-card__index')).toHaveText('01');
+  await expect(studio.locator('.guided-result-card.is-cover')).toHaveCount(0);
 
   // A placed photo is still selectable for reuse: the page stays, the used
   // mask stays, and the recommendation returns.
@@ -55,7 +68,7 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(usedCell.locator('.ai-library-item')).toHaveClass(/is-used/);
   await usedCell.locator('.ai-library-item').click();
   await expect(usedCell.locator('.ai-library-item')).toHaveClass(/is-selected/);
-  await expect(studio.locator('.guided-result-card')).toHaveCount(2);
+  await expect(studio.locator('.guided-result-card')).toHaveCount(1);
   await expect(studio.locator('.guided-template').first()).toBeVisible();
   await usedCell.locator('.ai-library-item').click();
   await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(0);
@@ -66,10 +79,10 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(sectionInput).toHaveValue('Coastline');
 
   // Each card can swap its template and its photos in place.
-  const pageCard = studio.locator('.guided-result-card').nth(1);
+  const pageCard = studio.locator('.guided-result-card').first();
   await pageCard.getByRole('button', { name: 'Swap template' }).click();
-  await pageCard.locator('.guided-inline-picker__templates').getByRole('button', { name: 'Plate', exact: true }).click();
-  await expect(pageCard).toContainText('Plate');
+  await pageCard.locator('.guided-inline-picker__templates').getByRole('button', { name: 'Contrast', exact: true }).click();
+  await expect(pageCard).toContainText('Contrast');
   await pageCard.getByRole('button', { name: 'Swap photos' }).click();
   const photoDialog = page.locator('.guided-photo-dialog');
   await expect(photoDialog).toBeVisible();
@@ -104,7 +117,7 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   });
   await expect(studio.getByRole('heading', { name: 'Write the copy' })).toBeVisible();
   const cards = await studio.locator('.guided-text-card').count();
-  expect(cards).toBe(2);
+  expect(cards).toBe(1);
   // The chapter name reached the page that owns it.
   await expect(studio.locator('.guided-text-card').filter({ hasText: 'Coastline' })).toHaveCount(1);
 
@@ -129,15 +142,13 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   const request = copyRequest as unknown as CopyRequest;
   expect(request.brief ?? '').not.toContain('Upload photographs');
   expect(request.pages.every((page) => (page.label ?? '') === '')).toBeTruthy();
-  const grounded = request.pages.every((page) =>
-    page.photos.every(
-      (photo) =>
-        (photo.description ?? '').trim().length > 0 ||
-        (photo.tags ?? []).length > 0 ||
-        (photo.dataUrl ?? '').startsWith('data:image/'),
-    ),
-  );
-  expect(grounded).toBeTruthy();
+  // Every photo carries the description written at selection time, and no
+  // pixels are sent with the copy request at all.
+  expect(
+    request.pages.every((page) => page.photos.every((photo) => (photo.description ?? '').length > 0)),
+  ).toBeTruthy();
+  expect(request.pages.every((page) => page.photos.every((photo) => !photo.dataUrl))).toBeTruthy();
+  expect(request.pages[0]?.photos[0]?.description ?? '').toContain('quiet harbour');
 
   // Every page tells the model how it is built: the template id, the real
   // image boxes in millimetres, and which frame each photo sits in.
@@ -163,14 +174,14 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
 
   await footer.getByRole('button', { name: 'Finish and edit' }).click();
   await expect(studio).toHaveCount(0);
-  await expect(page.locator('.page-chip')).toHaveCount(2);
+  await expect(page.locator('.page-chip')).toHaveCount(1);
   await expect(page.locator('.page-chip').first()).toContainText('AI title 1');
 
   // The edited folio can go back to the guided pages without losing the plan.
   await page.getByRole('button', { name: /Start from photos|Guided studio/ }).click();
   await expect(page.locator('.guided-screen')).toBeVisible();
   await page.locator('.guided-screen').getByRole('tab', { name: /Photos & layout/ }).click();
-  await expect(page.locator('.guided-result-card')).toHaveCount(2);
+  await expect(page.locator('.guided-result-card')).toHaveCount(1);
 });
 
 test('the guided URL import accepts a batch of lines', async ({ page }) => {
@@ -293,4 +304,78 @@ test('the guided studio keeps the photo library and its step labels on a phone',
   const recommendBox = await studio.locator('.guided-recommend').boundingBox();
   expect(recommendBox?.y ?? 0).toBeGreaterThanOrEqual((poolBox?.y ?? 0) + (poolBox?.height ?? 0) - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('the photo step leads with a visible upload row and has no cover step', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.removeItem('finalfolio-editor-entry');
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+
+  // Adding photos is a named control row, not micro buttons in the heading.
+  const importRow = studio.locator('.guided-import');
+  await expect(importRow).toBeVisible();
+  await expect(importRow.locator('.guided-import__button').first()).toBeVisible();
+  await expect(importRow.locator('.guided-import__button').first()).toContainText('Upload photos');
+  await expect(importRow.locator('.guided-import__button').nth(1)).toContainText('Import from URL');
+  const uploadButton = importRow.locator('.button--primary');
+  await expect(uploadButton).toHaveCount(1);
+
+  // The cover is positional: there is no cover picker and no special page.
+  await expect(studio.locator('.guided-cover-toggle')).toHaveCount(0);
+  await expect(studio.locator('.guided-cover-hint')).toHaveCount(0);
+});
+
+test('dragging a page reorders the list as the pointer moves', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.removeItem('finalfolio-editor-entry');
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+  const buffer = fs.readFileSync('public/icon-192.png');
+  await studio.locator('input[type="file"]').first().setInputFiles([
+    { name: 'drag-1.png', mimeType: 'image/png', buffer },
+    { name: 'drag-2.png', mimeType: 'image/png', buffer },
+  ]);
+  await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(2, { timeout: 30_000 });
+  await studio.locator('.guided-template').first().click();
+  await expect(studio.locator('.guided-result-card')).toHaveCount(1);
+
+  // A second page from a re-used photo.
+  await studio.locator('.guided-photo-cell').filter({ hasText: 'drag-1' }).locator('.ai-library-item').click();
+  await studio.locator('.guided-template').first().click();
+  await expect(studio.locator('.guided-result-card')).toHaveCount(2);
+
+  const before = await studio.locator('.guided-result-card').evaluateAll((cards) =>
+    cards.map((card) => (card as HTMLElement).dataset.pageId),
+  );
+  expect(before.length).toBe(2);
+
+  // The list reorders during dragover, so the gap the user sees is the drop
+  // position; releasing keeps it.
+  await studio.evaluate(() => {
+    const handle = document.querySelectorAll('.guided-drag-handle')[0] as HTMLElement;
+    const target = document.querySelectorAll('.guided-result-card')[1] as HTMLElement;
+    const dataTransfer = new DataTransfer();
+    handle.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+    const rect = target.getBoundingClientRect();
+    target.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer, clientY: rect.bottom - 4 }));
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }));
+    handle.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer }));
+  });
+
+  const after = await studio.locator('.guided-result-card').evaluateAll((cards) =>
+    cards.map((card) => (card as HTMLElement).dataset.pageId),
+  );
+  expect(after[0]).toBe(before[1]);
+  expect(after[1]).toBe(before[0]);
 });

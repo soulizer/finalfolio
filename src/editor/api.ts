@@ -1025,8 +1025,6 @@ export type PageCopyRequestPage = {
     tags: string[];
     /** Which frame of this page the photo sits in. */
     slot?: string;
-    /** Small JPEG data URL; only sent when there is no written analysis. */
-    dataUrl?: string;
   }>;
 };
 

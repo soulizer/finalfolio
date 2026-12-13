@@ -135,14 +135,19 @@ library and the layout result share one screen. Two steps:
 **Photos & layout → Copy**.
 
 - **Photos & layout**: a single screen with the library on the left, the
-  matching containers below it, and **Arranged pages** on the right. Upload,
-  URL import, UnAlbum, or pick from the library; UnAlbum photos are copied into
-  the library first and show an importing state. A click selects a photo, a
-  second click removes it (no modifier needed), Shift selects a range and the
-  rubber band works too. Selecting photos updates the recommended layouts
-  immediately — there is no "continue to layout" step and no second selection
-  pass. A selected photo carries a **Set as cover** control; if none is marked,
-  the first photo opens the folio. There is no separate cover step.
+  matching containers below it, and **Arranged pages** on the right. Adding
+  photos is the first control row: a primary **Upload photos** button, an
+  **Import from URL** button and a one-line format hint; the same files can be
+  dropped onto the photo grid (a dashed drop target covers it while dragging).
+  UnAlbum photos are copied into the library first and show an importing state.
+  A click selects a photo, a second click removes it (no modifier needed),
+  Shift selects a range and the rubber band works too. Selecting photos updates
+  the recommended layouts immediately — there is no "continue to layout" step
+  and no second selection pass.
+- **There is no cover object.** The first arranged page *is* the cover, so a
+  fresh sequence simply puts the opening layout (Cover for one photo, Panorama
+  for two) at the top of the recommendations; no photo is marked "as cover" and
+  no extra page is created or removed.
 - Selecting N photos shows the containers that hold exactly N; selections above
   four become combination cards whose pages render side by side in one box.
   Choosing one appends pages to Arranged pages in reading order. Every arranged
@@ -152,17 +157,20 @@ library and the layout result share one screen. Two steps:
   **Swap template** (any template with the same photo count), **Swap photos**
   (re-pick that page's photos from the set) and the chapter name stored as
   `page.section`. The swap buttons read as pressed while their picker is open.
-  `↑` / `↓` on each card reorder the pages, because reading order is export
-  order; the ends are disabled so a page cannot move off the list.
+  Dragging the handle is a **live sort**: as the pointer crosses another card's
+  midpoint the pages reorder immediately, so the gap that opens is exactly where
+  the page will land when released; the card being dragged keeps a dashed,
+  faded outline. `↑` / `↓` do the same thing from the keyboard, because reading
+  order is export order; the ends are disabled so a page cannot move off the
+  list.
   Photos carry a landscape/portrait marker and, once a page holds them, a Used
   badge under a warm translucent veil. A used photo remains selectable:
   clicking it stages it for another page (or another use of the same photo)
   instead of deleting it from the page it is already on, and deselecting only
   clears the staging set. The recommended layouts are ranked by how well their
-  frame orientations fit the staged photos. A cover card appears only when the
-  user marks a photo with "Set as cover"; nothing is invented for them. Unplaced
-  photos do not block Continue, and the footer says how many are left. "Arrange
-  the rest" fills every unplaced photo with the fewest pages.
+  frame orientations fit the staged photos. Unplaced photos do not block
+  Continue, and the footer says how many are left. "Arrange the rest" fills
+  every unplaced photo with the fewest pages.
 - **Copy**: pages flow as a row-major masonry of cards (each keeps its natural
   height, numbered in reading order, all separated by the same
   `--guided-gutter`) inside a single vertical scroller — no horizontal
@@ -172,12 +180,14 @@ library and the layout result share one screen. Two steps:
   `AI draft`, `Edited`) with a left accent once edited. Labels sit to the left
   of the control, not above it. "Write with AI" (or per-page "Rewrite") posts to
   `/api/ai/copy`, grounded in the page's photos and the folio brief;
-  everything stays editable before finishing. Copy is text-first: photos with
-  an analysis profile are sent as descriptions/tags, not pixels, and a request
-  carries at most six fallback images (one lead photo per page). Photo context
-  is resolved in parallel and the panel shows page count and elapsed seconds
-  while the model writes, next to a **Cancel** that aborts the run and leaves
-  the existing text untouched. A failed run prints its real reason in the step
+  everything stays editable before finishing. Copy is text-only: each photo is
+  described by the AI **when it is selected**, the description is stored in
+  IndexedDB keyed by the asset, and the copy request carries only those
+  descriptions/tags plus the page geometry. No pixels are sent at the copy
+  stage, so a 12-page write is a single fast text call. If a photo reached the
+  copy step before its description finished, the panel says
+  `Describing photos n/m…` and waits for it; the button is **Cancel**-able and
+  the existing text is untouched. A failed run prints its real reason in the step
   footer instead of reverting to an idle button with nothing said.
 - **Copy survives navigation**: each copy page carries a signature of its
   template plus which photo sits in which frame. Going back to *Photos & layout*
@@ -222,6 +232,10 @@ canvas/copy now fit inside its frame instead of overlapping.
 ## 4. Sharing and export
 
 - Share links are read-only and can be enabled/disabled per project.
+- Sharing an unsaved folio asks **Save this folio before sharing?** and saves +
+  publishes in one step; guests are offered sign-in instead of a dead button.
+  Saving a new folio creates its public link (the panel then shows the live
+  link and view count).
 - Public payload includes the folio, its assets, frame radius, fonts and the
   owner's username (never the owner's email).
 - PDF export uses pdf-lib and the print renderer; JPG export supports a page ZIP
@@ -276,10 +290,11 @@ Entry points are marked **Experimental / 实验功能**.
 - `POST /api/ai/copy` is the non-experimental companion used by the guided
   studio: it writes the copy for pages the user already laid out, one job per
   batch (or per page for "Rewrite"), grounded in each page's photos and the folio
-  brief, and clamped to the template's field limits. Each photo is sent with its
-  cached AI profile (or the thumbnail itself when no analysis exists), never as a
-  bare placeholder; the default folio subtitle and starter page titles are not
-  sent at all. Copy that talks about the layout ("这一页", "排版", "几张照片",
+  brief, and clamped to the template's field limits. Each photo is sent as the
+  description/tags written when it was selected, never as a bare placeholder and
+  never as pixels (the server still accepts an image for other clients, but the
+  guided studio does not send one); the default folio subtitle and starter page
+  titles are not sent at all. Copy that talks about the layout ("这一页", "排版", "几张照片",
   "接下来") is rejected: the model gets one correction round while budget
   remains, and any remaining offending sentence is dropped instead of shipped.
 - **Copy sees the actual layout.** Every page in a copy request carries its

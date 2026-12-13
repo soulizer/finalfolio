@@ -14,6 +14,16 @@ const zh: Record<string, string> = {
   Menu: '菜单',
   'Sign out': '退出登录',
   'Sign in': '登录',
+  'Sign in to share this folio?': '要分享这个作品，请先登录？',
+  'Saving and sharing need an account. Sign in, then finish this folio without losing it.': '保存和分享都需要账号。登录后可继续完成这个作品，不会丢失。',
+  'Save this folio before sharing?': '分享前先保存这个作品？',
+  'A public link needs a saved folio. Save it now, then share it.': '公开链接需要先保存作品。现在就保存，然后分享。',
+  'Save and share': '保存并分享',
+  'Not now': '暂不',
+  'Duplicate this folio to share it.': '复制这个作品后即可分享。',
+  'Save this folio first to duplicate it.': '先保存这个作品，然后才能复制。',
+  'Save this folio first to archive it.': '先保存这个作品，然后才能归档。',
+  'Sign in to save templates.': '登录后即可保存模板。',
   'Open editor': '开始创作',
   'Account and access': '账户与登录',
   'Your workspace': '个人工作台',
@@ -106,9 +116,11 @@ const zh: Record<string, string> = {
   'All selected photos are placed. Remove a page to reuse one.': '已选照片都已排入页面。删除页面即可重新使用。',
   'Photos & layout': '照片与排版',
   'Pick photos here and the layouts on the right update as you go. Click again to remove, Shift to select a range.': '在这里挑选照片，右侧版式会即时更新。再次点击可取消，按住 Shift 可连续选择。',
-  'Pick photos here and the layouts update as you go. Click again to clear a selection, Shift to select a range. Used photos stay selectable — the veil only marks them as placed.': '在这里挑选照片，右侧版式会即时更新。再次点击可取消选择，按住 Shift 可连续选择。已使用的照片仍可再次选中——遮罩只表示它已经排入页面。',
+  'Pick photos and the layouts update as you go. Click again to clear, Shift to select a range. Used photos stay selectable.': '挑选照片时版式会即时更新。再次点击可取消，按住 Shift 可连续选择。已使用的照片仍可再次选中。',
+  'JPEG, PNG, WebP or AVIF. You can also drop files onto the photo grid.': '支持 JPEG、PNG、WebP、AVIF，也可以把文件拖到照片区域。',
+  'Drop photos to upload': '松开即可上传照片',
+  'Upload photos and the layouts that fit them appear here.': '上传照片后，这里会出现适合的版式。',
   'All photos are placed. Click a used photo to reuse it.': '所有照片都已排入页面。点击带遮罩的照片即可再次使用。',
-  'Use “Set as cover” on one selected photo; if you skip it, the first photo opens the folio.': '在选中的照片上点“设为封面”；不设置时，第一张照片作为封面。',
   'All': '全部',
   'Archived': '已归档',
   'Current': '当前',
@@ -2176,6 +2188,13 @@ const zh: Record<string, string> = {
   'Copy generated for %s pages.': '已为 %s 页生成文案。',
   'Unable to write copy right now.': '暂时无法生成文案，请稍后再试。',
   'Copy writing cancelled. Your text is unchanged.': '已取消生成，文案保持原样。',
+  'Describing photos %s/%s…': '正在识别照片 %s/%s…',
+  'AI arrangement is turned off for this account.': '这个账号尚未开启 AI 排版。',
+  'This account has no AI arrangements left.': '这个账号的 AI 排版次数已用完。',
+  'Waiting for the selected photos to finish…': '正在等待所选照片处理完成…',
+  'Select at least one photo to generate plans.': '请至少选择一张照片再生成方案。',
+  'Pick a layout to add the first page.': '选择一个版式来加入第一页。',
+  '%s photos have no description yet; copy will stay more general.': '%s 张照片还没有描述，生成的文案会更笼统。',
   'Place at least one page before finishing.': '至少排一页再完成。',
   'Unable to upload these photos.': '这些照片上传失败。',
   'Start from photos': '从照片开始',
@@ -2188,10 +2207,6 @@ const zh: Record<string, string> = {
 
   // Guided studio — photo-first layout matching
   'Pick photos, match them to layouts, then write the copy.': '先选照片，再把它和版式配起来，最后写文案。',
-  'Cover set: %s': '封面已设为 %s',
-  'Tap “Set as cover” on a selected photo. If you skip it, the first photo opens the folio.':
-    '在已选照片上点「设为封面」即可；不选的话，第一张照片会作为封面。',
-  'Set as cover': '设为封面',
   'Select photos, then pick a layout below. Plain click replaces the selection, Ctrl adds, Shift selects a range.':
     '先选照片，再在下方挑版式。单击替换选择，Ctrl 加选，Shift 连选。',
   'Photos to place': '待放入的照片',
@@ -2205,7 +2220,6 @@ const zh: Record<string, string> = {
   'Matched pages land here, in reading order.': '配好的页面会按阅读顺序排在这里。',
   '%s selected — choose a layout to add it to the shelf.':
     '已选 %s 张——挑一个版式放进货架。',
-  'Remove cover': '取消封面',
   'Remove from shelf': '从货架移除',
   'Save and start': '保存与新建',
   '%s photos are still unused. You can keep matching, or continue without them.':
@@ -2348,14 +2362,12 @@ const zh: Record<string, string> = {
   'Four frames on a diagonal stagger, so the page reads as a sequence rather than a grid.':
     '四张图沿对角线错开排列，读起来像一组序列，而不是规整的网格。',
   'Exit': '退出',
-  'Click a photo to select it, click again to remove it. Use “Set as cover” on one of them; if you skip it, the first photo opens the folio.':
-    '点一下选中，再点一下取消。可以在选中的照片上点「设为封面」；不选的话，第一张照片会作为封面。',
   'Click to select, click again to remove. Shift selects a range.':
     '点一下选中，再点一下取消；按住 Shift 可以连续选择。',
   'Arranged pages': '已排页面',
   'Matched pages appear here, in reading order.': '配好的页面会按阅读顺序出现在这里。',
   'How it works': '怎么用',
-  'Select photos in the window on the left.': '在左侧窗口里选中照片。',
+  'Select photos in the library.': '在照片库里选中照片。',
   'Pick a layout that holds that many photos.': '挑一个能装下这些照片的版式。',
   'The matched page lands here and can be adjusted at any time.':
     '配好的页面会出现在这里，随时可以换模板、换图片或改章节名。',

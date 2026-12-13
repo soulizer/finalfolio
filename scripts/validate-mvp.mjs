@@ -2449,10 +2449,20 @@ try {
     assert.match(guidedStudio, /guided-copy-status/);
     assert.doesNotMatch(guidedStudio, /guided-results__section/);
     assert.match(guidedStudio, /guided-pool/);
-    assert.match(guidedStudio, /Set as cover/);
     assert.match(guidedStudio, /togglePoolItem/);
     assert.match(guidedStudio, /Write with AI/);
     assert.match(guidedStudio, /ai-library-item__importing/);
+    // The cover is positional: the first arranged page is the cover, and no
+    // photo can be marked "as cover" any more.
+    assert.doesNotMatch(guidedStudio, /coverIds|Set as cover|is-cover/);
+    assert.match(guidedStudio, /openingTemplateFor/);
+    // Adding photos leads with a real button row, and copy sends no pixels.
+    assert.match(guidedStudio, /guided-import/);
+    assert.match(guidedStudio, /ensureAiProfiles/);
+    assert.doesNotMatch(guidedStudio, /dataUrl/);
+    // Dragging reorders during dragover, so the gap is the drop position.
+    assert.match(guidedStudio, /handlePageDragOver/);
+    assert.match(guidedStudio, /data-page-id/);
     // The copy request carries the real page geometry, and navigating back to
     // the photos step must not throw away copy the model already wrote.
     assert.match(guidedStudio, /pageFrameBoxes/);
@@ -2513,10 +2523,11 @@ try {
     assert.match(serverAi, /META_COPY_PATTERN/);
     assert.match(serverAi, /你上一条回复写成了关于排版/);
     assert.match(guidedStudio, /buildPhotoContext/);
-    // Copy is text-first: pixels only when there is no description, and at
-    // most six fallback images for the whole request.
-    assert.match(guidedStudio, /imageBudget = 6/);
-    assert.match(guidedStudio, /if \(!description && allowImage\)/);
+    // Copy is text-only in the guided studio: the description is written when
+    // the photo is selected and the request never carries image data. The
+    // server keeps its image fallback for other clients.
+    assert.doesNotMatch(guidedStudio, /imageBudget|readCachedThumbnail|createThumbnail/);
+    assert.match(guidedStudio, /per photo has a description|ensureAiProfiles/);
     assert.match(serverAi, /MAX_COPY_IMAGES = 6/);
     assert.match(guidedStudio, /label: ''/);
     assert.match(guidedStudio, /Upload photographs, shape the sequence page by page/);

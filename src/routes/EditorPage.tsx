@@ -1871,6 +1871,38 @@ export function EditorPage() {
     project.assets.length > 0 ||
     project.pages.some((page) => Object.values(page.slots).some(Boolean));
 
+  /**
+   * A public link needs a saved folio. Instead of leaving a dead "Share"
+   * button, ask for the save and do both, or send a guest to sign in.
+   */
+  async function handleShareRequest() {
+    if (projectRecord) {
+      await handleEnableProjectShare();
+      return;
+    }
+    if (!session) {
+      const signIn = await confirmAction({
+        title: t('Sign in to share this folio?'),
+        body: t('Saving and sharing need an account. Sign in, then finish this folio without losing it.'),
+        confirmLabel: t('Sign in'),
+      });
+      if (signIn) {
+        navigate(`/auth?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`);
+      }
+      return;
+    }
+    const saveFirst = await confirmAction({
+      title: t('Save this folio before sharing?'),
+      body: t('A public link needs a saved folio. Save it now, then share it.'),
+      confirmLabel: t('Save and share'),
+      cancelLabel: t('Not now'),
+    });
+    if (!saveFirst) {
+      return;
+    }
+    await saveProject({ manual: true });
+  }
+
   const sharePanelBody = (
     <>
       <div className="editor-project-share__head">
@@ -1950,7 +1982,8 @@ export function EditorPage() {
                 type="button"
                 className="button button--primary button--small"
                 disabled={shareBusy || legacyProjectReadOnly}
-                onClick={() => void handleEnableProjectShare()}
+                title={legacyProjectReadOnly ? t('Duplicate this folio to share it.') : undefined}
+                onClick={() => void handleShareRequest()}
               >
                 {shareBusy ? t('Sharing…') : t('Share project')}
               </button>
@@ -2538,7 +2571,7 @@ export function EditorPage() {
               onIssueChange={(value) => updateProject((current) => ({ ...current, issue: value }))}
               modeTag={projectModeTag}
               saveActionLabel={saveActionLabel}
-              saveDisabled={saveState === 'saving' || libraryBusy || exportActionBusy || !canSaveProject}
+              saveDisabled={saveState === 'saving' || libraryBusy || exportActionBusy}
               newDraftDisabled={libraryBusy || exportActionBusy}
               onTitleChange={(value) => updateProject((current) => ({ ...current, title: value }))}
               onSaveProject={() => void saveProject({ manual: true })}

@@ -1984,6 +1984,22 @@ export function AiArrangeDialog({
               </section>
             </div>
             <footer className="ai-dialog__footer">
+              {!photos.length ||
+              !status?.enabled ||
+              quotaExhausted ||
+              readingFiles ||
+              uploadingFiles ||
+              pendingRemoteImports > 0 ? (
+                <p className="panel-note ai-dialog__footer-note">
+                  {!status?.enabled
+                    ? t('AI arrangement is turned off for this account.')
+                    : quotaExhausted
+                      ? t('This account has no AI arrangements left.')
+                      : pendingRemoteImports > 0 || readingFiles || uploadingFiles
+                        ? t('Waiting for the selected photos to finish…')
+                        : t('Select at least one photo to generate plans.')}
+                </p>
+              ) : null}
               <div className="ai-dialog__footer-actions">
                 <button type="button" className="button button--ghost button--small" onClick={onClose}>
                   {t('Cancel')}

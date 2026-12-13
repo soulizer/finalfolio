@@ -88,6 +88,15 @@ Spacing tokens: `--space-1..10` (4–48px). Component tokens:
   `title`.
 - Every destructive row action uses `DeleteIconButton` and the shared confirm
   dialog.
+- Never hide a primary input behind a micro button. Adding photos is its own
+  row with a primary **Upload photos**, a ghost **Import from URL** and a
+  format hint; the same row accepts dropped files.
+- Reordering a list is a **live sort**, not a drop line: the items reorder as
+  the pointer crosses a midpoint, so the gap that opens is the drop position.
+  The dragged item keeps a dashed, faded outline until release.
+- A disabled button needs a visible reason or a handler that explains itself.
+  Sharing an unsaved folio asks to save first; saving while photos are still
+  attaching writes the reason into the status line.
 - No one-off button heights. Status/tab/toolbar buttons compose existing sizes.
 
 ## 5. Selected states
