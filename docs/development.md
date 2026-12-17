@@ -69,7 +69,7 @@ Do not serve `dist/` from the host copy; the image builds its own client bundle.
 | `FINALFOLIO_MAX_UPLOAD_SIZE_BYTES` | 25 MB | Per-file limit |
 | `FINALFOLIO_MAX_UPLOAD_COUNT` | 24 | Files per request |
 | `FINALFOLIO_MAX_PAGE_COUNT` | 48 | Pages per folio |
-| `FINALFOLIO_MAX_ASSET_COUNT` | 64 | Assets per folio |
+| `FINALFOLIO_MAX_ASSET_COUNT` | 50 | Assets per folio |
 | `FINALFOLIO_LOGIN_IP_LIMIT` | 30 / 15 min | Login attempts per IP |
 | `FINALFOLIO_LOGIN_IDENTIFIER_LIMIT` | 10 / 15 min | Login attempts per account |
 | `FINALFOLIO_SMTP_*` / `FINALFOLIO_MAIL_FROM*` | — | Verification/reset mail |
