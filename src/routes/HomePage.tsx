@@ -427,9 +427,11 @@ export function HomePage() {
               <Link className="button button--primary" to="/editor">
                 {t(siteContent.hero.primaryCtaLabel)}
               </Link>
-              <Link className="button button--ghost" to="/auth">
-                {t(siteContent.hero.secondaryCtaLabel)}
-              </Link>
+              {!session ? (
+                <Link className="button button--ghost" to="/auth">
+                  {t(siteContent.hero.secondaryCtaLabel)}
+                </Link>
+              ) : null}
               <a className="button button--ghost" href="#workflow">
                 {t(siteContent.hero.tertiaryCtaLabel)}
               </a>
@@ -678,9 +680,11 @@ export function HomePage() {
             <Link className="button button--primary" to="/editor">
               {t(footerPrimaryCtaLabel)}
             </Link>
-            <Link className="button button--ghost" to="/auth">
-              {t(siteContent.cta.secondaryLabel)}
-            </Link>
+            {!session ? (
+              <Link className="button button--ghost" to="/auth">
+                {t(siteContent.cta.secondaryLabel)}
+              </Link>
+            ) : null}
           </div>
         </section>
       </main>

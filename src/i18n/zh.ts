@@ -2212,7 +2212,6 @@ const zh: Record<string, string> = {
   'Photos to place': '待放入的照片',
   'All selected photos are placed. You can still add more from below.':
     '选中的照片都已放入；也可以在下方展开「已用照片」再次使用。',
-  'Used photos (%s)': '已用照片（%s）',
   'Used': '已用',
   'Containers that hold %s': '能装下 %s 的版式',
   'Shelf': '货架',
@@ -2419,6 +2418,28 @@ const zh: Record<string, string> = {
     '已选 %s 张——挑一个版式加入已排页面。',
   'All selected photos are placed. You can open “Used photos” to reuse one.':
     '选中的照片都已放入；可以展开「已用照片」再次使用。',
+  'Copy & style': '文案与风格',
+  'Clear sample copy': '清空示例文案',
+  'Background color': '换背景色',
+  'Sign in to use AI': '登录后使用 AI',
+  'Used photos': '已用照片',
+  'Used photos (%s)': '已用照片（%s）',
+  'Open Used photos below to reuse one.': '展开下方「已用照片」即可再次使用。',
+  'Adding your selected photos as soon as they finish importing.':
+    '正在导入所选照片，完成后会自动加入页面。',
+  'Photos are still importing in the background. You can keep working; they will join the library when ready.':
+    '照片仍在后台上传，你可以继续操作，完成后会自动进入照片库。',
+  'Applied the earlier AI draft.': '已应用刚才生成的 AI 文案。',
+  'Use the AI wording from your last write': '使用刚才已生成但未使用的 AI 文案',
+  'You are not signed in. Sign in to save your progress, share your folio, and use AI tools.':
+    '你还没有登录。登录后可保存进度、分享作品并使用 AI 功能。',
+  'Continue as guest': '先以访客继续',
+  'Sign in to save your progress?': '先登录以保存进度？',
+  'Sign in to keep this folio, share a link, and use AI tools. You can also continue as a guest; AI features stay locked.':
+    '登录后可保存作品、分享链接并使用 AI 功能；也可以先以访客继续，AI 功能将保持锁定。',
+  'Sign in to save your folio?': '先登录以保存作品？',
+  'Sign in to keep your progress and share a link. You can also continue as a guest; AI features stay locked.':
+    '登录后可保存进度并分享链接；也可以先以访客继续，AI 功能将保持锁定。',
 
 };
 

@@ -337,3 +337,13 @@ the discoverable path. Never rely on right-click alone.
 - Page drag reorder remains unchanged; page actions work for long folios.
 - Full Playwright green; new tests for menu state, image actions, page actions
   and mobile sheet.
+
+- AI action buttons (`.button--ai`) carry a soft multi-colour drop-shadow halo
+  rather than a heavy border; AI-filled `.guided-field` boxes share the same
+  halo and lose it the moment the field is edited by hand.
+- Derived state never adds an extra accent (an `Edited` card keeps only its
+  status pill, no left border). Inline pickers scroll themselves into view when
+  opened so a panel expanding below the fold is never missed.
+- Selected photo tiles use one translucent ink veil plus a white inner ring;
+  used photos fold into a compact toggle tray instead of staying in the main
+  grid.

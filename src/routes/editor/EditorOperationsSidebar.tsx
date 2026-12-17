@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n';
 import { DEFAULT_PROJECT_FONTS, FONT_OPTIONS, getFontOption, normalizeProjectFonts } from '../../editor/fonts';
 import type { UserSession } from '../../editor/api';
@@ -108,6 +108,17 @@ export function EditorOperationsSidebar({
   const { locale } = useLocale();
   const fontOptions = locale === 'zh' ? FONT_OPTIONS.filter((font) => font.chinese) : FONT_OPTIONS;
   const [loadingFontRole, setLoadingFontRole] = useState<string | null>(null);
+  const templateComposerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!templateComposerOpen) {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      templateComposerRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [templateComposerOpen]);
 
   async function ensureFontReady(role: string, fontId: string) {
     if (typeof document === 'undefined' || !('fonts' in document)) {
@@ -238,7 +249,7 @@ export function EditorOperationsSidebar({
         </div>
 
         {templateComposerOpen ? (
-          <section className="editor-panel__section">
+          <section ref={templateComposerRef} className="editor-panel__section">
             <div className="editor-panel__toolbar">
               <span className="editor-panel__label">{t('Template')}</span>
               <span className="panel-tag">{templateSaveKind === 'page' ? t('Page template') : t('Project template')}</span>

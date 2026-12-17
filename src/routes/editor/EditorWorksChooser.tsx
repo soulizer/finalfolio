@@ -113,6 +113,18 @@ export function EditorWorksChooser() {
   }, [ready, user?.id]);
 
   const startNew = async (entry: 'classic' | 'guided') => {
+    if (!user) {
+      const signIn = await confirmAction({
+        title: t('Sign in to save your folio?'),
+        body: t('Sign in to keep your progress and share a link. You can also continue as a guest; AI features stay locked.'),
+        confirmLabel: t('Sign in'),
+        cancelLabel: t('Continue as guest'),
+      });
+      if (signIn) {
+        navigate(`/auth?next=${encodeURIComponent('/editor/new')}`);
+        return;
+      }
+    }
     if (draft) {
       const confirmed = await confirmAction({
         title: t('Start a new folio?'),

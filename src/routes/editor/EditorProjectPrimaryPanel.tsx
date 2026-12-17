@@ -17,7 +17,7 @@ type EditorProjectPrimaryPanelProps = {
   onTitleChange: (value: string) => void;
   onSaveProject: () => void;
   onStartNewDraft: () => void;
-  onOpenGuidedStudio: () => void;
+  onOpenGuidedStudio: () => Promise<void>;
   onOpenAiArrange: () => void;
   onOpenTemplatePacks: () => void;
   canUndo: boolean;
@@ -155,7 +155,7 @@ export function EditorProjectPrimaryPanel({
           <div className="editor-project-ai">
             <button
               type="button"
-              className="button button--ghost button--small editor-project-action editor-project-action--ai"
+              className="button button--ghost button--small button--ai editor-project-action editor-project-action--ai"
               aria-label={t('Lay out with AI')}
               onClick={onOpenAiArrange}
               title={t('Choose photos and let AI build a complete layout.')}

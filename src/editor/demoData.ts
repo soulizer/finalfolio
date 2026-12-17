@@ -1318,19 +1318,24 @@ function carryAssetsToTemplate(page: PageData, template: TemplateId, customTempl
   return nextPage;
 }
 
-export function createPageDraft(template: TemplateId, id: string, overrides: Partial<PageData> = {}): PageData {
-  const customTemplate = template === 'custom' ? cloneCustomTemplateDefinition(overrides.customTemplate) : null;
-  const slots = getTemplateSlots(template, customTemplate);
+/** Localized starter copy that every fresh page of this template begins with. */
+export function getStarterCopy(template: TemplateId) {
   const starter = pageStarters[template];
-  const section = typeof overrides.section === 'string' ? overrides.section.trim().slice(0, PAGE_SECTION_LIMIT) : '';
-
-  const starterCopy = {
+  return {
     kicker: translate(starter.kicker),
     title: translate(starter.title),
     deck: translate(starter.deck),
     body: translate(starter.body),
     caption: translate(starter.caption),
   };
+}
+
+export function createPageDraft(template: TemplateId, id: string, overrides: Partial<PageData> = {}): PageData {
+  const customTemplate = template === 'custom' ? cloneCustomTemplateDefinition(overrides.customTemplate) : null;
+  const slots = getTemplateSlots(template, customTemplate);
+  const section = typeof overrides.section === 'string' ? overrides.section.trim().slice(0, PAGE_SECTION_LIMIT) : '';
+
+  const starterCopy = getStarterCopy(template);
 
   return {
     id,

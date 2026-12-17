@@ -35,7 +35,7 @@ import {
   PROJECT_PAGE_LIMIT,
 } from '../editor/limits';
 import { applyAiPlanToProject, type AiPlan, type AiPlanBundle } from '../editor/aiPlans';
-import { subscribeAiProfiles } from '../editor/aiPreAnalysis';
+import { setAiFeaturesEnabled, subscribeAiProfiles } from '../editor/aiPreAnalysis';
 import { customTemplatesEqual, type CustomLayoutRecord } from '../editor/customLayouts';
 import { buildExportAdvisories } from '../editor/export';
 import { hasStoredDraftProject, readDraftProject } from '../editor/storage';
@@ -83,7 +83,7 @@ import {
   isGuestDraftUploadAsset,
   isServerBackedUploadAsset,
 } from './editor/uploadOperations';
-import { GuidedStudio } from './editor/guided/GuidedStudio';
+import { GuidedStudio, hasStoredGuidedDraft } from './editor/guided/GuidedStudio';
 import { createEditorTemplateActions } from './editor/templateOperations';
 import { useEditorExportState } from './editor/useEditorExportState';
 import { useEditorProjectLifecycle } from './editor/useEditorProjectLifecycle';
@@ -364,7 +364,9 @@ export function EditorPage() {
   // photo-first preference must open the guided studio immediately, not after
   // the editor has already flashed on screen.
   const [startsInGuidedStudio] = useState(
-    () => !projectId && !hasStoredDraftProject() && readEditorEntryPreference() !== 'classic',
+    () =>
+      hasStoredGuidedDraft(projectId ?? 'new') ||
+      (!projectId && !hasStoredDraftProject() && readEditorEntryPreference() !== 'classic'),
   );
   const [guidedOpen, setGuidedOpen] = useState(startsInGuidedStudio);
   const [guidedMounted, setGuidedMounted] = useState(startsInGuidedStudio);
@@ -413,6 +415,11 @@ export function EditorPage() {
   useEffect(() => {
     resetHistory();
   }, [projectId, resetHistory]);
+
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    setAiFeaturesEnabled(signedIn);
+  }, [signedIn]);
 
   // A finished photo profile is written to the asset record as well as the
   // local cache, so the description travels with the saved folio.
@@ -1454,10 +1461,22 @@ export function EditorPage() {
       .map((photo) => ({ photo, asset: unalbumPhotoToAsset(photo) }));
   }, [libraryAssets, unalbumPhotos.photos]);
 
-  const openGuidedStudio = useCallback(() => {
+  const openGuidedStudio = useCallback(async () => {
+    if (!session) {
+      const signIn = await confirmAction({
+        title: t('Sign in to save your progress?'),
+        body: t('Sign in to keep this folio, share a link, and use AI tools. You can also continue as a guest; AI features stay locked.'),
+        confirmLabel: t('Sign in'),
+        cancelLabel: t('Continue as guest'),
+      });
+      if (signIn) {
+        navigate(`/auth?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`);
+        return;
+      }
+    }
     setGuidedMounted(true);
     setGuidedOpen(true);
-  }, []);
+  }, [navigate, session, t]);
 
   // A brand-new `/editor` draft opens on the photo wall. An existing local
   // draft, a saved project, or a browser that chose the classic editor goes
@@ -2174,8 +2193,21 @@ export function EditorPage() {
   );
 
   return (
-    <div className="editor-shell">
+    <div className={`editor-shell${authReady && !session ? ' editor-shell--guest' : ''}`}>
       <h1 className="sr-only">{t('Folio editor')}</h1>
+      {authReady && !session ? (
+        <div className="editor-guest-banner" role="status">
+          <span>
+            {t('You are not signed in. Sign in to save your progress, share your folio, and use AI tools.')}
+          </span>
+          <Link
+            className="button button--primary button--small"
+            to={`/auth?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`}
+          >
+            {t('Sign in')}
+          </Link>
+        </div>
+      ) : null}
       <input
         ref={quickUploadInputRef}
         type="file"
@@ -2791,6 +2823,13 @@ export function EditorPage() {
             projectSubtitle={project.subtitle}
             theme={selectedPage?.theme ?? themeChoice}
             createPageId={createPageId}
+            frameRadius={project.frameRadius}
+            onFrameRadiusChange={updateFrameRadius}
+            signedIn={Boolean(session)}
+            onRequestSignIn={() =>
+              navigate(`/auth?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`)
+            }
+            storageKey={projectId ?? 'new'}
             onApply={handleGuidedApply}
             onClose={() => setGuidedOpen(false)}
             onUseTemplates={() => {

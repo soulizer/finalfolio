@@ -627,6 +627,35 @@ a:focus-visible {
     0 10px 22px rgba(17, 17, 17, 0.2);
 }
 
+/* Faint rainbow neon halo for buttons that invoke an AI action. Soft layered
+   drop-shadows keep the glow behind the control without changing its shape. */
+.button--ai {
+  filter:
+    drop-shadow(-2px -2px 5px rgba(255, 132, 176, 0.46))
+    drop-shadow(2px -2px 5px rgba(255, 206, 108, 0.4))
+    drop-shadow(2px 2px 7px rgba(132, 184, 255, 0.48))
+    drop-shadow(-2px 2px 8px rgba(132, 226, 176, 0.4));
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    transform 120ms ease,
+    filter 220ms ease;
+}
+
+.button--ai:hover:not(:disabled) {
+  filter:
+    drop-shadow(-2px -2px 6px rgba(255, 132, 176, 0.56))
+    drop-shadow(2px -2px 6px rgba(255, 206, 108, 0.48))
+    drop-shadow(2px 2px 9px rgba(132, 184, 255, 0.56))
+    drop-shadow(-2px 2px 10px rgba(132, 226, 176, 0.48));
+}
+
+.button--ai:disabled {
+  filter: none;
+}
+
 .button--micro {
   min-height: var(--control-height-xs);
   height: var(--control-height-xs);
@@ -1307,6 +1336,40 @@ a:focus-visible {
   min-height: calc(100vh - 16px);
   padding: 8px;
   overflow-x: hidden;
+}
+
+.editor-guest-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(17, 17, 17, 0.14);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.64);
+  font-size: var(--note-font-sm);
+  color: var(--muted);
+}
+
+.editor-shell--guest .editor-layout {
+  height: calc(100vh - 16px - 54px);
+}
+
+.guided-guest-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid rgba(17, 17, 17, 0.14);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.62);
+  font-size: var(--note-font-sm);
+  color: var(--muted);
 }
 
 .editor-shell .button,
@@ -10962,12 +11025,13 @@ html[lang='zh-CN'] body {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: rgba(17, 17, 17, 0.16);
+  background: linear-gradient(180deg, rgba(17, 17, 17, 0.22), rgba(17, 17, 17, 0.38));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72);
   pointer-events: none;
 }
 
 .ai-library-item.is-selected img {
-  filter: brightness(0.96);
+  filter: brightness(0.9) saturate(0.95);
 }
 
 /* A used photo can still be selected for another page. The warm veil only
@@ -11054,7 +11118,7 @@ html[lang='zh-CN'] body {
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 1;
+  z-index: 3;
   display: grid;
   place-items: center;
   width: 30px;
@@ -11487,8 +11551,14 @@ html[lang='zh-CN'] body {
 }
 
 .asset-rail__more {
-  width: 100%;
+  width: auto;
+  justify-self: start;
   margin-top: 8px;
+}
+
+.photo-actions .asset-rail__more {
+  margin-top: 0;
+  justify-self: start;
 }
 
 .ai-library-more {
@@ -12288,20 +12358,15 @@ html[lang='zh-CN'] body {
   padding-right: 0;
 }
 
-/* Lives at the end of the scrolling photo list, not below the panel. */
-.guided-pool__more {
-  width: 100%;
-  margin-top: 10px;
-}
-
 .guided-pool--used {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 8px;
-  height: auto;
+  display: block;
   max-height: 180px;
+  overflow-y: auto;
   margin-top: 8px;
   padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.46);
 }
 
 .guided-used {
@@ -12774,9 +12839,59 @@ html[lang='zh-CN'] body {
 /* Step 3: copy cards. */
 .guided-copy {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
   min-height: 0;
+}
+
+.guided-text-card[class*='magazine-page--theme-'],
+.guided-result-card[class*='magazine-page--theme-'] {
+  background: var(--page-paper);
+}
+
+.guided-style-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 2px 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.guided-radius-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--note-font-sm);
+  color: var(--muted);
+}
+
+.guided-radius-control input[type='range'] {
+  width: 170px;
+  accent-color: var(--ink);
+}
+
+.guided-radius-control output {
+  min-width: 38px;
+  text-align: right;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.guided-color-button__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(17, 17, 17, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  flex: none;
+}
+
+.guided-field.is-ai-filled {
+  filter:
+    drop-shadow(-1px -1px 4px rgba(255, 132, 176, 0.34))
+    drop-shadow(1px -1px 4px rgba(255, 206, 108, 0.3))
+    drop-shadow(1px 1px 6px rgba(132, 184, 255, 0.36))
+    drop-shadow(-1px 1px 6px rgba(132, 226, 176, 0.3));
 }
 
 .guided-text-scroll {
@@ -12808,11 +12923,6 @@ html[lang='zh-CN'] body {
   border: var(--field-border);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.62);
-}
-
-.guided-text-card.is-edited {
-  border-color: rgba(17, 17, 17, 0.26);
-  box-shadow: inset 3px 0 0 #111111;
 }
 
 .guided-text-card__head {
@@ -13406,7 +13516,7 @@ html[lang='zh-CN'] body {
 }
 
 .guided-photo-tile.is-selected img {
-  filter: brightness(0.94);
+  filter: brightness(0.9) saturate(0.95);
 }
 
 .guided-photo-tile.is-selected::after {
@@ -13414,7 +13524,8 @@ html[lang='zh-CN'] body {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: rgba(17, 17, 17, 0.14);
+  background: linear-gradient(180deg, rgba(17, 17, 17, 0.22), rgba(17, 17, 17, 0.38));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72);
   pointer-events: none;
 }
 

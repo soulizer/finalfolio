@@ -61,17 +61,19 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
   await expect(studio.locator('.guided-result-card').first().locator('.guided-result-card__index')).toHaveText('01');
   await expect(studio.locator('.guided-result-card.is-cover')).toHaveCount(0);
 
-  // A placed photo is still selectable for reuse: the page stays, the used
-  // mask stays, and the recommendation returns.
+  // A placed photo is still selectable for reuse: used photos fold into a
+  // tray that expands on demand, the page stays, and the recommendation returns.
   await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(0);
-  const usedCell = studio.locator('.guided-photo-cell').filter({ hasText: 'guided-2' });
+  await expect(studio.locator('.guided-used .ai-library-item')).toHaveCount(0);
+  await studio.locator('.guided-used__toggle').click();
+  const usedCell = studio.locator('.guided-used .guided-photo-cell').filter({ hasText: 'guided-2' });
   await expect(usedCell.locator('.ai-library-item')).toHaveClass(/is-used/);
   await usedCell.locator('.ai-library-item').click();
   await expect(usedCell.locator('.ai-library-item')).toHaveClass(/is-selected/);
   await expect(studio.locator('.guided-result-card')).toHaveCount(1);
   await expect(studio.locator('.guided-template').first()).toBeVisible();
   await usedCell.locator('.ai-library-item').click();
-  await expect(studio.locator('.guided-pool .ai-library-item.is-selected')).toHaveCount(0);
+  await expect(usedCell.locator('.ai-library-item')).not.toHaveClass(/is-selected/);
 
   // Each arranged card carries its own chapter name.
   const sectionInput = studio.locator('.guided-result-card .guided-result-card__section input').first();
@@ -115,7 +117,7 @@ test('a new draft opens on the photo wall and builds pages from photos', async (
       json: { pages: body.pages.map((_page, index) => ({ title: `AI title ${index + 1}`, deck: 'AI deck' })) },
     });
   });
-  await expect(studio.getByRole('heading', { name: 'Write the copy' })).toBeVisible();
+  await expect(studio.getByRole('heading', { name: 'Copy & style' })).toBeVisible();
   const cards = await studio.locator('.guided-text-card').count();
   expect(cards).toBe(1);
   // The chapter name reached the page that owns it.
@@ -350,8 +352,9 @@ test('dragging a page reorders the list as the pointer moves', async ({ page }) 
   await studio.locator('.guided-template').first().click();
   await expect(studio.locator('.guided-result-card')).toHaveCount(1);
 
-  // A second page from a re-used photo.
-  await studio.locator('.guided-photo-cell').filter({ hasText: 'drag-1' }).locator('.ai-library-item').click();
+  // A second page from a re-used photo (used photos live in the folded tray).
+  await studio.locator('.guided-used__toggle').click();
+  await studio.locator('.guided-used .guided-photo-cell').filter({ hasText: 'drag-1' }).locator('.ai-library-item').click();
   await studio.locator('.guided-template').first().click();
   await expect(studio.locator('.guided-result-card')).toHaveCount(2);
 

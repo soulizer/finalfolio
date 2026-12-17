@@ -2531,6 +2531,35 @@ try {
     assert.match(serverAi, /MAX_COPY_IMAGES = 6/);
     assert.match(guidedStudio, /label: ''/);
     assert.match(guidedStudio, /Upload photographs, shape the sequence page by page/);
+    // The photo-to-folio flow: selected-but-loading photos count, used photos
+    // fold away, auto-arrange reads orientation/AI tags, copy edits survive a
+    // write in flight, and per-page style controls mirror the main editor.
+    const editorLimits = await fs.readFile(path.join(rootDir, 'src/editor/limits.ts'), 'utf8');
+    assert.match(editorLimits, /PROJECT_ASSET_LIMIT = 50\b/);
+    assert.match(serverApp, /DEFAULT_MAX_ASSET_COUNT = 50;/);
+    assert.match(guidedModel, /planAutoArrangePages/);
+    assert.match(guidedModel, /templatesForSwap/);
+    assert.match(guidedStudio, /planAutoArrangePages/);
+    assert.match(guidedStudio, /pendingSelectedAssets/);
+    assert.match(guidedStudio, /guided-used__toggle/);
+    assert.match(guidedStudio, /clearSampleCopy/);
+    assert.match(guidedStudio, /applyPendingCopy/);
+    assert.match(guidedStudio, /copySnapshotRef/);
+    assert.match(guidedStudio, /is-ai-filled/);
+    assert.match(guidedStudio, /button--ai/);
+    assert.match(guidedStudio, /guided-color-popover/);
+    assert.match(guidedStudio, /guided-radius-control/);
+    assert.match(guidedStudio, /hasStoredGuidedDraft/);
+    assert.match(guidedStudio, /signedIn/);
+    assert.match(styles, /\.button--ai \{/);
+    assert.match(styles, /\.guided-field\.is-ai-filled/);
+    assert.match(styles, /\.guided-text-card\[class\*=/);
+    assert.match(styles, /\.guided-guest-banner/);
+    assert.match(styles, /\.editor-guest-banner/);
+    const homePageSource = await fs.readFile(path.join(rootDir, 'src/routes/HomePage.tsx'), 'utf8');
+    assert.match(homePageSource, /!session \? \(/);
+    const guidedAiPreAnalysis = await fs.readFile(path.join(rootDir, 'src/editor/aiPreAnalysis.ts'), 'utf8');
+    assert.match(guidedAiPreAnalysis, /setAiFeaturesEnabled/);
     assert.match(serverApp, /\/api\/ai\/copy/);
     // New templates must be usable end to end: project sanitizer, planner, CSS.
     assert.match(serverApp, /plate: \['hero'\]/);

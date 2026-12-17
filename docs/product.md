@@ -124,7 +124,7 @@ Editing rules:
 - The public reader, account strip and admin strip use the same renderer and the
   same project fonts.
 
-Limits (server-configurable): 48 pages, 64 assets, 24 files per upload, 25 MB
+Limits (server-configurable): 48 pages, 50 assets, 24 files per upload, 25 MB
 per file.
 
 ### Guided studio (photo-first entry)
@@ -132,14 +132,18 @@ per file.
 A brand-new `/editor` draft opens on the guided studio instead of the preset
 six-page skeleton. It is a **full-screen workspace**, not a modal: the photo
 library and the layout result share one screen. Two steps:
-**Photos & layout → Copy**.
+**Photos & layout → Copy & style**.
 
 - **Photos & layout**: a single screen with the library on the left, the
   matching containers below it, and **Arranged pages** on the right. Adding
   photos is the first control row: a primary **Upload photos** button, an
   **Import from URL** button and a one-line format hint; the same files can be
   dropped onto the photo grid (a dashed drop target covers it while dragging).
-  UnAlbum photos are copied into the library first and show an importing state.
+  UnAlbum photos are copied into the library first and show an importing state;
+  a selected photo still copying already counts towards the selected total and
+  drives the layout recommendations (a layout picked during the copy lands as
+  soon as the photo is ready). **Load more UnAlbum photos** sits in the same
+  row as Upload / Import from URL and never stretches full width.
   A click selects a photo, a second click removes it (no modifier needed),
   Shift selects a range and the rubber band works too. Selecting photos updates
   the recommended layouts immediately — there is no "continue to layout" step
@@ -154,33 +158,49 @@ library and the layout result share one screen. Two steps:
   page is a
   single card with its number (`01`, `02`, …) in the top-left, the template
   schematic aligned with its real photo thumbnails, and one control row holding
-  **Swap template** (any template with the same photo count), **Swap photos**
+  **Swap template** (same-count layouts first, other layouts after — fewer
+  slots drop the extra photos, more slots stay open), **Swap photos**
   (re-pick that page's photos from the set) and the chapter name stored as
-  `page.section`. The swap buttons read as pressed while their picker is open.
+  `page.section`. The swap buttons read as pressed while their picker is open,
+  and the expanded picker scrolls itself into view.
   Dragging the handle is a **live sort**: as the pointer crosses another card's
   midpoint the pages reorder immediately, so the gap that opens is exactly where
   the page will land when released; the card being dragged keeps a dashed,
   faded outline. `↑` / `↓` do the same thing from the keyboard, because reading
   order is export order; the ends are disabled so a page cannot move off the
   list.
-  Photos carry a landscape/portrait marker and, once a page holds them, a Used
-  badge under a warm translucent veil. A used photo remains selectable:
-  clicking it stages it for another page (or another use of the same photo)
-  instead of deleting it from the page it is already on, and deselecting only
-  clears the staging set. The recommended layouts are ranked by how well their
-  frame orientations fit the staged photos. Unplaced photos do not block
-  Continue, and the footer says how many are left. "Arrange the rest" fills
-  every unplaced photo with the fewest pages.
-- **Copy**: pages flow as a row-major masonry of cards (each keeps its natural
-  height, numbered in reading order, all separated by the same
+  Photos carry a landscape/portrait marker and, once a page holds them, fold
+  into a collapsed **Used photos (n)** tray (it collapses again whenever a new
+  photo is placed). Expanding it keeps them selectable for reuse: clicking one
+  stages it for another page instead of deleting it from the page it is
+  already on, and deselecting only clears the staging set. Selected tiles carry
+  a stronger translucent ink veil, an inner light ring and the check badge.
+  The recommended layouts are ranked by how well their frame orientations fit
+  the staged photos. Unplaced photos and background imports never block
+  Continue, and the footer says how many are left. "Arrange the rest" clusters
+  the remaining photos by shared AI tags, tone and orientation, then chooses
+  page sizes and layouts with a fit-aware planner instead of forcing everything
+  into a maximum-capacity template; equivalent layouts alternate for variety.
+- **Copy & style**: pages flow as a row-major masonry of cards (each keeps its
+  natural height, numbered in reading order, all separated by the same
   `--guided-gutter`) inside a single vertical scroller — no horizontal
   scrollbar. Focusing a field scrolls it to the middle of the pane.
   Every card shows its template icon and square photo thumbnails at one height,
-  can swap template/photos again, and carries a status pill (`Not written`,
-  `AI draft`, `Edited`) with a left accent once edited. Labels sit to the left
-  of the control, not above it. "Write with AI" (or per-page "Rewrite") posts to
+  can swap template/photos again, change its paper background with the shared
+  colour picker ("Background color", swatches + apply to all) and carries a
+  status pill (`Not written`, `AI draft`, `Edited`) with no extra left border.
+  Labels sit to the left of the control, not above it. **Clear sample copy**
+  (left of Write with AI) empties every copy field, disappears, and keeps the
+  pages `Not written`. **Corner radius** for the whole folio is adjustable at
+  the bottom of the step, and the step is named **Copy & style**.
+- **Write with AI** (or per-page "Regenerate copy") posts to
   `/api/ai/copy`, grounded in the page's photos and the folio brief;
-  everything stays editable before finishing. Copy is text-only: each photo is
+  everything stays editable before finishing. Every AI entry button carries a
+  faint rainbow neon halo; inputs filled by AI keep the same glow in a field
+  until the user edits that field, which removes it. Edits made while the model
+  is still writing win for those fields (others still receive the AI text) and
+  the unused AI wording is remembered: clicking **Regenerate copy** applies
+  that earlier AI draft instead of calling the model again. Copy is text-only: each photo is
   described by the AI **when it is selected**, the description is stored in
   IndexedDB keyed by the asset and copied onto the asset record (so it is saved
   with the folio and survives reloads/devices), and the copy request carries
@@ -194,7 +214,10 @@ library and the layout result share one screen. Two steps:
   template plus which photo sits in which frame. Going back to *Photos & layout*
   and returning rebuilds only the pages whose layout actually changed, so a
   finished draft keeps its text, its `AI draft`/`Edited` status and its edited
-  fields. Editing one field never invalidates the others.
+  fields. Template, photo and background changes made in *Copy & style* are
+  written back to the studio plan, so both steps always agree. Every studio
+  change is also saved to a local guided draft and restored after a reload;
+  step tabs, Back, Exit and Finish never wait for uploads/imports/AI jobs.
 - Both the library and the recommendation panel filter by orientation
   (all / landscape / portrait / square).
 - On a phone the studio is one flowing column: step tabs keep their labels, the
@@ -206,6 +229,10 @@ library and the layout result share one screen. Two steps:
 - Arranged pages reorder three ways with one visual language: a drag handle in
   the card header (with a drop line), the chevron buttons, and Alt/Meta +
   ArrowUp/Down on the focused handle. Page order is export order.
+- Guests see a sign-in reminder in the editor and in the guided studio (with
+  the choice to continue as a guest); AI copy and AI layout stay locked until
+  sign-in, and background photo analysis is gated on a session. Uploads are
+  capped at 50 photos.
 - Finishing does not reset the studio, so the editor can reopen the guided pages
   (the project card's guided entry) and adjust them; closing the tab with unsaved
   work now triggers the browser's leave confirmation. The project card puts

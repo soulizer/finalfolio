@@ -25,6 +25,11 @@ const inFlight = new Set<string>();
 let running = false;
 let suspended = false;
 let startedAt = 0;
+// AI analysis only runs for signed-in users; the editor sets this as the
+// shared session comes and goes. It starts enabled so a signed-in session can
+// immediately re-analyse a restored draft; the first guest render disables it
+// before any request leaves the page.
+let aiFeaturesEnabled = true;
 
 export type AiProfileListener = (asset: Asset, profile: AiPhotoProfile) => void;
 const profileListeners = new Set<AiProfileListener>();
@@ -53,9 +58,23 @@ function delay(ms: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 }
 
+/** Signed-in state gates every background AI call. */
+export function setAiFeaturesEnabled(enabled: boolean) {
+  if (aiFeaturesEnabled === enabled) {
+    return;
+  }
+  aiFeaturesEnabled = enabled;
+  if (!enabled) {
+    queue.clear();
+    suspended = true;
+    return;
+  }
+  suspended = false;
+}
+
 /** Queue assets for background analysis; duplicates and cached ones are skipped. */
 export function enqueueAiPreAnalysis(assets: Asset[]) {
-  if (suspended || !fastModeEnabled() || typeof window === 'undefined') {
+  if (!aiFeaturesEnabled || suspended || !fastModeEnabled() || typeof window === 'undefined') {
     return;
   }
   let queued = 0;
@@ -169,7 +188,7 @@ async function drain() {
             inputs.push(input);
           }
         }
-        if (inputs.length) {
+        if (inputs.length && !suspended && aiFeaturesEnabled) {
           await analyseBatch(inputs);
         }
       } catch (error) {

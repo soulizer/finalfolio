@@ -533,6 +533,16 @@ export function AiArrangeDialog({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [sourcePanel, setSourcePanel] = useState<'none' | 'upload' | 'url'>('none');
+  const sourcePanelRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (sourcePanel === 'none') {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      sourcePanelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [sourcePanel]);
   const [importingUnalbumIds, setImportingUnalbumIds] = useState<Set<string>>(new Set());
   // UnAlbum photos that were picked but are still being copied into the
   // library. They stay selected while the copy runs so a range or a rubber band
@@ -1458,7 +1468,7 @@ export function AiArrangeDialog({
                       type="button"
                       role="radio"
                       aria-checked={preset.id === stylePresetId}
-                      className={`ai-style-pill ${preset.id === stylePresetId ? 'is-active' : ''}`.trim()}
+                      className={`ai-style-pill button--ai ${preset.id === stylePresetId ? 'is-active' : ''}`.trim()}
                       onClick={() => void regenerateWithStyle(preset.id)}
                     >
                       {t(preset.label)}
@@ -1702,7 +1712,7 @@ export function AiArrangeDialog({
                 <div className="ai-reanalyse-row">
                   <button
                     type="button"
-                    className="button button--ghost button--small"
+                    className="button button--ghost button--small button--ai"
                     disabled={!photos.length || Boolean(analysisProgress)}
                     onClick={() => void handleReanalyseSelected()}
                   >
@@ -1758,7 +1768,7 @@ export function AiArrangeDialog({
                 </div>
 
                 {sourcePanel === 'upload' ? (
-                  <div className="ai-source-panel">
+                  <div ref={(node) => { sourcePanelRef.current = node; }} className="ai-source-panel">
                     <div
                       className={`ai-dropzone ${dragging ? 'is-dragging' : ''}`}
                       onDragOver={(event) => {
@@ -1829,6 +1839,7 @@ export function AiArrangeDialog({
 
                 {sourcePanel === 'url' ? (
                   <form
+                    ref={(node) => { sourcePanelRef.current = node; }}
                     className="ai-url-import"
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -2006,7 +2017,7 @@ export function AiArrangeDialog({
                 </button>
                 <button
                   type="button"
-                  className="button button--primary button--small"
+                  className="button button--primary button--small button--ai"
                   disabled={
                     !photos.length ||
                     !status?.enabled ||

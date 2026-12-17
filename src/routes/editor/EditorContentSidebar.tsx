@@ -150,6 +150,16 @@ export function EditorContentSidebar({
   const [importingUnalbumIds, setImportingUnalbumIds] = useState<Set<string>>(new Set());
   const pickAnchorRef = useRef<string | null>(null);
   const [importUrlOpen, setImportUrlOpen] = useState(false);
+  const importUrlFormRef = useRef<HTMLFormElement | null>(null);
+  useEffect(() => {
+    if (!importUrlOpen) {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      importUrlFormRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [importUrlOpen]);
   const remoteAssets = useMemo(() => {
     const query = assetSearch.trim().toLowerCase();
     if (!query) {
@@ -351,11 +361,21 @@ export function EditorContentSidebar({
           >
             {t('Add from URL')}
           </button>
-
+          {unalbumHasMore && !pickedIds.size ? (
+            <button
+              type="button"
+              className="button button--ghost button--small asset-rail__more"
+              disabled={unalbumLoading}
+              onClick={() => void onLoadMoreUnalbum()}
+            >
+              {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
+            </button>
+          ) : null}
         </div>
         )}
         {importUrlOpen ? (
           <form
+            ref={importUrlFormRef}
             className="import-url-form"
             onSubmit={(event) => {
               event.preventDefault();
@@ -635,16 +655,6 @@ export function EditorContentSidebar({
             </div>
           ) : null}
         </div>
-        {unalbumHasMore && !pickedIds.size ? (
-          <button
-            type="button"
-            className="button button--ghost button--small asset-rail__more"
-            disabled={unalbumLoading}
-            onClick={() => void onLoadMoreUnalbum()}
-          >
-            {unalbumLoading ? t('Loading…') : t('Load more UnAlbum photos')}
-          </button>
-        ) : null}
       </section>
       <section className="editor-panel editor-panel--content-work">
         <div className="editor-panel__toolbar">

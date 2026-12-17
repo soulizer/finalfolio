@@ -198,7 +198,7 @@ function ProviderEditorDialog({
         <footer className="admin-ai-dialog__footer">
           <button
             type="button"
-            className="button button--ghost button--small"
+            className="button button--ghost button--small button--ai"
             disabled={testBusy || saving || !provider.name || !provider.model || !provider.baseUrl}
             onClick={() => void handleTest()}
           >
@@ -489,7 +489,7 @@ export function AdminAiPanel({
                       </button>
                       <button
                         type="button"
-                        className="button button--ghost button--small"
+                        className="button button--ghost button--small button--ai"
                         disabled={aiTestBusyId === busyId || !provider.name || !provider.model || !provider.baseUrl}
                         onClick={() => void handleTestAiProvider(index)}
                       >
