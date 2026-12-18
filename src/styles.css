@@ -14328,3 +14328,21 @@ html[lang='zh-CN'] body {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Visible, actionable share failure inside the share panel instead of a
+   message that scrolls away in the status line. */
+.editor-share-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(122, 46, 46, 0.28);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 244, 241, 0.9);
+  color: #7a2e2e;
+  font-size: var(--note-font-sm);
+  line-height: 1.4;
+}

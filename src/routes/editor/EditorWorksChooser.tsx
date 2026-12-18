@@ -236,9 +236,9 @@ export function EditorWorksChooser() {
           </div>
           <div className="works-start__option">
             <button type="button" className="button button--ghost" onClick={() => void startNew('classic')}>
-              {t('New blank folio')}
+              {t('New folio')}
             </button>
-            <p>{t('Open the full editor with one empty page.')}</p>
+            <p>{t('Open the full editor with a six-page starter sequence.')}</p>
           </div>
         </section>
 

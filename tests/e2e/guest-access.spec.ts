@@ -84,3 +84,22 @@ test('a guest guided studio shows the reminder and keeps AI copy behind sign in'
   await studio.getByRole('button', { name: 'Sign in to use AI' }).click();
   await expect(page).toHaveURL(/\/auth\?next=/);
 });
+
+
+test('a guest clicking Save folio is prompted to sign in', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem('finalfolio-editor-entry', 'classic');
+    } catch {
+      // ignore
+    }
+  });
+  await page.goto('/editor/new');
+  await expect(page.locator('.editor-guest-banner')).toBeVisible();
+  await page.getByRole('button', { name: 'Save folio' }).click();
+  const dialog = page.locator('.confirm-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Sign in to save this folio?');
+  await dialog.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/auth\?next=/);
+});

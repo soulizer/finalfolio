@@ -40,7 +40,7 @@ type UseEditorProjectLifecycleOptions = HydrationSetters & {
   saveState: SaveState;
   getInitialSlot: (page?: PageData) => string | null;
   lastSavedSnapshotRef: { current: string };
-  saveProject: (options: { manual: boolean }) => Promise<void>;
+  saveProject: (options: { manual: boolean }) => Promise<unknown> | void;
   setLoadState: (state: LoadState) => void;
   setSaveState: (state: SaveState) => void;
   setLoadError: (message: string | null) => void;

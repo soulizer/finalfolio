@@ -2442,6 +2442,26 @@ const zh: Record<string, string> = {
   'Sign in to save your folio?': '先登录以保存作品？',
   'Sign in to keep your progress and share a link. You can also continue as a guest; AI features stay locked.':
     '登录后可保存进度并分享链接；也可以先以访客继续，AI 功能将保持锁定。',
+  'Folio saved.': '作品已保存。',
+  'Saved and public share link enabled.': '已保存并开启公开分享链接。',
+  'Saved and public share link regenerated.': '已保存并重新生成公开分享链接。',
+  'Folio saved, but the public link could not be created: %s':
+    '作品已保存，但未能创建公开链接：%s',
+  'Saved, but the public link could not be updated: %s':
+    '已保存，但未能更新公开链接：%s',
+  'Unable to create the public share link.': '无法创建公开分享链接。',
+  'Regenerate the public share link?': '重新生成公开分享链接？',
+  'The current link will stop working immediately. Anyone using it will need the new link.':
+    '当前链接会立即失效，正在使用它的人需要换成新链接。',
+  'Regenerate link': '重新生成链接',
+  'Try again': '再试一次',
+  'Unable to share this folio.': '无法分享这个作品。',
+  'Unable to regenerate the share link.': '无法重新生成分享链接。',
+  'New folio': '新建作品',
+  'Open the full editor with a six-page starter sequence.':
+    '打开完整编辑器，先载入一套六页起始版式，可自由调整。',
+  'Saved folios, uploads and share links live in your account. Sign in to keep this draft.':
+    '已保存的作品、上传照片和分享链接都归账户所有；登录即可保留当前草稿。',
 
 };
 

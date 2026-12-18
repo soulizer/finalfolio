@@ -70,6 +70,8 @@ test('Start from photos replaces an existing local draft with the guided studio'
 
 test('the share menu closes on an outside click', async ({ page }) => {
   await seedSavedWork(page);
+  await page.getByRole('button', { name: 'Share project' }).click();
+  await expect(page.getByLabel('Share link')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('More share actions').click();
   const menu = page.locator('.menu-button__panel');
   await expect(menu).toBeVisible();

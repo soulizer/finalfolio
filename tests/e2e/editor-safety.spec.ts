@@ -43,7 +43,8 @@ test('the share menu supports keyboard navigation and Escape', async ({ page }) 
   await signIn(page, '/editor/new');
   await page.getByRole('button', { name: 'Save folio' }).click();
   await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
-  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Share project' }).click();
+  await expect(page.getByLabel('Share link')).toBeVisible({ timeout: 20_000 });
 
   const trigger = page.getByLabel('More share actions');
   await trigger.focus();

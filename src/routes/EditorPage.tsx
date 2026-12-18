@@ -355,6 +355,8 @@ export function EditorPage() {
   const [assetRetryTargetId, setAssetRetryTargetId] = useState<string | null>(null);
   const [saveConflict, setSaveConflict] = useState<string | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const shareRetryRef = useRef<(() => Promise<void>) | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [shareCopyState, setShareCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -745,12 +747,12 @@ export function EditorPage() {
     applyServerProjectRecord,
     handleCopyPublicShareLink,
     handleDisableProjectShare,
-    handleEnableProjectShare,
   } = persistenceActions;
   const saveProjectRef = useRef(persistenceActions.saveProject);
   saveProjectRef.current = persistenceActions.saveProject;
   const saveProject = useCallback(
-    (options: { manual: boolean }) => saveProjectRef.current(options),
+    (options: { manual: boolean; share?: boolean; rotateShare?: boolean }) =>
+      saveProjectRef.current(options),
     [],
   );
   const initialProjectSnapshotRef = useRef(JSON.stringify(initialProject));
@@ -1919,15 +1921,85 @@ export function EditorPage() {
     project.assets.length > 0 ||
     project.pages.some((page) => Object.values(page.slots).some(Boolean));
 
+  const shareSnapshotDirty =
+    Boolean(projectRecord) && JSON.stringify(project) !== lastSavedSnapshotRef.current;
+
+  async function performShare() {
+    setShareError(null);
+    setShareBusy(true);
+    try {
+      const result = await saveProject({ manual: true, share: true });
+      if (!result.saved) {
+        setShareError(result.error);
+        shareRetryRef.current = performShare;
+        return;
+      }
+      if (result.shareError) {
+        setShareError(result.shareError);
+        shareRetryRef.current = performShare;
+      }
+    } catch (error) {
+      setShareError(error instanceof Error ? error.message : t('Unable to share this folio.'));
+      shareRetryRef.current = performShare;
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function performRotateShare() {
+    setShareError(null);
+    setShareBusy(true);
+    try {
+      const result = await saveProject({ manual: true, share: true, rotateShare: true });
+      if (!result.saved) {
+        setShareError(result.error);
+        shareRetryRef.current = performRotateShare;
+        return;
+      }
+      if (result.shareError) {
+        setShareError(result.shareError);
+        shareRetryRef.current = performRotateShare;
+      }
+    } catch (error) {
+      setShareError(error instanceof Error ? error.message : t('Unable to regenerate the share link.'));
+      shareRetryRef.current = performRotateShare;
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function handleShareRetry() {
+    setShareError(null);
+    const retry = shareRetryRef.current ?? performShare;
+    shareRetryRef.current = null;
+    await retry();
+  }
+
+  const ensureSharedContentSaved = async (): Promise<boolean> => {
+    if (!projectRecord || !shareSnapshotDirty) {
+      return true;
+    }
+    const result = await saveProject({ manual: true });
+    if (!result.saved) {
+      setShareError(result.error);
+      shareRetryRef.current = performShare;
+      return false;
+    }
+    if ('shareError' in result && result.shareError) {
+      setShareError(result.shareError);
+      shareRetryRef.current = performShare;
+      return false;
+    }
+    return true;
+  };
+
   /**
-   * A public link needs a saved folio. Instead of leaving a dead "Share"
-   * button, ask for the save and do both, or send a guest to sign in.
+   * A public link needs a saved folio. Ask for the save and do both in one
+   * action; for an already-saved private folio, save pending edits first and
+   * then publish, so the live link always matches what the editor shows.
    */
   async function handleShareRequest() {
-    if (projectRecord) {
-      await handleEnableProjectShare();
-      return;
-    }
+    setShareError(null);
     if (!session) {
       const signIn = await confirmAction({
         title: t('Sign in to share this folio?'),
@@ -1939,16 +2011,88 @@ export function EditorPage() {
       }
       return;
     }
-    const saveFirst = await confirmAction({
-      title: t('Save this folio before sharing?'),
-      body: t('A public link needs a saved folio. Save it now, then share it.'),
-      confirmLabel: t('Save and share'),
-      cancelLabel: t('Not now'),
+    if (!projectRecord) {
+      const saveFirst = await confirmAction({
+        title: t('Save this folio before sharing?'),
+        body: t('A public link needs a saved folio. Save it now, then share it.'),
+        confirmLabel: t('Save and share'),
+        cancelLabel: t('Not now'),
+      });
+      if (!saveFirst) {
+        return;
+      }
+    }
+    shareRetryRef.current = performShare;
+    await performShare();
+  }
+
+  async function handleRegenerateShare() {
+    const confirmed = await confirmAction({
+      title: t('Regenerate the public share link?'),
+      body: t('The current link will stop working immediately. Anyone using it will need the new link.'),
+      confirmLabel: t('Regenerate link'),
+      cancelLabel: t('Cancel'),
     });
-    if (!saveFirst) {
+    if (!confirmed) {
       return;
     }
-    await saveProject({ manual: true });
+    shareRetryRef.current = performRotateShare;
+    await performRotateShare();
+  }
+
+  async function handleCopyWithLatestSave() {
+    setShareError(null);
+    setShareBusy(true);
+    try {
+      if (!(await ensureSharedContentSaved())) {
+        return;
+      }
+      await handleCopyPublicShareLink();
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function handleOpenSharedWithLatestSave() {
+    setShareError(null);
+    setShareBusy(true);
+    try {
+      if (!(await ensureSharedContentSaved())) {
+        return;
+      }
+      if (projectRecord?.share.path) {
+        window.open(projectRecord.share.path, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function handleDisableShareWithReset() {
+    setShareError(null);
+    shareRetryRef.current = null;
+    await handleDisableProjectShare();
+  }
+
+  /**
+   * Saving a guest draft needs an account: prompt sign-in instead of printing
+   * a status-line message that is easy to miss.
+   */
+  function handleSaveRequest() {
+    if (!session) {
+      void confirmAction({
+        title: t('Sign in to save this folio?'),
+        body: t('Saved folios, uploads and share links live in your account. Sign in to keep this draft.'),
+        confirmLabel: t('Sign in'),
+        cancelLabel: t('Not now'),
+      }).then((signIn) => {
+        if (signIn) {
+          navigate(`/auth?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`);
+        }
+      });
+      return;
+    }
+    void saveProject({ manual: true });
   }
 
   const sharePanelBody = (
@@ -1959,6 +2103,19 @@ export function EditorPage() {
           {!projectRecord ? t('Save first') : projectRecord.share.enabled ? t('Live') : t('Off')}
         </span>
       </div>
+      {shareError ? (
+        <div className="editor-share-error" role="alert">
+          <span>{shareError}</span>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            disabled={shareBusy || legacyProjectReadOnly}
+            onClick={() => void handleShareRetry()}
+          >
+            {t('Try again')}
+          </button>
+        </div>
+      ) : null}
             {!projectRecord || !projectRecord.share.enabled ? (
               <p className="panel-note">
                 {!projectRecord
@@ -1987,7 +2144,7 @@ export function EditorPage() {
                   type="button"
                   className="button button--primary button--small"
                   disabled={shareBusy}
-                  onClick={() => void handleCopyPublicShareLink()}
+                  onClick={() => void handleCopyWithLatestSave()}
                 >
                   {publicShareCopyLabel}
                 </button>
@@ -1997,11 +2154,7 @@ export function EditorPage() {
                     role="menuitem"
                     className="menu-button__item"
                     disabled={shareBusy}
-                    onClick={() => {
-                      if (projectRecord?.share.path) {
-                        window.open(projectRecord.share.path, '_blank', 'noopener,noreferrer');
-                      }
-                    }}
+                    onClick={() => void handleOpenSharedWithLatestSave()}
                   >
                     {t('Open shared')}
                   </button>
@@ -2010,7 +2163,7 @@ export function EditorPage() {
                     role="menuitem"
                     className="menu-button__item"
                     disabled={shareBusy || legacyProjectReadOnly}
-                    onClick={() => void handleEnableProjectShare({ rotate: true })}
+                    onClick={() => void handleRegenerateShare()}
                   >
                     {shareBusy ? t('Updating…') : t('Regenerate')}
                   </button>
@@ -2019,7 +2172,7 @@ export function EditorPage() {
                     role="menuitem"
                     className="menu-button__item"
                     disabled={shareBusy || legacyProjectReadOnly}
-                    onClick={() => void handleDisableProjectShare()}
+                    onClick={() => void handleDisableShareWithReset()}
                   >
                     {shareBusy ? t('Updating…') : t('Disable')}
                   </button>
@@ -2635,7 +2788,7 @@ export function EditorPage() {
               saveDisabled={saveState === 'saving' || libraryBusy || exportActionBusy}
               newDraftDisabled={libraryBusy || exportActionBusy}
               onTitleChange={(value) => updateProject((current) => ({ ...current, title: value }))}
-              onSaveProject={() => void saveProject({ manual: true })}
+              onSaveProject={handleSaveRequest}
               onStartNewDraft={handleStartNewDraft}
               onOpenGuidedStudio={openGuidedStudio}
               onOpenAiArrange={openAiDialog}
@@ -2838,6 +2991,7 @@ export function EditorPage() {
             onUseTemplates={() => {
               writeEditorEntryPreference('classic');
               setGuidedOpen(false);
+              setTemplatePacksOpen(true);
             }}
           />
         </Suspense>

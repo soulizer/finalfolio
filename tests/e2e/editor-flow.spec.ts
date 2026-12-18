@@ -54,6 +54,11 @@ test('upload, save, reopen, share, and export the editor flow', async ({ page })
   const editorUrl = page.url();
   expect(editorUrl).toContain('/editor/');
 
+  // Saving alone keeps the folio private; publishing is explicit.
+  await expect(page.getByLabel('Share link')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Share project' }).click();
+  await expect(page.getByLabel('Share link')).toBeVisible({ timeout: 20_000 });
+
   await page.reload();
   await expect(projectTitleInput).toHaveValue(title);
   const publicShareUrl = await page.getByLabel('Share link').inputValue();

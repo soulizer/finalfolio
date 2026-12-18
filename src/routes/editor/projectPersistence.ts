@@ -47,8 +47,16 @@ type ApplyServerProjectRecordStateOptions = {
   setMessage: (message: string | null) => void;
 };
 
+export type SaveProjectResult =
+  | { saved: false; record: ProjectRecord | null; error: string }
+  | { saved: true; record: ProjectRecord; shared: boolean; shareError?: string };
+
 type SaveProjectRecordOptions = {
   manual: boolean;
+  /** Create/enable the public link as part of this save. */
+  share?: boolean;
+  /** Regenerate an already-live link instead of keeping it. */
+  rotateShare?: boolean;
   getCurrentProject?: () => ProjectState;
   onConflict?: (message: string) => void;
   onProjectMissing?: (message: string) => void;
@@ -164,9 +172,19 @@ export function createEditorProjectPersistenceActions({
     });
   }
 
-  async function saveProject({ manual }: { manual: boolean }) {
-    await saveProjectRecord({
+  async function saveProject({
+    manual,
+    share = false,
+    rotateShare = false,
+  }: {
+    manual: boolean;
+    share?: boolean;
+    rotateShare?: boolean;
+  }) {
+    return saveProjectRecord({
       manual,
+      share,
+      rotateShare,
       getCurrentProject,
       onConflict,
       onProjectMissing,
@@ -362,6 +380,8 @@ export function createPersistableProjectSnapshot(currentProject: ProjectState, o
 
 export async function saveProjectRecord({
   manual,
+  share = false,
+  rotateShare = false,
   getCurrentProject,
   onConflict,
   onProjectMissing,
@@ -376,30 +396,37 @@ export async function saveProjectRecord({
   applyServerProjectRecord,
   formatSavedAt,
   navigate,
-}: SaveProjectRecordOptions) {
+}: SaveProjectRecordOptions): Promise<SaveProjectResult> {
   const legacyReadOnly = Boolean(projectRecord && !projectRecord.ownerUserId && session?.role !== 'admin');
   const needsSession = !projectRecord || Boolean(projectRecord?.ownerUserId) || legacyReadOnly;
   if (legacyReadOnly) {
+    const error = translate('This legacy project is read-only. Duplicate it into your account before saving changes.');
     setSaveState('error');
-    setMessage(translate('This legacy project is read-only. Duplicate it into your account before saving changes.'));
-    return;
+    setMessage(error);
+    return { saved: false, record: projectRecord, error };
   }
 
   if (needsSession && !session) {
     setSaveState(projectRecord ? 'error' : 'draft');
-    setMessage(translate(projectRecord ? 'Sign in again to save this owned project.' : 'Sign in to create a saved project link.'));
-    return;
+    const error = translate(projectRecord ? 'Sign in again to save this owned project.' : 'Sign in to create a saved project link.');
+    setMessage(error);
+    return { saved: false, record: projectRecord, error };
   }
 
   const snapshot = JSON.stringify(project);
-  if (projectRecord && snapshot === lastSavedSnapshotRef.current && !manual) {
-    return;
+  if (projectRecord && snapshot === lastSavedSnapshotRef.current && !manual && !share && !rotateShare) {
+    return {
+      saved: true,
+      record: projectRecord,
+      shared: Boolean(projectRecord.share?.enabled),
+    };
   }
 
   if (project.assets.some((asset) => asset.src.startsWith('blob:') || asset.src.startsWith('guest-upload://'))) {
     setSaveState('dirty');
-    setMessage(translate('Local photos are still being attached. This folio will save automatically once they finish.'));
-    return;
+    const error = translate('Local photos are still being attached. This folio will save automatically once they finish.');
+    setMessage(error);
+    return { saved: false, record: projectRecord, error };
   }
 
   const requestSnapshot = snapshot;
@@ -412,41 +439,56 @@ export async function saveProjectRecord({
       ? await persistProject(projectRecord.id, projectToPersist, projectRecord.rev, { autosave: !manual })
       : await createProject(projectToPersist);
 
-    let shareCreated = Boolean(record.share?.enabled);
-    if (!projectRecord && !shareCreated) {
+    let shared = Boolean(record.share?.enabled);
+    let shareError: string | undefined;
+    if ((share || rotateShare) && (!shared || rotateShare)) {
       try {
-        record = await enableProjectShare(record.id);
-        shareCreated = Boolean(record.share?.enabled);
-      } catch {
-        shareCreated = false;
+        record = await enableProjectShare(record.id, { rotate: rotateShare });
+        shared = Boolean(record.share?.enabled);
+      } catch (shareFailure) {
+        shareError =
+          shareFailure instanceof Error
+            ? shareFailure.message
+            : translate('Unable to create the public share link.');
+        shared = false;
       }
     }
 
-    applyServerProjectRecord(
-      record,
-      projectRecord
-        ? formatSavedAt(record.updatedAt)
-        : translate(
-            shareCreated
-              ? 'Folio saved and public link created.'
-              : 'Folio saved. Open the share section to create a public link.',
-          ),
-      {
-        requestSnapshot,
-      },
-    );
+    const nextMessage = !projectRecord
+      ? shareError
+        ? translate('Folio saved, but the public link could not be created: %s').replace('%s', shareError)
+        : shared
+          ? translate('Folio saved and public link created.')
+          : translate('Folio saved.')
+      : shareError
+        ? translate('Saved, but the public link could not be updated: %s').replace('%s', shareError)
+        : rotateShare
+          ? translate('Saved and public share link regenerated.')
+          : share && shared
+            ? translate('Saved and public share link enabled.')
+            : formatSavedAt(record.updatedAt);
+
+    applyServerProjectRecord(record, nextMessage, {
+      requestSnapshot,
+    });
 
     onSaveSuccess?.();
 
     if (!projectRecord) {
       startTransition(() => navigate(record.sharePath, { replace: true }));
     }
+    return {
+      saved: true,
+      record,
+      shared: shared && !shareError,
+      ...(shareError ? { shareError } : {}),
+    };
   } catch (error) {
     setSaveState('error');
     const messageText = error instanceof Error ? error.message : 'Save failed.';
     if ((error as { status?: number }).status === 404) {
       onProjectMissing?.(messageText);
-      return;
+      return { saved: false, record: projectRecord, error: messageText };
     }
     setMessage(messageText);
 
@@ -465,6 +507,7 @@ export async function saveProjectRecord({
         window.location.reload();
       }
     }
+    return { saved: false, record: projectRecord, error: messageText };
   }
 }
 

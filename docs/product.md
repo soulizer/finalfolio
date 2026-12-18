@@ -235,7 +235,9 @@ library and the layout result share one screen. Two steps:
   bursts coalesce so one undo restores the text from before the burst), **Preview**,
   **Start from a template** and **Exit**. Preview opens a modal rendering every
   real page with the chosen layout, copy, paper theme and corner radius using
-  the same `MagazinePreview` as the editor/export.
+  the same `MagazinePreview` as the editor/export. **Start from a template**
+  switches to the classic template-first flow and opens the template pack
+  picker right away.
 - Failed uploads stay visible as a **“1 photo did not upload”** notice with
   **Retry**; retried photos join the selection when they finish. A restored
   local guided draft announces **Restored your saved draft.**
@@ -279,10 +281,17 @@ canvas/copy now fit inside its frame instead of overlapping.
 ## 4. Sharing and export
 
 - Share links are read-only and can be enabled/disabled per project.
-- Sharing an unsaved folio asks **Save this folio before sharing?** and saves +
-  publishes in one step; guests are offered sign-in instead of a dead button.
-  Saving a new folio creates its public link (the panel then shows the live
-  link and view count).
+- **Save keeps a new folio private.** Sharing an unsaved folio asks **Save this
+  folio before sharing?**; **Save and share** creates the project and its public
+  link in one atomic action. **Share project** on an already-saved private folio
+  saves pending edits before publishing, so the live link matches the editor.
+- **Copy public link** and **Open shared** flush pending edits first;
+  **Regenerate** confirms first and warns that the old link stops working
+  immediately. Share failures stay visible inside the share panel with a
+  **Try again** action instead of disappearing into the status line.
+- Guests clicking Save or Share are prompted to sign in (keeping the current
+  URL as `next`), instead of a silent no-op; the works chooser's classic entry
+  is **New folio**, opening the full editor with its six-page starter sequence.
 - Public payload includes the folio, its assets, frame radius, fonts and the
   owner's username (never the owner's email).
 - PDF export uses pdf-lib and the print renderer; JPG export supports a page ZIP

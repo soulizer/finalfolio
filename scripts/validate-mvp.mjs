@@ -2555,6 +2555,23 @@ try {
     assert.match(guidedStudio, /guided-preview-dialog/);
     assert.match(guidedStudio, /guided-upload-retry/);
     assert.match(guidedStudio, /MagazinePreview/);
+    // Sharing must save + publish explicitly, surface failures and confirm
+    // destructive link rotation; saving alone leaves a folio private.
+    const persistenceSource = await fs.readFile(path.join(rootDir, 'src/routes/editor/projectPersistence.ts'), 'utf8');
+    assert.match(persistenceSource, /export type SaveProjectResult/);
+    assert.match(persistenceSource, /rotateShare/);
+    assert.match(persistenceSource, /shareError/);
+    assert.doesNotMatch(persistenceSource, /if \(!projectRecord && !shareCreated\)/);
+    assert.match(editorPage, /editor-share-error/);
+    assert.match(editorPage, /performShare/);
+    assert.match(editorPage, /handleCopyWithLatestSave/);
+    assert.match(editorPage, /Regenerate the public share link\?/);
+    assert.match(editorPage, /setTemplatePacksOpen\(true\)/);
+    assert.match(editorPage, /handleSaveRequest/);
+    const worksChooserSource = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorWorksChooser.tsx'), 'utf8');
+    assert.match(worksChooserSource, /New folio/);
+    assert.match(worksChooserSource, /six-page starter sequence/);
+    assert.match(styles, /\.editor-share-error \{/);
     assert.match(styles, /\.guided-preview-dialog \{/);
     assert.match(styles, /\.magazine-sheet--guided-preview \{/);
     assert.match(styles, /\.guided-upload-retry \{/);

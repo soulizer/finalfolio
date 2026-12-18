@@ -544,3 +544,18 @@ test('guided studio preview renders the real pages, and failed uploads can be re
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+
+test('Start from a template opens the template picker from the guided studio', async ({ page }) => {
+  await clearEditorEntry(page);
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+  await expect(studio).toBeVisible({ timeout: 20_000 });
+  await studio.getByRole('button', { name: 'Start from a template' }).click();
+  const dialog = page.locator('.layout-picker-dialog--packs');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Built-in folio starters' })).toBeVisible();
+  await expect(dialog.locator('.template-pack-card').first()).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+});
