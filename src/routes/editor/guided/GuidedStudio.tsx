@@ -838,14 +838,23 @@ export function GuidedStudio({
               // An unreadable cache simply means this photo is placed by shape.
             }
           }
-          return { id, orientation: photoOrientation(asset), tags, description };
+          return {
+            id,
+            orientation: photoOrientation(asset),
+            tags,
+            description,
+            aspect: asset.width && asset.height ? asset.width / asset.height : undefined,
+          };
         }),
     );
     const photos: AutoArrangePhoto[] = arrangedPhotos.filter(
       (photo): photo is NonNullable<typeof photo> => Boolean(photo),
     );
 
-    const pages = planAutoArrangePages(photos);
+    const pages = planAutoArrangePages(photos, {
+      hasExistingPages: arrangedPages.length > 0,
+      lastTemplate: arrangedPages[arrangedPages.length - 1]?.template ?? null,
+    });
     if (!pages.length) {
       return;
     }

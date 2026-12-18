@@ -383,3 +383,82 @@ test('copy-step changes survive a return to photos and a layout swap can change 
   await expect(restored).toHaveClass(/magazine-page--theme-pale-blue/);
   await expect(restored.locator('.layout-thumb--cover')).toHaveCount(1);
 });
+
+test('auto arrange gives six portraits an editorial rhythm instead of a hexa grid', async ({ page }) => {
+  await clearEditorEntry(page);
+  await mockAnalysis(page);
+  await page.route('**/api/account/uploads**', (route) => route.fulfill({ json: { uploads: [] } }));
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+  const buffers = await Promise.all(
+    Array.from({ length: 6 }, (_, index) => canvasPng(page, 320, 480, `hsl(${index * 40}, 40%, 50%)`)),
+  );
+  await uploadPngs(
+    page,
+    studio,
+    buffers.map((buffer, index) => ({ name: `portrait-${index}.png`, buffer })),
+  );
+  await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(6, { timeout: 60_000 });
+  await studio.getByRole('button', { name: 'Arrange the rest' }).click();
+  await expect(studio.locator('.guided-result-card')).toHaveCount(3, { timeout: 20_000 });
+  await expect(studio.locator('.guided-result-card .layout-thumb--hexa')).toHaveCount(0);
+  await expect(studio.locator('.guided-result-card .layout-thumb--quintet')).toHaveCount(0);
+  const templates = await studio
+    .locator('.guided-result-card .layout-thumb')
+    .evaluateAll((nodes) => nodes.map((node) => node.className));
+  expect(templates.join(' ')).toContain('layout-thumb--cover');
+  expect(templates.join(' ')).toContain('layout-thumb--diptych');
+  expect(templates.join(' ')).toContain('layout-thumb--triptych');
+  await expect(studio.locator('.guided-result-card .guided-result-photo')).toHaveCount(6);
+});
+
+test('auto arrange groups photos by AI scene tags', async ({ page }) => {
+  await clearEditorEntry(page);
+  await page.route('**/api/account/uploads**', (route) => route.fulfill({ json: { uploads: [] } }));
+  let analyzeCalls = 0;
+  await page.route('**/api/ai/analyze', async (route) => {
+    analyzeCalls += 1;
+    const body = route.request().postDataJSON() as { images?: Array<{ name?: string }> } | null;
+    const images = body?.images ?? [];
+    await route.fulfill({
+      json: {
+        profiles: images.map((image, index) => {
+          const name = image.name ?? '';
+          const mountain = name.startsWith('mountain');
+          return {
+            index,
+            description: mountain ? 'Mist over a mountain valley.' : 'A busy city street at night.',
+            tags: mountain ? ['scene:mountain', 'colour:cool'] : ['scene:city', 'colour:warm'],
+          };
+        }),
+      },
+    });
+  });
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+  const buffers = await Promise.all(
+    Array.from({ length: 6 }, (_, index) => canvasPng(page, 320, 480, `hsl(${index * 35}, 40%, 50%)`)),
+  );
+  const names = ['mountain-1', 'city-1', 'mountain-2', 'city-2', 'mountain-3', 'city-3'];
+  await uploadPngs(
+    page,
+    studio,
+    buffers.map((buffer, index) => ({ name: `${names[index]}.png`, buffer })),
+  );
+  await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(6, { timeout: 60_000 });
+  await expect.poll(() => analyzeCalls, { timeout: 15_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(900);
+  await studio.getByRole('button', { name: 'Arrange the rest' }).click();
+  await expect(studio.locator('.guided-result-card').first()).toBeVisible({ timeout: 20_000 });
+  const groups = await studio.locator('.guided-result-card').evaluateAll((cards) =>
+    cards.map((card) =>
+      Array.from(card.querySelectorAll('.guided-result-photo')).map(
+        (photo) => (photo.getAttribute('title') ?? '').startsWith('mountain') ? 'mountain' : 'city',
+      ),
+    ),
+  );
+  expect(groups.flat().length).toBe(6);
+  for (const group of groups) {
+    expect(new Set(group).size, `mixed group ${group.join(',')}`).toBe(1);
+  }
+});

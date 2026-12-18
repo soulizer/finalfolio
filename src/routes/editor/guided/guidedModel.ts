@@ -61,6 +61,15 @@ export type AutoArrangePhoto = {
   orientation: PhotoOrientation | null;
   tags?: string[];
   description?: string;
+  /** Width divided by height, when known. */
+  aspect?: number;
+};
+
+export type AutoArrangeOptions = {
+  /** Existing pages already sit before this run (so no cover opener here). */
+  hasExistingPages?: boolean;
+  /** Last template before this run, so the first new page does not repeat it. */
+  lastTemplate?: TemplateId | null;
 };
 
 /** A page planned by the studio before it gets a studio id. */
@@ -204,25 +213,59 @@ export function templatesForSizes(sizes: number[]): TemplateId[] {
     .filter((template): template is TemplateId => Boolean(template));
 }
 
+const DESCRIPTION_STOP_WORDS = new Set([
+  'the', 'and', 'with', 'this', 'that', 'from', 'into', 'over', 'under', 'near',
+  'seen', 'photo', 'image', 'shot', 'there', 'their', 'while', 'where', 'when',
+  'have', 'has', 'was', 'were', 'are', 'for', 'its', 'his', 'her', 'she', 'him',
+  'they', 'them', 'then', 'than', 'but', 'not', 'you', 'your', 'our', 'out',
+  'off', 'onto', 'about', 'above', 'below', 'between', 'through', 'during',
+  'before', 'after', 'again', 'very', 'just', 'also', 'one', 'two', 'three',
+  'some', 'more', 'most', 'all', 'can', 'will', 'would', 'could', 'should',
+]);
+
+/** Lowercased keywords from a description (Latin words and CJK character bigrams). */
+function descriptionTokens(description?: string): string[] {
+  if (!description) {
+    return [];
+  }
+  const text = description.toLowerCase();
+  const tokens = new Set<string>();
+  for (const word of text.match(/[a-z]{3,}/g) ?? []) {
+    if (!DESCRIPTION_STOP_WORDS.has(word)) {
+      tokens.add(word);
+    }
+  }
+  for (const run of text.match(/[\u4e00-\u9fff]+/g) ?? []) {
+    if (run.length > 1 && run.length <= 6) {
+      tokens.add(run);
+    }
+    for (let index = 0; index < run.length - 1; index += 1) {
+      tokens.add(run.slice(index, index + 2));
+    }
+  }
+  return Array.from(tokens);
+}
+
 /**
- * Normalizes a photo's tags/description into simple text snippets. The AI
- * profiles use namespaced tags such as `scene:harbour` or `colour:cool`, so the
- * suffix is also searchable as a plain word.
+ * Normalizes a photo's tags and description into searchable text snippets. The
+ * AI profiles use namespaced tags such as `scene:harbour` or `colour:cool`, so
+ * the suffix is also searchable as a plain word.
  */
 function photoTagTokens(photo: AutoArrangePhoto): string[] {
-  const tokens: string[] = [];
+  const tokens = new Set<string>();
   (photo.tags ?? []).forEach((rawTag) => {
     const tag = rawTag.trim().toLowerCase();
     if (!tag) {
       return;
     }
-    tokens.push(tag);
+    tokens.add(tag);
     const separator = tag.indexOf(':');
     if (separator > 0 && separator < tag.length - 1) {
-      tokens.push(tag.slice(separator + 1));
+      tokens.add(tag.slice(separator + 1));
     }
   });
-  return Array.from(new Set(tokens));
+  descriptionTokens(photo.description).forEach((token) => tokens.add(token));
+  return Array.from(tokens);
 }
 
 /** Coarse colour/tone bucket from the profile's tags and description. */
@@ -231,74 +274,102 @@ function photoTone(photo: AutoArrangePhoto, tokens: string[]): string | null {
   if (colourTag) {
     return colourTag.replace(/^colou?r[:-]/, '') || colourTag;
   }
-  const text = `${tokens.join(' ')} ${photo.description ?? ''}`.toLowerCase();
+  const text = `${tokens.join(' ')} ${photo.description ?? ''} ${(photo.tags ?? []).join(' ')}`.toLowerCase();
   if (!text.trim()) {
     return null;
   }
-  if (/cool|blue|teal|winter|night|moon|sea|ocean/.test(text)) return 'cool';
-  if (/warm|gold|yellow|orange|sunset|sunrise|amber|autumn/.test(text)) return 'warm';
-  if (/dark|shadow|black|low.?key/.test(text)) return 'dark';
-  if (/bright|pale|pastel|white|daylight|light/.test(text)) return 'bright';
-  if (/vivid|vibrant|saturated|colorful|red|green|pink|purple/.test(text)) return 'vivid';
-  if (/mono|grey|gray|black.?and.?white/.test(text)) return 'mono';
+  if (/cool|blue|teal|winter|night|moon|sea|ocean|冷|蓝|青|冬|夜|月|海|湖|雪/.test(text)) return 'cool';
+  if (/warm|gold|yellow|orange|sunset|sunrise|amber|autumn|暖|金黄|黄|橙|日落|夕阳|黄昏|秋|火/.test(text)) return 'warm';
+  if (/dark|shadow|black|low.?key|暗|黑|阴影|低调/.test(text)) return 'dark';
+  if (/bright|pale|pastel|white|daylight|light|亮|白|浅|清新|晨|光/.test(text)) return 'bright';
+  if (/vivid|vibrant|saturated|colorful|red|green|pink|purple|鲜艳|饱和|彩|红|绿|粉|紫/.test(text)) return 'vivid';
+  if (/mono|grey|gray|black.?and.?white|黑白|灰|单色/.test(text)) return 'mono';
   return null;
 }
 
-function tokenAffinity(left: string[], right: string[]): number {
-  if (!left.length || !right.length) {
-    return 0;
+function defaultAspect(orientation: PhotoOrientation | null): number {
+  if (orientation === 'landscape') {
+    return 1.5;
   }
-  const rightSet = new Set(right);
-  let shared = 0;
-  left.forEach((token) => {
-    if (rightSet.has(token)) {
-      shared += 1;
-    }
-  });
-  return shared * 1.5 + (left[0] === right[0] ? 1.5 : 0);
+  if (orientation === 'portrait') {
+    return 1 / 1.5;
+  }
+  return 1;
 }
 
+type ArrangementProfile = {
+  photo: AutoArrangePhoto;
+  index: number;
+  weights: Map<string, number>;
+  norm2: number;
+  tone: string | null;
+  orientation: PhotoOrientation | null;
+  aspect: number;
+};
+
 /**
- * Orders photos so similar scenes, tones and orientations sit next to each
- * other. A greedy nearest-neighbour pass keeps the user's original order as the
- * tie-breaker and is O(n²) for a maximum of 50 photos.
+ * Builds one bag-of-keywords profile per photo. Tokens are weighted by their
+ * inverse document frequency across this set, so a tag shared by every photo
+ * (for example `scene:test`) contributes almost nothing while a scene or
+ * subject that distinguishes two photos counts strongly.
  */
-function orderPhotosForArrangement(photos: AutoArrangePhoto[]): AutoArrangePhoto[] {
-  if (photos.length <= 1) {
-    return [...photos];
-  }
-  const profiles = photos.map((photo) => ({
-    photo,
-    tokens: photoTagTokens(photo),
-    tone: photoTone(photo, photoTagTokens(photo)),
-  }));
-  const remaining = [...profiles];
-  const ordered: typeof profiles = [];
-  ordered.push(remaining.splice(0, 1)[0]);
-  while (remaining.length) {
-    const last = ordered[ordered.length - 1];
-    let pickIndex = 0;
-    let bestScore = -Infinity;
-    remaining.forEach((candidate, index) => {
-      let score = tokenAffinity(last.tokens, candidate.tokens);
-      if (last.tone && candidate.tone && last.tone === candidate.tone) {
-        score += 1.2;
-      }
-      if (
-        last.photo.orientation &&
-        candidate.photo.orientation &&
-        last.photo.orientation === candidate.photo.orientation
-      ) {
-        score += 0.9;
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        pickIndex = index;
-      }
+function buildArrangementProfiles(photos: AutoArrangePhoto[]): ArrangementProfile[] {
+  const tokenLists = photos.map((photo) => photoTagTokens(photo));
+  const documentFrequency = new Map<string, number>();
+  tokenLists.forEach((tokens) => {
+    tokens.forEach((token) => {
+      documentFrequency.set(token, (documentFrequency.get(token) ?? 0) + 1);
     });
-    ordered.push(remaining.splice(pickIndex, 1)[0]);
+  });
+  const total = Math.max(1, photos.length);
+  return photos.map((photo, index) => {
+    const weights = new Map<string, number>();
+    let norm2 = 0;
+    tokenLists[index].forEach((token) => {
+      const frequency = documentFrequency.get(token) ?? 1;
+      const weight = Math.max(0.25, Math.log((total + 1) / (frequency + 1)) + 0.35);
+      weights.set(token, weight);
+      norm2 += weight * weight;
+    });
+    const aspect =
+      typeof photo.aspect === 'number' && Number.isFinite(photo.aspect) && photo.aspect > 0
+        ? photo.aspect
+        : defaultAspect(photo.orientation);
+    return {
+      photo,
+      index,
+      weights,
+      norm2,
+      tone: photoTone(photo, tokenLists[index]),
+      orientation: photo.orientation,
+      aspect,
+    };
+  });
+}
+
+function profileSimilarity(a: ArrangementProfile, b: ArrangementProfile): number {
+  const [small, large] = a.weights.size <= b.weights.size ? [a, b] : [b, a];
+  let dot = 0;
+  small.weights.forEach((weight, token) => {
+    const other = large.weights.get(token);
+    if (other) {
+      dot += weight * other;
+    }
+  });
+  let similarity = a.norm2 > 0 && b.norm2 > 0 ? dot / Math.sqrt(a.norm2 * b.norm2) : 0;
+  if (a.tone && b.tone && a.tone === b.tone) {
+    similarity += 0.22;
   }
-  return ordered.map((entry) => entry.photo);
+  if (a.orientation && b.orientation && a.orientation === b.orientation) {
+    similarity += 0.1;
+  }
+  const aspectDifference = Math.abs(Math.log(a.aspect / b.aspect));
+  if (aspectDifference < 0.2) {
+    similarity += 0.06;
+  } else if (aspectDifference < 0.45) {
+    similarity += 0.03;
+  }
+  return similarity;
 }
 
 /**
@@ -362,95 +433,236 @@ export function planPagesForSizes(sizes: number[], photos: AutoArrangePhoto[]): 
   return pages;
 }
 
+// Editorial weights for the auto-arrange planner.
+const AUTO_ORIENTATION_WEIGHT = 1.25;
+const AUTO_COHERENCE_WEIGHT = 1.15;
+const AUTO_REPEAT_TEMPLATE_PENALTY = 1.15;
+const AUTO_REPEAT_SIZE_PENALTY = 0.25;
+const AUTO_OPENING_HERO_BONUS = 2.2;
+const AUTO_OPENING_HERO_MIN_PHOTOS = 4;
+// Net preference per page size: pairs and trios carry the rhythm, fours are
+// useful when they fit the frames, single pages are reserved for an opener (or
+// an odd remainder), and the five/six-photo contact-sheet grids are only a last
+// resort instead of the default way to cram photos in.
+const AUTO_SIZE_BONUS: Record<number, number> = {
+  1: -1.4,
+  2: 0.35,
+  3: 0.55,
+  4: 0.35,
+  5: -1.8,
+  6: -2.6,
+};
+
+type AutoWindowCandidate = {
+  template: TemplateId;
+  assetIds: string[];
+  fit: number;
+};
+type AutoWindow = {
+  size: number;
+  hero: boolean;
+  coherence: number;
+  candidates: AutoWindowCandidate[];
+};
+
 /**
- * Orientation/metadata-aware arrangement for "Arrange the rest".
- *
- * Photos are first clustered by shared AI tags, tone and orientation so each
- * page groups related frames. A small dynamic program then chooses page sizes
- * and the best-fitting layout per page, balancing orientation fit against the
- * cost of adding another page. The result uses whatever layouts fit the
- * material (a landscape run becomes panorama spreads, portraits stay paired
- * in portrait frames, square sets fill grids) instead of forcing every photo
- * into the biggest container.
+ * Greedy nearest-neighbour walk through the photos using weighted keyword
+ * similarity, tone, orientation and aspect ratio. Starting from each distinct
+ * visual group lets the planner compare several orders and keep the one whose
+ * resulting pages are the most coherent.
  */
-export function planAutoArrangePages(photos: AutoArrangePhoto[]): GuidedAutoPage[] {
+function orderFromStart(
+  profiles: ArrangementProfile[],
+  startIndex: number,
+  similarity: (left: number, right: number) => number,
+): ArrangementProfile[] {
+  const remaining = profiles.filter((_, index) => index !== startIndex);
+  const ordered = [profiles[startIndex]];
+  while (remaining.length) {
+    const last = ordered[ordered.length - 1];
+    let pickIndex = 0;
+    let bestScore = -Infinity;
+    for (let index = 0; index < remaining.length; index += 1) {
+      const score = similarity(last.index, remaining[index].index);
+      if (score > bestScore) {
+        bestScore = score;
+        pickIndex = index;
+      }
+    }
+    ordered.push(remaining.splice(pickIndex, 1)[0]);
+  }
+  return ordered;
+}
+
+function pickOrderStarts(profiles: ArrangementProfile[]): number[] {
+  const starts = [0];
+  const seen = new Set<string>();
+  for (let index = 0; index < profiles.length && starts.length < 6; index += 1) {
+    if (starts.includes(index)) {
+      continue;
+    }
+    const profile = profiles[index];
+    const primaryTag =
+      (profile.photo.tags ?? [])
+        .map((tag) => tag.trim().toLowerCase())
+        .find((tag) => tag && !/^colou?r/.test(tag)) ?? '';
+    const key = `${primaryTag}|${profile.tone ?? ''}|${profile.orientation ?? ''}|${Math.round(profile.aspect * 2)}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      starts.push(index);
+    }
+  }
+  return starts;
+}
+
+function solveOrder(
+  order: ArrangementProfile[],
+  profiles: ArrangementProfile[],
+  similarityMatrix: number[][],
+  options: AutoArrangeOptions,
+): { score: number; pages: GuidedAutoPage[] } | null {
+  const total = order.length;
+  const windowCandidates: AutoWindow[][] = Array.from({ length: total }, (): AutoWindow[] => []);
+  for (let start = 0; start < total; start += 1) {
+    for (let size = 1; size <= 6 && start + size <= total; size += 1) {
+      const window = order.slice(start, start + size);
+      let pairSum = 0;
+      let pairs = 0;
+      for (let left = 0; left < window.length; left += 1) {
+        for (let right = left + 1; right < window.length; right += 1) {
+          pairSum += similarityMatrix[window[left].index]?.[window[right].index] ?? 0;
+          pairs += 1;
+        }
+      }
+      const hero =
+        start === 0 &&
+        !options.hasExistingPages &&
+        size === 1 &&
+        total >= AUTO_OPENING_HERO_MIN_PHOTOS;
+      const templates = templatesForSlotCount(size);
+      const candidates =
+        start === 0 && size === 1 && !options.hasExistingPages && !templates.includes('cover')
+          ? ['cover' as TemplateId, ...templates]
+          : start === 0 && size === 1 && !options.hasExistingPages
+            ? ['cover' as TemplateId, ...templates.filter((template) => template !== 'cover')]
+            : templates;
+      const entries: AutoWindowCandidate[] = candidates.map((template) => {
+        const arranged = arrangePhotosForTemplate(
+          template,
+          window.map((profile) => profile.photo),
+        );
+        return { template, assetIds: arranged.assetIds, fit: arranged.score };
+      });
+      windowCandidates[start].push({
+        size,
+        hero,
+        coherence: pairs > 0 ? pairSum / pairs : 0,
+        candidates: entries,
+      });
+    }
+  }
+
+  type DpState = { score: number; pages: GuidedAutoPage[] };
+  const START_KEY = '__start__';
+  const states: Array<Map<string, DpState>> = Array.from({ length: total + 1 }, () => new Map());
+  states[0].set(options.lastTemplate ?? START_KEY, { score: 0, pages: [] });
+
+  for (let index = 0; index < total; index += 1) {
+    const bucket = states[index];
+    if (!bucket.size) {
+      continue;
+    }
+    for (const [lastKey, state] of bucket) {
+      const lastTemplate = lastKey === START_KEY ? null : (lastKey as TemplateId);
+      for (const window of windowCandidates[index]) {
+        const nextIndex = index + window.size;
+        for (const candidate of window.candidates) {
+          let bonus = AUTO_SIZE_BONUS[window.size] ?? 0;
+          if (window.hero) {
+            bonus += AUTO_OPENING_HERO_BONUS;
+          }
+          let penalty = 0;
+          if (lastTemplate) {
+            if (lastTemplate === candidate.template) {
+              penalty += AUTO_REPEAT_TEMPLATE_PENALTY;
+            } else if (templateSlotCount(lastTemplate) === window.size) {
+              penalty += AUTO_REPEAT_SIZE_PENALTY;
+            }
+          }
+          const pageScore =
+            candidate.fit * AUTO_ORIENTATION_WEIGHT +
+            window.coherence * AUTO_COHERENCE_WEIGHT +
+            bonus -
+            penalty;
+          const nextScore = state.score + pageScore;
+          const nextPages = [...state.pages, { template: candidate.template, assetIds: candidate.assetIds }];
+          const existing = states[nextIndex].get(candidate.template);
+          if (
+            !existing ||
+            nextScore > existing.score + 1e-9 ||
+            (Math.abs(nextScore - existing.score) <= 1e-9 && nextPages.length < existing.pages.length)
+          ) {
+            states[nextIndex].set(candidate.template, { score: nextScore, pages: nextPages });
+          }
+        }
+      }
+    }
+  }
+
+  let best: DpState | null = null;
+  for (const state of states[total].values()) {
+    if (
+      !best ||
+      state.score > best.score + 1e-9 ||
+      (Math.abs(state.score - best.score) <= 1e-9 && state.pages.length < best.pages.length)
+    ) {
+      best = state;
+    }
+  }
+  return best;
+}
+
+/**
+ * Content-aware arrangement for "Arrange the rest".
+ *
+ * Each photo becomes a weighted keyword profile from its AI tags, description
+ * and tone; a cosine-like similarity groups related scenes while orientation
+ * and aspect ratio keep shapes compatible. Several cluster orderings are tried
+ * and scored with a small dynamic program over page sizes and templates:
+ * orientation fit decides which layout suits the photos, similarity keeps
+ * pages coherent, the first page of a fresh folio can open spaciously on a
+ * cover, consecutive pages avoid repeating the same template or density, and
+ * five/six-photo grids are penalised instead of swallowing whole sets. The
+ * planner therefore produces a varied editorial sequence — for example a hero
+ * cover, a pair and a trio for six portraits — rather than cramming everything
+ * into one maximum-capacity page.
+ */
+export function planAutoArrangePages(
+  photos: AutoArrangePhoto[],
+  options: AutoArrangeOptions = {},
+): GuidedAutoPage[] {
   if (!photos.length) {
     return [];
   }
-  const ordered = orderPhotosForArrangement(photos);
-  const byId = new Map(ordered.map((photo) => [photo.id, photo]));
-  const total = ordered.length;
-  const PAGE_COST = 2;
-  const dp: Array<{ score: number; pages: GuidedAutoPage[] } | null> = Array.from(
-    { length: total + 1 },
-    () => null,
+  const profiles = buildArrangementProfiles(photos);
+  const similarityMatrix = profiles.map((left) =>
+    profiles.map((right) => (left.index === right.index ? 1 : profileSimilarity(left, right))),
   );
-  dp[0] = { score: 0, pages: [] };
-
-  for (let index = 0; index < total; index += 1) {
-    const base = dp[index];
-    if (!base) {
+  const similarity = (left: number, right: number) =>
+    similarityMatrix[left]?.[right] ?? 0;
+  const starts = pickOrderStarts(profiles);
+  let best: { score: number; pages: GuidedAutoPage[] } | null = null;
+  for (const start of starts) {
+    const order = orderFromStart(profiles, start, similarity);
+    const result = solveOrder(order, profiles, similarityMatrix, options);
+    if (!result) {
       continue;
     }
-    for (let size = 1; size <= 6 && index + size <= total; size += 1) {
-      const window = ordered.slice(index, index + size);
-      let bestTemplate: TemplateId | null = null;
-      let bestArrangement: { assetIds: string[]; score: number } | null = null;
-      for (const template of templatesForSlotCount(size)) {
-        const arrangement = arrangePhotosForTemplate(template, window);
-        if (!bestArrangement || arrangement.score > bestArrangement.score) {
-          bestTemplate = template;
-          bestArrangement = arrangement;
-        }
-      }
-      if (!bestTemplate || !bestArrangement) {
-        continue;
-      }
-      const candidate = {
-        score: base.score + bestArrangement.score - PAGE_COST,
-        pages: [
-          ...base.pages,
-          { template: bestTemplate, assetIds: bestArrangement.assetIds } as GuidedAutoPage,
-        ],
-      };
-      const existing = dp[index + size];
-      if (
-        !existing ||
-        candidate.score > existing.score + 1e-9 ||
-        (Math.abs(candidate.score - existing.score) <= 1e-9 &&
-          candidate.pages.length < existing.pages.length)
-      ) {
-        dp[index + size] = candidate;
-      }
+    if (!best || result.score > best.score + 1e-9) {
+      best = result;
     }
   }
-
-  const planned = dp[total]?.pages ?? [];
-  // Break ties towards templates that have not been used on an earlier page,
-  // so equivalent pages get some editorial variety without losing fit quality.
-  const usage = new Map<TemplateId, number>();
-  return planned.map((page) => {
-    const pagePhotos = page.assetIds
-      .map((id) => byId.get(id))
-      .filter((photo): photo is AutoArrangePhoto => Boolean(photo));
-    let bestTemplate = page.template;
-    let bestArrangement: { assetIds: string[]; score: number } | null = null;
-    let bestKey = -Infinity;
-    for (const template of templatesForSlotCount(pagePhotos.length)) {
-      const arrangement = arrangePhotosForTemplate(template, pagePhotos);
-      const key = arrangement.score - (usage.get(template) ?? 0) * 0.75;
-      if (key > bestKey + 1e-9) {
-        bestKey = key;
-        bestTemplate = template;
-        bestArrangement = arrangement;
-      }
-    }
-    usage.set(bestTemplate, (usage.get(bestTemplate) ?? 0) + 1);
-    return {
-      template: bestTemplate,
-      assetIds: bestArrangement?.assetIds ?? page.assetIds,
-    };
-  });
+  return best?.pages ?? [];
 }
 
 /**

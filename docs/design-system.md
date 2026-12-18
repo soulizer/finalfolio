@@ -338,9 +338,11 @@ the discoverable path. Never rely on right-click alone.
 - Full Playwright green; new tests for menu state, image actions, page actions
   and mobile sheet.
 
-- AI action buttons (`.button--ai`) carry a soft multi-colour drop-shadow halo
-  rather than a heavy border; AI-filled `.guided-field` boxes share the same
-  halo and lose it the moment the field is edited by hand.
+- AI action buttons (`.button--ai`) carry a slim conic pastel prismatic rim
+  (pink/amber/mint/sky/lavender) plus a quiet lavender-pink halo. The crisp
+  gradient edge replaced fuzzy multi-shadow outlines that read as a grey
+  smudge. AI-filled `.guided-field` boxes share the same thin prismatic edge
+  and lose it the moment the field is edited by hand.
 - Derived state never adds an extra accent (an `Edited` card keeps only its
   status pill, no left border). Inline pickers scroll themselves into view when
   opened so a panel expanding below the fold is never missed.

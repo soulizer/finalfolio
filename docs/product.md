@@ -177,10 +177,16 @@ library and the layout result share one screen. Two steps:
   a stronger translucent ink veil, an inner light ring and the check badge.
   The recommended layouts are ranked by how well their frame orientations fit
   the staged photos. Unplaced photos and background imports never block
-  Continue, and the footer says how many are left. "Arrange the rest" clusters
-  the remaining photos by shared AI tags, tone and orientation, then chooses
-  page sizes and layouts with a fit-aware planner instead of forcing everything
-  into a maximum-capacity template; equivalent layouts alternate for variety.
+  Continue, and the footer says how many are left. "Arrange the rest" builds a
+  TF-IDF keyword profile per photo from its AI tags, description (including CJK
+  character bigrams), tone, orientation and aspect ratio, tries several
+  similarity-ordered clusterings, and scores page-size/layout choices with a
+  dynamic program: orientation fit picks the template, page similarity keeps
+  related scenes together, a fresh sequence can open on a spacious cover, and
+  consecutive pages penalise repeating the same template or density while
+  five/six-photo grids are de-prioritised. Six portraits become a varied
+  cover + diptych + triptych rhythm instead of a single hexa grid; photos with
+  shared AI scene tags stay on the same pages.
 - **Copy & style**: pages flow as a row-major masonry of cards (each keeps its
   natural height, numbered in reading order, all separated by the same
   `--guided-gutter`) inside a single vertical scroller — no horizontal
