@@ -2571,6 +2571,12 @@ try {
     const worksChooserSource = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorWorksChooser.tsx'), 'utf8');
     assert.match(worksChooserSource, /New folio/);
     assert.match(worksChooserSource, /six-page starter sequence/);
+    const contentSidebarSource = await fs.readFile(path.join(rootDir, 'src/routes/editor/EditorContentSidebar.tsx'), 'utf8');
+    assert.match(contentSidebarSource, /Clear frame/);
+    assert.match(contentSidebarSource, /Remove placements/);
+    assert.match(contentSidebarSource, /Reset crop/);
+    assert.doesNotMatch(contentSidebarSource, /t\('Clear all'\)/);
+    assert.match(contentSidebarSource, /aria-label=\{t\('Move photo up'\)\}/);
     assert.match(styles, /\.editor-share-error \{/);
     assert.match(styles, /\.guided-preview-dialog \{/);
     assert.match(styles, /\.magazine-sheet--guided-preview \{/);

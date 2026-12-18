@@ -2462,6 +2462,19 @@ const zh: Record<string, string> = {
     '打开完整编辑器，先载入一套六页起始版式，可自由调整。',
   'Saved folios, uploads and share links live in your account. Sign in to keep this draft.':
     '已保存的作品、上传照片和分享链接都归账户所有；登录即可保留当前草稿。',
+  'Move photo up': '上移照片',
+  'Move photo down': '下移照片',
+  'Move photo left': '左移照片',
+  'Move photo right': '右移照片',
+  'Center photo': '将照片居中',
+  'Zoom photo in': '放大照片',
+  'Zoom photo out': '缩小照片',
+  'Clear frame': '清空此画框',
+  'Remove placements': '移除所有放图',
+  'Reset crop': '重置裁剪',
+  'Remove the photo from this frame.': '将这张照片从当前画框中移除。',
+  'Remove this photo from every page.': '将这张照片从所有页面中移除。',
+  'Reset position and zoom for this frame.': '重置当前画框的位置与缩放。',
 
 };
 

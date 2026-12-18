@@ -784,15 +784,29 @@ export function EditorContentSidebar({
                 <div className="editor-crop-cluster">
                   <span className="editor-crop-cluster__label">{t('Move image')}</span>
                   <div className="editor-crop-pad" role="group" aria-label={t('Nudge image position')}>
-                    <button type="button" className="editor-crop-tool" onClick={() => nudgeSelectedCrop('y', -4)}>
+                    <button
+                      type="button"
+                      className="editor-crop-tool"
+                      aria-label={t('Move photo up')}
+                      title={t('Move photo up')}
+                      onClick={() => nudgeSelectedCrop('y', -4)}
+                    >
                       ↑
                     </button>
-                    <button type="button" className="editor-crop-tool" onClick={() => nudgeSelectedCrop('x', -4)}>
+                    <button
+                      type="button"
+                      className="editor-crop-tool"
+                      aria-label={t('Move photo left')}
+                      title={t('Move photo left')}
+                      onClick={() => nudgeSelectedCrop('x', -4)}
+                    >
                       ←
                     </button>
                     <button
                       type="button"
                       className="editor-crop-tool editor-crop-tool--center"
+                      aria-label={t('Center photo')}
+                      title={t('Center photo')}
                       onClick={() =>
                         updateSelectedCrop((crop) => ({
                           ...crop,
@@ -803,10 +817,22 @@ export function EditorContentSidebar({
                     >
                       ◎
                     </button>
-                    <button type="button" className="editor-crop-tool" onClick={() => nudgeSelectedCrop('x', 4)}>
+                    <button
+                      type="button"
+                      className="editor-crop-tool"
+                      aria-label={t('Move photo right')}
+                      title={t('Move photo right')}
+                      onClick={() => nudgeSelectedCrop('x', 4)}
+                    >
                       →
                     </button>
-                    <button type="button" className="editor-crop-tool" onClick={() => nudgeSelectedCrop('y', 4)}>
+                    <button
+                      type="button"
+                      className="editor-crop-tool"
+                      aria-label={t('Move photo down')}
+                      title={t('Move photo down')}
+                      onClick={() => nudgeSelectedCrop('y', 4)}
+                    >
                       ↓
                     </button>
                   </div>
@@ -814,7 +840,13 @@ export function EditorContentSidebar({
                 <div className="editor-crop-cluster editor-crop-cluster--zoom">
                   <span className="editor-crop-cluster__label">{t('Zoom')}</span>
                   <div className="editor-zoom-controls" role="group" aria-label={t('Zoom image')}>
-                    <button type="button" className="editor-crop-tool editor-crop-tool--zoom" onClick={() => nudgeSelectedScale(-0.06)}>
+                    <button
+                      type="button"
+                      className="editor-crop-tool editor-crop-tool--zoom"
+                      aria-label={t('Zoom photo out')}
+                      title={t('Zoom photo out')}
+                      onClick={() => nudgeSelectedScale(-0.06)}
+                    >
                       −
                     </button>
                     <input
@@ -838,26 +870,39 @@ export function EditorContentSidebar({
                       }}
                       aria-label={t('Zoom scale')}
                     />
-                    <button type="button" className="editor-crop-tool editor-crop-tool--zoom" onClick={() => nudgeSelectedScale(0.06)}>
+                    <button
+                      type="button"
+                      className="editor-crop-tool editor-crop-tool--zoom"
+                      aria-label={t('Zoom photo in')}
+                      title={t('Zoom photo in')}
+                      onClick={() => nudgeSelectedScale(0.06)}
+                    >
                       +
                     </button>
                   </div>
                 </div>
               </div>
               <div className="editor-crop-actions editor-crop-actions--below editor-button-grid editor-button-grid--three">
-                <button type="button" className="button button--ghost button--small" onClick={clearSelectedSlot}>
-                  {t('Clear')}
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  title={t('Remove the photo from this frame.')}
+                  onClick={clearSelectedSlot}
+                >
+                  {t('Clear frame')}
                 </button>
                 <button
                   type="button"
                   className="button button--ghost button--small"
+                  title={t('Remove this photo from every page.')}
                   onClick={() => clearAssetPlacements(selectedAsset.id)}
                 >
-                  {t('Clear all')}
+                  {t('Remove placements')}
                 </button>
                 <button
                   type="button"
                   className="button button--ghost button--small"
+                  title={t('Reset position and zoom for this frame.')}
                   onClick={() =>
                     updateSelectedCrop((crop) =>
                       createDefaultCrop({
@@ -866,7 +911,7 @@ export function EditorContentSidebar({
                     )
                   }
                 >
-                  {t('Reset')}
+                  {t('Reset crop')}
                 </button>
               </div>
             </>
