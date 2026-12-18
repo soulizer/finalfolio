@@ -1911,7 +1911,8 @@ try {
     // The verbose per-field helper copy was removed to save vertical space.
     assert.doesNotMatch(editorContentSidebar, /Small label above the main headline/);
     assert.doesNotMatch(editorContentSidebar, /Line breaks stay visible in the preview/);
-    assert.match(editorContentSidebar, /Clear all/);
+    assert.match(editorContentSidebar, /Remove placements/);
+    assert.match(editorContentSidebar, /Clear frame/);
     assert.match(editorContentSidebar, /Clear .* unused/);
     assert.match(editorContentSidebar, /editor-crop-workbench/);
     assert.match(editorContentSidebar, /asset-rail asset-rail--gallery/);
