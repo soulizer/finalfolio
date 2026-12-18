@@ -1,7 +1,9 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getUserPrimaryIdentity } from '../editor/identity';
 import { useT } from '../i18n';
 import { LanguageToggle } from '../i18n/LanguageToggle';
+import { useSession } from '../session';
 
 type SitePageKey = 'home' | 'auth' | 'account' | 'admin' | 'terms' | 'privacy' | 'not-found';
 
@@ -37,6 +39,8 @@ export function SitePageHeader({
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const t = useT();
+  const { user } = useSession();
+  const identityLabel = user ? getUserPrimaryIdentity(user) : null;
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -140,6 +144,11 @@ export function SitePageHeader({
           <div className="site-page-header__actions">
             {actions}
             <LanguageToggle />
+            {identityLabel ? (
+              <Link className="site-page-header__identity" to={accountPath} title={t('My Account')}>
+                {identityLabel}
+              </Link>
+            ) : null}
             {sessionAction}
             {editorAction}
           </div>
@@ -169,6 +178,11 @@ export function SitePageHeader({
         {nav}
         {actions}
         <LanguageToggle />
+        {identityLabel ? (
+          <Link className="site-page-header__identity" to={accountPath} title={t('My Account')}>
+            {identityLabel}
+          </Link>
+        ) : null}
         {sessionAction}
         {editorAction}
       </div>

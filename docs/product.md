@@ -18,6 +18,10 @@ Public surfaces:
 ## 2. Roles and auth
 
 - Anonymous users can open the editor, but saving/sharing requires an account.
+- The shared site header shows the signed-in account's primary identity
+  (username, falling back to email) as a link to the account page beside Sign
+  out; works chooser, account console, admin console and editor Account panel
+  use the same identity helper.
 - The first verified account becomes the initial administrator.
 - Sessions use a hashed session ID in an HttpOnly cookie; the server stores only
   hashes of session and email action tokens.

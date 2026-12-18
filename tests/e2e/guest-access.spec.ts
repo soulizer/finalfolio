@@ -5,6 +5,7 @@ test('a signed-in homepage no longer shows a Sign in button', async ({ page }) =
   await signIn(page, '/');
   await page.waitForURL((url) => url.pathname === '/');
   await expect(page.locator('.site-page-header').getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.locator('.site-page-header__identity')).toHaveText('e2euser');
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
 });
 

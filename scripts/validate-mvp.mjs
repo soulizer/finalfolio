@@ -2566,6 +2566,10 @@ try {
     assert.match(styles, /\.editor-guest-banner/);
     const homePageSource = await fs.readFile(path.join(rootDir, 'src/routes/HomePage.tsx'), 'utf8');
     assert.match(homePageSource, /!session \? \(/);
+    const siteHeaderSource = await fs.readFile(path.join(rootDir, 'src/components/SitePageHeader.tsx'), 'utf8');
+    assert.match(siteHeaderSource, /getUserPrimaryIdentity/);
+    assert.match(siteHeaderSource, /site-page-header__identity/);
+    assert.match(styles, /\.site-page-header__identity \{/);
     const guidedAiPreAnalysis = await fs.readFile(path.join(rootDir, 'src/editor/aiPreAnalysis.ts'), 'utf8');
     assert.match(guidedAiPreAnalysis, /setAiFeaturesEnabled/);
     assert.match(serverApp, /\/api\/ai\/copy/);

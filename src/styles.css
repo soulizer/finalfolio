@@ -14308,3 +14308,23 @@ html[lang='zh-CN'] body {
     --guided-preview-scale: 0.25;
   }
 }
+
+/* Signed-in account identity shown beside Sign out on every site header. */
+.site-page-header__identity {
+  display: inline-flex;
+  align-items: center;
+  max-width: 200px;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-page-header__identity:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
