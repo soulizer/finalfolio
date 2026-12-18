@@ -412,19 +412,19 @@ function AssetFrame({
     }
 
     switch (event.key) {
-      case t('ArrowLeft'):
+      case 'ArrowLeft':
         event.preventDefault();
         nudgeCropByPixels('x', -cropNudgeStep);
         return;
-      case t('ArrowRight'):
+      case 'ArrowRight':
         event.preventDefault();
         nudgeCropByPixels('x', cropNudgeStep);
         return;
-      case t('ArrowUp'):
+      case 'ArrowUp':
         event.preventDefault();
         nudgeCropByPixels('y', -cropNudgeStep);
         return;
-      case t('ArrowDown'):
+      case 'ArrowDown':
         event.preventDefault();
         nudgeCropByPixels('y', cropNudgeStep);
         return;

@@ -61,10 +61,10 @@ details, start/AI/templates, save/new, undo/redo), then Style and output
 (typography, corners, export and share together), then Account. The left rail
 keeps only the sequence and saved templates.
 
-The left rail uses one project card with three groups — **start** (Start from
-photos, Lay out with AI, Project templates), **keep** (Save, New draft) and
-**share** (link, copy, open; regenerate/disable under `…`). Share lives inside
-the project card, and the sequence below it opens the layout dialog.
+The Project card groups its controls — **start** (Start from photos, Lay out
+with AI, Project templates), **keep** (Save, New draft) and **history**
+(Undo/Redo) — and the sequence opens the layout dialog. Share sits in the Style
+and output panel beside Export, with regenerate/disable under `…`.
 
 Menus use one shared `MenuButton`: trigger-aligned, outside-click/Escape close,
 real menu roles. The old project "more actions" menu is gone — duplicate,
@@ -202,8 +202,9 @@ library and the layout result share one screen. Two steps:
 - **Write with AI** (or per-page "Regenerate copy") posts to
   `/api/ai/copy`, grounded in the page's photos and the folio brief;
   everything stays editable before finishing. Every AI entry button carries a
-  faint rainbow neon halo; inputs filled by AI keep the same glow in a field
-  until the user edits that field, which removes it. Edits made while the model
+  slim conic pastel prismatic rim with a quiet lavender-pink halo; inputs filled
+  by AI keep the same thin prismatic edge until the user edits that field,
+  which removes it. Edits made while the model
   is still writing win for those fields (others still receive the AI text) and
   the unused AI wording is remembered: clicking **Regenerate copy** applies
   that earlier AI draft instead of calling the model again. Copy is text-only: each photo is
@@ -226,6 +227,14 @@ library and the layout result share one screen. Two steps:
   step tabs, Back, Exit and Finish never wait for uploads/imports/AI jobs.
 - Both the library and the recommendation panel filter by orientation
   (all / landscape / portrait / square).
+- The header carries **Undo / Redo** (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z; typing
+  bursts coalesce so one undo restores the text from before the burst), **Preview**,
+  **Start from a template** and **Exit**. Preview opens a modal rendering every
+  real page with the chosen layout, copy, paper theme and corner radius using
+  the same `MagazinePreview` as the editor/export.
+- Failed uploads stay visible as a **“1 photo did not upload”** notice with
+  **Retry**; retried photos join the selection when they finish. A restored
+  local guided draft announces **Restored your saved draft.**
 - On a phone the studio is one flowing column: step tabs keep their labels, the
   photo library gets a fixed 320 px window, and the recommendations and arranged
   pages stack below it in reading order.

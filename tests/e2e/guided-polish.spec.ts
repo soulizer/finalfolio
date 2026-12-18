@@ -134,6 +134,7 @@ test('the copy step clears samples, glows AI fields, styles pages, and survives 
   await page.reload();
   const restored = page.locator('.guided-screen');
   await expect(restored.getByRole('heading', { name: 'Copy & style' })).toBeVisible({ timeout: 20_000 });
+  await expect(restored.getByText('Restored your saved draft.')).toBeVisible();
   const restoredCard = restored.locator('.guided-text-card').first();
   await expect(restoredCard.getByLabel('Title')).toHaveValue('AI title');
   await expect(restoredCard.getByLabel('Deck')).toHaveValue('My own deck');
@@ -461,4 +462,85 @@ test('auto arrange groups photos by AI scene tags', async ({ page }) => {
   for (const group of groups) {
     expect(new Set(group).size, `mixed group ${group.join(',')}`).toBe(1);
   }
+});
+
+
+test('guided studio undo and redo cover pages and copy edits', async ({ page }) => {
+  await clearEditorEntry(page);
+  await mockAnalysis(page);
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+  const undo = studio.getByRole('button', { name: 'Undo' });
+  const redo = studio.getByRole('button', { name: 'Redo' });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+
+  const buffer = fs.readFileSync('public/icon-192.png');
+  await uploadPngs(page, studio, [
+    { name: 'undo-1.png', buffer },
+    { name: 'undo-2.png', buffer },
+  ]);
+  await expect(studio.locator('.ai-library-item.is-selected')).toHaveCount(2, { timeout: 30_000 });
+  await studio.locator('.guided-template').first().click();
+  const cards = studio.locator('.guided-result-card');
+  await expect(cards).toHaveCount(1);
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(cards).toHaveCount(0);
+  await expect(redo).toBeEnabled();
+  await redo.click();
+  await expect(cards).toHaveCount(1);
+
+  // Keyboard shortcuts work outside text fields.
+  await studio.getByRole('heading', { name: 'Build a folio from your photos' }).click();
+  await page.keyboard.press('Control+z');
+  await expect(cards).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(cards).toHaveCount(1);
+
+  await studio.getByRole('button', { name: 'Continue' }).click();
+  const card = studio.locator('.guided-text-card').first();
+  await card.getByLabel('Title').fill('Undo me');
+  await expect(card.getByLabel('Title')).toHaveValue('Undo me');
+  await undo.click();
+  await expect(card.getByLabel('Title')).not.toHaveValue('Undo me');
+  await redo.click();
+  await expect(card.getByLabel('Title')).toHaveValue('Undo me');
+});
+
+test('guided studio preview renders the real pages, and failed uploads can be retried', async ({ page }) => {
+  await clearEditorEntry(page);
+  await mockAnalysis(page);
+  await signIn(page, '/editor/new');
+  const studio = page.locator('.guided-screen');
+
+  let allowUploads = false;
+  await page.route('**/api/uploads', async (route) => {
+    if (!allowUploads) {
+      await route.fulfill({ status: 500, json: { error: 'Storage is busy. Try again in a moment.' } });
+      return;
+    }
+    await route.continue();
+  });
+  const buffer = fs.readFileSync('public/icon-192.png');
+  await uploadPngs(page, studio, [{ name: 'guided-retry.png', buffer }]);
+  const retry = studio.locator('.guided-upload-retry');
+  await expect(retry).toBeVisible({ timeout: 30_000 });
+  await expect(retry).toContainText('1 photo did not upload.');
+  allowUploads = true;
+  await retry.getByRole('button', { name: 'Retry' }).click();
+  await expect(studio.locator('.guided-upload-retry')).toHaveCount(0, { timeout: 30_000 });
+  await expect(studio.locator('.guided-photo-cell').filter({ hasText: 'guided-retry' })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await studio.locator('.guided-template').first().click();
+  await studio.getByRole('button', { name: 'Preview' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Preview your folio' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.guided-preview-card')).toHaveCount(1);
+  await expect(dialog.locator('.guided-preview-card .magazine-page')).toHaveCount(1);
+  await expect(dialog.locator('.guided-preview-card .magazine-page img')).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
 });

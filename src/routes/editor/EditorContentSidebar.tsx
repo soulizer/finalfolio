@@ -47,7 +47,7 @@ type EditorContentSidebarProps = {
   handleDeleteAsset: (asset: Asset) => void | Promise<void>;
   onDeleteAssets: (assets: Asset[]) => void | Promise<void>;
   handleRetryAssetMirror: (asset: Asset) => void | Promise<void>;
-  handleUploadFiles: (files: File[]) => void | Promise<void>;
+  handleUploadFiles: (files: File[]) => void | Promise<unknown>;
   importUrlBusy: boolean;
   onImportUrls: (urls: string[]) => Promise<UrlImportResult>;
   unalbumPhotos: Array<{ photo: UnalbumPhoto; asset: Asset }>;

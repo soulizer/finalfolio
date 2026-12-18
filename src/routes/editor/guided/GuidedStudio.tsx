@@ -36,6 +36,7 @@ import {
   PROJECT_FRAME_RADIUS_MIN,
 } from '../../../editor/limits';
 import { LayoutThumbnail, pageFrameBoxes } from '../../../components/LayoutThumbnail';
+import { MagazinePreview } from '../../../components/MagazinePreview';
 import { parseUrlLines, type UrlImportResult } from '../../../editor/urlImport';
 import { PhotoThumb } from '../../../ui/PhotoThumb';
 import { MarqueeGrid } from '../../../ui/MarqueeGrid';
@@ -75,11 +76,14 @@ type GuidedStudioProps = {
   onImportUrls: (urls: string[]) => Promise<UrlImportResult>;
   projectTitle: string;
   projectSubtitle: string;
+  issueMark: string;
   theme: PageThemeId;
   frameRadius: number;
   onFrameRadiusChange: (value: number) => void;
   signedIn: boolean;
   onRequestSignIn: () => void;
+  failedUploadCount: number;
+  onRetryFailedUploads: () => Promise<Array<Asset | null> | null | void>;
   storageKey?: string;
   createPageId: () => string;
   onApply: (pages: PageData[], usedAssets: Asset[]) => void;
@@ -147,6 +151,15 @@ function computeColorPopoverAnchor(rect: DOMRect) {
 type GuidedDraftState = {
   version: 1;
   step: GuidedStep;
+  selectedIds: string[];
+  arrangedPages: GuidedPageSpec[];
+  copyPages: PageData[] | null;
+  copyStatus: Record<string, 'ai' | 'edited'>;
+  pendingCopy: Record<string, Partial<Record<PageCopyField, string>>>;
+  aiFilled: Record<string, PageCopyField[]>;
+};
+
+type GuidedHistoryState = {
   selectedIds: string[];
   arrangedPages: GuidedPageSpec[];
   copyPages: PageData[] | null;
@@ -326,11 +339,14 @@ export function GuidedStudio({
   onImportUrls,
   projectTitle,
   projectSubtitle,
+  issueMark,
   theme,
   frameRadius,
   onFrameRadiusChange,
   signedIn,
   onRequestSignIn,
+  failedUploadCount,
+  onRetryFailedUploads,
   storageKey = 'new',
   createPageId,
   onApply,
@@ -339,7 +355,10 @@ export function GuidedStudio({
 }: GuidedStudioProps) {
   const t = useT();
   const [fileDropActive, setFileDropActive] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const photoDialogRef = useRef<HTMLDivElement | null>(null);
+  const previewDialogRef = useRef<HTMLDivElement | null>(null);
+  useModalFocus(previewDialogRef, { active: previewOpen });
   const restoredRef = useRef<GuidedDraftState | null | undefined>(undefined);
   if (restoredRef.current === undefined) {
     restoredRef.current = readGuidedDraft(storageKey);
@@ -387,7 +406,11 @@ export function GuidedStudio({
   const [copyElapsed, setCopyElapsed] = useState(0);
   const [analysisProgress, setAnalysisProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(() =>
+    restored && (restored.arrangedPages.length > 0 || (restored.copyPages?.length ?? 0) > 0)
+      ? t('Restored your saved draft.')
+      : null,
+  );
   const [importingIds, setImportingIds] = useState<Set<string>>(new Set());
   const [remoteSelected, setRemoteSelected] = useState<Set<string>>(new Set());
   const remoteSelectedRef = useRef(remoteSelected);
@@ -397,6 +420,67 @@ export function GuidedStudio({
   // Photos created inside the studio that the editor's library merge may not
   // have picked up yet. They render and apply immediately either way.
   const [extraAssets, setExtraAssets] = useState<Asset[]>([]);
+
+  const historyRef = useRef<{
+    past: GuidedHistoryState[];
+    future: GuidedHistoryState[];
+    current: GuidedHistoryState;
+    lastChangeAt: number;
+    lastChangeKind: 'text' | 'structural';
+  } | null>(null);
+  if (!historyRef.current) {
+    historyRef.current = {
+      past: [],
+      future: [],
+      current: { selectedIds, arrangedPages, copyPages, copyStatus, pendingCopy, aiFilled },
+      lastChangeAt: 0,
+      lastChangeKind: 'structural',
+    };
+  }
+  const applyingHistoryRef = useRef(false);
+  const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
+
+  // Record every studio edit into an undo stack. Consecutive copy-field edits
+  // are coalesced into one typing burst so one Ctrl+Z restores the text from
+  // before the burst instead of one keystroke.
+  useEffect(() => {
+    if (applyingHistoryRef.current) {
+      applyingHistoryRef.current = false;
+      return;
+    }
+    const history = historyRef.current;
+    if (!history) {
+      return;
+    }
+    const next: GuidedHistoryState = { selectedIds, arrangedPages, copyPages, copyStatus, pendingCopy, aiFilled };
+    const coreOf = (snapshot: GuidedHistoryState) =>
+      JSON.stringify({
+        selectedIds: snapshot.selectedIds,
+        arrangedPages: snapshot.arrangedPages,
+        copyStatus: snapshot.copyStatus,
+        pendingCopy: snapshot.pendingCopy,
+        aiFilled: snapshot.aiFilled,
+      });
+    const sameCore = coreOf(history.current) === coreOf(next);
+    const sameCopy = JSON.stringify(history.current.copyPages) === JSON.stringify(next.copyPages);
+    if (sameCore && sameCopy) {
+      return;
+    }
+    const now = Date.now();
+    const textOnly = sameCore;
+    const coalesce = textOnly && history.lastChangeKind === 'text' && now - history.lastChangeAt < 900;
+    if (!coalesce) {
+      history.past.push(history.current);
+      if (history.past.length > 80) {
+        history.past.shift();
+      }
+    }
+    history.current = next;
+    history.future = [];
+    history.lastChangeAt = now;
+    history.lastChangeKind = textOnly ? 'text' : 'structural';
+    setHistoryState({ canUndo: history.past.length > 0, canRedo: false });
+  }, [selectedIds, arrangedPages, copyPages, copyStatus, pendingCopy, aiFilled]);
 
   // Every edit is saved locally as it happens, so a refresh or an accidental
   // navigation never loses the studio's work.
@@ -580,9 +664,23 @@ export function GuidedStudio({
     [copyPages],
   );
 
+  const assetsRecord = useMemo(() => Object.fromEntries(assetsById), [assetsById]);
+
   // There is no separate cover: the first arranged page is the cover, exactly
   // as it will appear in the exported folio.
   const plan = arrangedPages;
+  const previewPages = useMemo(() => {
+    if (!previewOpen) {
+      return [];
+    }
+    if (step === 'copy' && copyPages) {
+      return copyPages;
+    }
+    if (!copyPages?.length) {
+      return buildGuidedPages(plan, { createPageId, theme });
+    }
+    return mergeGuidedCopyPages(copyPages, plan, { createPageId, theme });
+  }, [previewOpen, step, copyPages, plan, createPageId, theme]);
 
   const pageCount = arrangedPages.length;
   const usedCount = usedIds.size;
@@ -712,6 +810,33 @@ export function GuidedStudio({
     },
     [onUploadPhotos, rememberAssets, t],
   );
+
+  const handleRetryFailedUploads = useCallback(async () => {
+    if (busy) {
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const retried = (await onRetryFailedUploads())?.filter((asset): asset is Asset => Boolean(asset)) ?? [];
+      if (retried.length) {
+        rememberAssets(retried);
+        setSelectedIds((current) => {
+          const next = [...current];
+          retried.forEach((asset) => {
+            if (!next.includes(asset.id)) {
+              next.push(asset.id);
+            }
+          });
+          return next;
+        });
+      }
+    } catch (retryFailure) {
+      setError(retryFailure instanceof Error ? retryFailure.message : t('Unable to upload these photos.'));
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, onRetryFailedUploads, rememberAssets, t]);
 
   const handleUrlImport = useCallback(async () => {
     const urls = parseUrlLines(urlValue);
@@ -1341,6 +1466,100 @@ export function GuidedStudio({
     return aiFilled[pageId]?.includes(field) ?? false;
   }
 
+  function applyHistoryState(snapshot: GuidedHistoryState) {
+    applyingHistoryRef.current = true;
+    copyPagesRef.current = snapshot.copyPages;
+    copyStatusRef.current = snapshot.copyStatus;
+    pendingCopyRef.current = snapshot.pendingCopy;
+    aiFilledRef.current = snapshot.aiFilled;
+    setSelectedIds(snapshot.selectedIds);
+    setArrangedPages(snapshot.arrangedPages);
+    setCopyPages(snapshot.copyPages);
+    setCopyStatus(snapshot.copyStatus);
+    setPendingCopy(snapshot.pendingCopy);
+    setAiFilled(snapshot.aiFilled);
+    setEditingTemplateId(null);
+    setEditingPhotosId(null);
+    setPhotoDraft([]);
+    setCopyEditingTemplateId(null);
+    setCopyEditingPhotosId(null);
+    setCopyPhotoDraft([]);
+    setCopyColorPageId(null);
+    setCopyColorAnchor(null);
+    pendingMatchRef.current = null;
+    if (step === 'copy' && !snapshot.copyPages?.length) {
+      setStep('photos');
+    }
+    setError(null);
+  }
+
+  function undo() {
+    const history = historyRef.current;
+    if (!history?.past.length) {
+      return;
+    }
+    const previous = history.past.pop()!;
+    history.future.unshift(history.current);
+    history.current = previous;
+    history.lastChangeAt = 0;
+    history.lastChangeKind = 'structural';
+    setHistoryState({ canUndo: history.past.length > 0, canRedo: history.future.length > 0 });
+    applyHistoryState(previous);
+    setNotice(null);
+  }
+
+  function redo() {
+    const history = historyRef.current;
+    if (!history?.future.length) {
+      return;
+    }
+    const next = history.future.shift()!;
+    history.past.push(history.current);
+    history.current = next;
+    history.lastChangeAt = 0;
+    history.lastChangeKind = 'structural';
+    setHistoryState({ canUndo: history.past.length > 0, canRedo: history.future.length > 0 });
+    applyHistoryState(next);
+    setNotice(null);
+  }
+
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redoes when focus is not
+  // inside a field (text inputs keep their own native undo).
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+      } else if (key === 'y') {
+        event.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, step]);
+
   function startEditPhotos(targetId: string, currentIds: string[]) {
     setEditingTemplateId(null);
     setPhotoDraft(currentIds);
@@ -1666,7 +1885,7 @@ export function GuidedStudio({
   }
 
   useEffect(() => {
-    if (!editingPhotosId && !copyEditingPhotosId) {
+    if (!editingPhotosId && !copyEditingPhotosId && !previewOpen) {
       return undefined;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1675,11 +1894,12 @@ export function GuidedStudio({
         setPhotoDraft([]);
         setCopyEditingPhotosId(null);
         setCopyPhotoDraft([]);
+        setPreviewOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [editingPhotosId, copyEditingPhotosId]);
+  }, [editingPhotosId, copyEditingPhotosId, previewOpen]);
 
   function renderOrientationFilter() {
     return (
@@ -1873,6 +2093,40 @@ export function GuidedStudio({
           ))}
         </div>
         <div className="guided-screen__actions">
+          <button
+            type="button"
+            className="button button--ghost button--icon guided-icon-button"
+            aria-label={t('Undo')}
+            title={t('Undo (Ctrl+Z)')}
+            disabled={!historyState.canUndo}
+            onClick={undo}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 4 3 7l3 3" />
+              <path d="M3 7h5.8a3.5 3.5 0 0 1 0 7H5.5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--icon guided-icon-button"
+            aria-label={t('Redo')}
+            title={t('Redo (Ctrl+Shift+Z)')}
+            disabled={!historyState.canRedo}
+            onClick={redo}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10 4l3 3-3 3" />
+              <path d="M13 7H7.2a3.5 3.5 0 0 0 0 7h2.3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            disabled={!pageCount && !copyPages?.length}
+            onClick={() => setPreviewOpen(true)}
+          >
+            {t('Preview')}
+          </button>
           <button type="button" className="button button--ghost button--small" onClick={onUseTemplates}>
             {t('Start from a template')}
           </button>
@@ -1948,6 +2202,21 @@ export function GuidedStudio({
                     {t('JPEG, PNG, WebP or AVIF. You can also drop files onto the photo grid.')}
                   </span>
                 </div>
+                {failedUploadCount > 0 ? (
+                  <div className="upload-retry guided-upload-retry" role="status">
+                    <span>
+                      {countLabel(failedUploadCount, '1 photo did not upload.', '%s photos did not upload.')}
+                    </span>
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      disabled={busy}
+                      onClick={() => void handleRetryFailedUploads()}
+                    >
+                      {t('Retry')}
+                    </button>
+                  </div>
+                ) : null}
 
                 <div className="guided-toolbar">
                   {renderOrientationFilter()}
@@ -2620,6 +2889,70 @@ export function GuidedStudio({
           >
             {t('Apply to all pages')}
           </button>
+        </div>
+      ) : null}
+
+      {previewOpen ? (
+        <div
+          className="layout-editor-overlay guided-preview-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setPreviewOpen(false);
+            }
+          }}
+        >
+          <div
+            ref={previewDialogRef}
+            className="guided-preview-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guided-preview-title"
+            tabIndex={-1}
+          >
+            <header className="layout-editor-header">
+              <div className="layout-editor-header__copy">
+                <p className="eyebrow">{t('Guided folio')}</p>
+                <h2 id="guided-preview-title">{t('Preview your folio')}</h2>
+              </div>
+              <div className="layout-editor-header__meta">
+                <span className="panel-tag">
+                  {countLabel(previewPages.length, '1 page', '%s pages')}
+                </span>
+                <CloseIconButton onClick={() => setPreviewOpen(false)} />
+              </div>
+            </header>
+            <div className="guided-preview-dialog__body">
+              {previewPages.length ? (
+                <div className="guided-preview-grid">
+                  {previewPages.map((page, index) => (
+                    <figure className="guided-preview-card" key={page.id}>
+                      <div className="magazine-sheet magazine-sheet--guided-preview">
+                        <MagazinePreview
+                          issue={issueMark}
+                          page={page}
+                          assets={assetsRecord}
+                          assetVariant="thumb"
+                          imageDecoding="async"
+                          imageLoading="lazy"
+                          frameRadius={frameRadius}
+                          pageNumber={index + 1}
+                        />
+                      </div>
+                      <figcaption>
+                        <span>{String(index + 1).padStart(2, '0')}</span>
+                        <strong>{t(getTemplateLabel(page.template, page.customTemplate))}</strong>
+                        {page.section ? <small>{page.section}</small> : null}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              ) : (
+                <div className="ai-library-empty">
+                  <strong>{t('Pick a layout to add the first page.')}</strong>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       ) : null}
 

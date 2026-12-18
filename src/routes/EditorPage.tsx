@@ -1232,7 +1232,7 @@ export function EditorPage() {
     updateProject,
   });
   const handleUploadFilesWithLimit = useCallback(
-    (files: File[]) => {
+    async (files: File[]) => {
       const remaining = PROJECT_ASSET_LIMIT - project.assets.length;
       if (files.length > remaining) {
         setMessage(
@@ -1242,23 +1242,23 @@ export function EditorPage() {
                 .replace('%s', String(remaining))
             : t('This folio already holds the maximum of %s photos.').replace('%s', String(PROJECT_ASSET_LIMIT)),
         );
-        return;
+        return null;
       }
 
-      void handleUploadFiles(files, {
+      return handleUploadFiles(files, {
         onFailures: (failed) => setFailedUploads(failed),
       });
     },
     [handleUploadFiles, project.assets.length, setMessage, t],
   );
 
-  const retryFailedUploads = useCallback(() => {
+  const retryFailedUploads = useCallback(async () => {
     const files = failedUploads;
     if (!files.length) {
-      return;
+      return null;
     }
     setFailedUploads([]);
-    handleUploadFilesWithLimit(files);
+    return handleUploadFilesWithLimit(files);
   }, [failedUploads, handleUploadFilesWithLimit]);
 
   // The guided studio and AI dialog upload through this guard: they show the
@@ -1276,7 +1276,7 @@ export function EditorPage() {
             : t('This folio already holds the maximum of %s photos.').replace('%s', String(PROJECT_ASSET_LIMIT)),
         );
       }
-      return handleUploadFiles(files);
+      return handleUploadFiles(files, { onFailures: setFailedUploads });
     },
     [handleUploadFiles, project.assets.length, t],
   );
@@ -2821,6 +2821,7 @@ export function EditorPage() {
             onImportUrls={handleImportUrls}
             projectTitle={project.title}
             projectSubtitle={project.subtitle}
+            issueMark={project.issue}
             theme={selectedPage?.theme ?? themeChoice}
             createPageId={createPageId}
             frameRadius={project.frameRadius}
@@ -2829,6 +2830,8 @@ export function EditorPage() {
             onRequestSignIn={() =>
               navigate(`/auth?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`)
             }
+            failedUploadCount={failedUploads.length}
+            onRetryFailedUploads={retryFailedUploads}
             storageKey={projectId ?? 'new'}
             onApply={handleGuidedApply}
             onClose={() => setGuidedOpen(false)}

@@ -1464,6 +1464,8 @@ const zh: Record<string, string> = {
   'Edit history': '编辑历史',
   'Undo (Ctrl+Z)': '撤销 (Ctrl+Z)',
   'Redo (Ctrl+Shift+Z)': '重做 (Ctrl+Shift+Z)',
+  'Restored your saved draft.': '已恢复上次保存的草稿。',
+  'Preview your folio': '预览作品集',
   'Duplicating…': '复制中…',
   'New draft': '新建草稿',
   'Save as template': '存为模板',

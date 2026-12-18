@@ -2550,6 +2550,14 @@ try {
     assert.match(guidedStudio, /guided-color-popover/);
     assert.match(guidedStudio, /guided-radius-control/);
     assert.match(guidedStudio, /hasStoredGuidedDraft/);
+    assert.match(guidedStudio, /historyRef/);
+    assert.match(guidedStudio, /applyHistoryState/);
+    assert.match(guidedStudio, /guided-preview-dialog/);
+    assert.match(guidedStudio, /guided-upload-retry/);
+    assert.match(guidedStudio, /MagazinePreview/);
+    assert.match(styles, /\.guided-preview-dialog \{/);
+    assert.match(styles, /\.magazine-sheet--guided-preview \{/);
+    assert.match(styles, /\.guided-upload-retry \{/);
     assert.match(guidedStudio, /signedIn/);
     assert.match(styles, /\.button--ai \{/);
     assert.match(styles, /\.guided-field\.is-ai-filled/);

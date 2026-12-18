@@ -14208,3 +14208,103 @@ html[lang='zh-CN'] body {
     0 4px 14px rgba(150, 166, 232, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
+
+.guided-upload-retry {
+  margin-top: 0;
+}
+
+/* Full preview of the guided folio, rendered with the real page engine so the
+   chosen layouts, typography, paper theme and copy all show exactly as they
+   will print. */
+.guided-preview-overlay {
+  z-index: 160;
+}
+
+.guided-preview-dialog {
+  width: min(1080px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--dialog-radius);
+  border: var(--field-border);
+  background: var(--popover-bg);
+  box-shadow: var(--popover-shadow);
+}
+
+.guided-preview-dialog__body {
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+  background: linear-gradient(180deg, #f8f5ef 0%, #f1ebe2 100%);
+}
+
+.guided-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  justify-items: center;
+  align-items: start;
+  gap: 22px 18px;
+}
+
+.guided-preview-card {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.guided-preview-card figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.guided-preview-card figcaption span {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.guided-preview-card figcaption strong {
+  color: var(--ink);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guided-preview-card figcaption small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.magazine-sheet--guided-preview {
+  --guided-preview-scale: 0.3;
+  width: calc(var(--sheet-width) * var(--guided-preview-scale));
+  height: calc(var(--sheet-height) * var(--guided-preview-scale));
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 16px 34px rgba(17, 17, 17, 0.14);
+}
+
+.magazine-sheet--guided-preview .magazine-page {
+  transform: scale(var(--guided-preview-scale));
+  transform-origin: top left;
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .guided-preview-dialog__body {
+    padding: 14px 14px 20px;
+  }
+
+  .magazine-sheet--guided-preview {
+    --guided-preview-scale: 0.25;
+  }
+}

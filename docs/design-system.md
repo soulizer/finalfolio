@@ -349,3 +349,10 @@ the discoverable path. Never rely on right-click alone.
 - Selected photo tiles use one translucent ink veil plus a white inner ring;
   used photos fold into a compact toggle tray instead of staying in the main
   grid.
+
+- Guided studio header controls use the same ghost icon/text buttons as the
+  editor: undo/redo are square icon buttons, Preview opens a dialog built with
+  the shared overlay/header/close patterns, and retry bars reuse `.upload-retry`.
+- The preview grid renders actual `MagazinePreview` pages scaled inside
+  `.magazine-sheet--guided-preview`, so the guided draft and the exported folio
+  share one page renderer.
