@@ -45,6 +45,7 @@ type ApplyTemplatePackOptions = {
   project: ProjectState;
   selectedPageIndex: number;
   createPageId: () => string;
+  theme?: PageData['theme'];
 };
 
 type ApplyTemplateChoiceOptions = {
@@ -188,11 +189,13 @@ export function applyTemplatePackToProject({
   project,
   selectedPageIndex,
   createPageId,
+  theme,
 }: ApplyTemplatePackOptions) {
   const pack = templatePacks[packId];
-  const nextPages = createPagesFromTemplatePack(packId, {
+  const createdPages = createPagesFromTemplatePack(packId, {
     idFactory: (page, index) => `${createPageId()}-${page.template}-${index + 1}`,
   });
+  const nextPages = theme ? createdPages.map((page) => ({ ...page, theme })) : createdPages;
   const nextPage = nextPages[0];
   if (!nextPage) {
     throw new Error('Template pack did not return any pages.');

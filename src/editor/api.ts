@@ -16,6 +16,7 @@ import {
 import type { AiPlanBundle } from './aiPlans';
 import { HomepagePreviewPayload, SiteContent, TemplateGovernance } from '../product/types';
 import { buildTermsPath, redirectToTerms } from '../legal/terms';
+import { clearLocalEditorData } from './storage';
 
 export interface UploadRequestProgress {
   loadedBytes: number;
@@ -716,6 +717,8 @@ export async function logoutUser() {
     redirectToTermsIfNeeded(payload);
     throw createApiError(payload, 'Unable to sign out.');
   }
+
+  await clearLocalEditorData();
 }
 
 export function updateAccountProfile(payload: { username: string }) {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { MagazinePreview } from '../components/MagazinePreview';
 import { SiteLegalFooter } from '../components/SiteLegalFooter';
 import { SitePageHeader } from '../components/SitePageHeader';
+import { TransientNotice } from '../components/TransientNotice';
 import { fetchSiteContent, logoutUser } from '../editor/api';
 import { getTemplateLabel } from '../editor/demoData';
 import { buildProjectFontVars } from '../editor/fonts';
@@ -397,17 +398,20 @@ export function HomePage() {
     };
   }, [browserStageActiveIndex, browserStageDetails.length, browserStagePaused]);
 
+  const [notice, setNotice] = useState<string | null>(null);
+
   async function handleLogout() {
     try {
       await logoutUser();
       setSessionUser(null);
-    } catch {
-      setSessionUser(null);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : t('Unable to sign out.'));
     }
   }
 
   return (
     <div className="site-shell">
+      <TransientNotice message={notice} onDismiss={() => setNotice(null)} />
       <SitePageHeader
         current="home"
         accountPath={session ? '/account' : '/auth'}

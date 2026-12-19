@@ -2367,7 +2367,8 @@ export function createApp({
       `${pageCount} page${pageCount === 1 ? '' : 's'}${ownerDisplay ? ` · Shared by ${ownerDisplay}` : ''}`,
     );
     const coverAsset = findProjectShareCoverAsset(project);
-    const coverUrl = coverAsset ? `${origin}/project/${share.id}/cover.jpg` : null;
+    const coverVersion = encodeURIComponent(String(record.updatedAt || share.sharedAt || ''));
+    const coverUrl = coverAsset ? `${origin}/project/${share.id}/cover.jpg?v=${coverVersion}` : null;
     const title = `${project.title || 'Shared folio'} | FinalFolio`;
     return {
       title,
@@ -2724,6 +2725,13 @@ export function createApp({
     } catch (error) {
       next(error);
     }
+  });
+  // User-visible API payloads include session-bound data; never let a browser
+  // or intermediary cache them. Routes with a longer-lived public asset can
+  // still override this header explicitly.
+  app.use('/api', (_request, response, next) => {
+    response.setHeader('Cache-Control', 'no-store');
+    next();
   });
   app.use(express.json({ limit: '8mb' }));
   app.use(async (request, _response, next) => {

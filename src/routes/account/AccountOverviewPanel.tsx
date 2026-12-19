@@ -1,6 +1,7 @@
 import { useT } from '../../i18n';
 import type { AccountSummary, UserSession } from '../../editor/api';
 import { getUserPrimaryIdentity } from '../../editor/identity';
+import { pageThemeMeta } from '../../editor/demoData';
 import type { AccountActivityItem, AccountPreferences } from '../../editor/types';
 import { formatCompactTimestamp, formatTimestamp } from './accountFormatting';
 import type { AccountSectionKey } from './accountSections';
@@ -193,6 +194,14 @@ export function AccountOverviewPanel({
             <article>
               <span>{t('Page size')}</span>
               <strong>{formatPreferenceValue(t, preferences.defaultPageSize)}</strong>
+            </article>
+            <article>
+              <span>{t('Page tone')}</span>
+              <strong>
+                {preferences.defaultPageTheme
+                  ? t(pageThemeMeta[preferences.defaultPageTheme].label)
+                  : t('Project default')}
+              </strong>
             </article>
             <article>
               <span>{t('Template copy')}</span>

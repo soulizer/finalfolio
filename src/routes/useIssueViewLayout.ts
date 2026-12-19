@@ -54,17 +54,20 @@ async function requestElementFullscreen(element: HTMLElement) {
 
   if (fullscreenElement.requestFullscreen) {
     await fullscreenElement.requestFullscreen();
-    return;
+    return true;
   }
 
   if (fullscreenElement.webkitRequestFullscreen) {
     await fullscreenElement.webkitRequestFullscreen();
-    return;
+    return true;
   }
 
   if (fullscreenElement.mozRequestFullScreen) {
     await fullscreenElement.mozRequestFullScreen();
+    return true;
   }
+
+  return false;
 }
 
 async function exitDocumentFullscreen() {
@@ -94,7 +97,9 @@ export function useIssueViewViewportLayout({
   mobileSinglePageActive,
   onRefreshLayout,
 }: UseIssueViewViewportLayoutOptions): UseIssueViewViewportLayoutResult {
-  const [fullscreenActive, setFullscreenActive] = useState(false);
+  const [documentFullscreenActive, setDocumentFullscreenActive] = useState(false);
+  const [cssFullscreenActive, setCssFullscreenActive] = useState(false);
+  const fullscreenActive = documentFullscreenActive || cssFullscreenActive;
   const [viewerViewportSize, setViewerViewportSize] = useState<ViewportSize>({ width: 0, height: 0 });
   const [lastNonFullscreenViewportSize, setLastNonFullscreenViewportSize] = useState<ViewportSize>({ width: 0, height: 0 });
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -143,7 +148,7 @@ export function useIssueViewViewportLayout({
 
   useEffect(() => {
     function handleFullscreenChange() {
-      setFullscreenActive(Boolean(getFullscreenElement()));
+      setDocumentFullscreenActive(Boolean(getFullscreenElement()));
     }
 
     function handleResize() {
@@ -239,6 +244,28 @@ export function useIssueViewViewportLayout({
     clearQueuedLayoutRefresh();
   }, []);
 
+  // iPhone Safari has no element fullscreen API. The same `.is-fullscreen`
+  // surface doubles as a fixed in-page fallback, complete with Escape and a
+  // locked body scroll so the book still gets the whole screen.
+  useEffect(() => {
+    if (!cssFullscreenActive || typeof document === 'undefined') {
+      return undefined;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setCssFullscreenActive(false);
+      }
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [cssFullscreenActive]);
+
   const shellClassName = [
     'issue-view-shell',
     mobileSinglePageActive ? 'issue-view-shell--mobile-portrait' : '',
@@ -261,7 +288,15 @@ export function useIssueViewViewportLayout({
       return;
     }
 
-    await requestElementFullscreen(shell).catch(() => null);
+    if (cssFullscreenActive) {
+      setCssFullscreenActive(false);
+      return;
+    }
+
+    const enteredDocumentFullscreen = await requestElementFullscreen(shell).catch(() => false);
+    if (!enteredDocumentFullscreen) {
+      setCssFullscreenActive(true);
+    }
   }
 
   return {

@@ -309,6 +309,7 @@ export function EditorPage() {
   });
   const [printAssetsById, setPrintAssetsById] = useState<Record<string, Asset> | null>(null);
   const {
+    accountPreferences,
     setTemplateActionBusyId,
     setTemplateComposerOpen,
     setTemplatePreserveCopy,
@@ -770,6 +771,32 @@ export function EditorPage() {
     (!projectRecord &&
       (project.assets.length > 0 || project.pages.some((page) => Object.values(page.slots).some(Boolean))));
 
+  // Apply the account's default page tone to a brand-new, still untouched
+  // draft. Existing work and manual theme choices are never overwritten.
+  const preferredPageTheme = accountPreferences?.defaultPageTheme ?? null;
+  const appliedDefaultThemeRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!preferredPageTheme || projectRecord || project.assets.length > 0) {
+      return;
+    }
+    const snapshot = JSON.stringify(project);
+    if (snapshot !== initialProjectSnapshotRef.current && snapshot !== lastSavedSnapshotRef.current) {
+      return;
+    }
+    const applicationKey = `${projectId ?? 'new'}:${preferredPageTheme}`;
+    if (appliedDefaultThemeRef.current === applicationKey) {
+      return;
+    }
+    appliedDefaultThemeRef.current = applicationKey;
+    updateProject(
+      (current) => ({
+        ...current,
+        pages: current.pages.map((page) => ({ ...page, theme: preferredPageTheme })),
+      }),
+      { recordHistory: false },
+    );
+  }, [lastSavedSnapshotRef, preferredPageTheme, project, projectId, projectRecord, updateProject]);
+
   const guardNavigation = useCallback(
     (action: () => void) => {
       if (!hasUnsavedChanges) {
@@ -793,6 +820,7 @@ export function EditorPage() {
 
   const handleStartNewDraft = useCallback(() => {
     const start = () => {
+      appliedDefaultThemeRef.current = null;
       resetHistory();
       persistenceActionsRef.current?.startNewDraft();
     };
@@ -1667,7 +1695,13 @@ export function EditorPage() {
         return;
       }
 
-      if (event.key.toLowerCase() !== 'z') {
+      const key = event.key.toLowerCase();
+      if (key === 'y') {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (key !== 'z') {
         return;
       }
 

@@ -2603,6 +2603,24 @@ try {
     const readmeRobots = await fs.readFile(path.join(rootDir, 'public/robots.txt'), 'utf8');
     assert.match(readmeRobots, /Disallow: \/editor/);
     assert.match(styles, /\.issue-view-jump \{/);
+    // Round 16: local privacy, fullscreen fallback, API cache policy, dead prefs.
+    const storageSource = await fs.readFile(path.join(rootDir, 'src/editor/storage.ts'), 'utf8');
+    assert.match(storageSource, /clearLocalEditorData/);
+    assert.match(storageSource, /finalfolio-guided-draft-v1:/);
+    const apiSource = await fs.readFile(path.join(rootDir, 'src/editor/api.ts'), 'utf8');
+    assert.match(apiSource, /await clearLocalEditorData\(\)/);
+    assert.match(serverApp, /app\.use\('\/api', \(_request, response, next\) => \{[\s\S]*?Cache-Control[\s\S]*?no-store/);
+    const readerLayoutSource = await fs.readFile(path.join(rootDir, 'src/routes/useIssueViewLayout.ts'), 'utf8');
+    assert.match(readerLayoutSource, /cssFullscreenActive/);
+    assert.match(readerLayoutSource, /enteredDocumentFullscreen/);
+    assert.match(readerChromeSource, /issue-view-mobile-fullscreen/);
+    assert.match(editorPage, /preferredPageTheme/);
+    assert.match(editorPage, /appliedDefaultThemeRef/);
+    const templateStateSource = await fs.readFile(path.join(rootDir, 'src/routes/editor/useEditorTemplateState.ts'), 'utf8');
+    assert.match(templateStateSource, /accountPreferences/);
+    const overviewSource = await fs.readFile(path.join(rootDir, 'src/routes/account/AccountOverviewPanel.tsx'), 'utf8');
+    assert.match(overviewSource, /Page tone/);
+    assert.match(serverApp, /cover\.jpg\?v=/);
     assert.match(styles, /\.guided-preview-dialog \{/);
     assert.match(styles, /\.magazine-sheet--guided-preview \{/);
     assert.match(styles, /\.guided-upload-retry \{/);

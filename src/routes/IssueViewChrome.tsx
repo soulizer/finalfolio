@@ -318,13 +318,22 @@ export function IssueViewReaderChrome({
               >
                 {t('Next')}</button>
             </div>
-            <IssueViewPageJump
-              currentPage={currentPage}
-              pageCount={pageCount}
-              isTurning={isTurning}
-              onJumpToPage={onJumpToPage}
-              variant="mobile"
-            />
+            <div className="issue-view-mobile-controls__aux">
+              <IssueViewPageJump
+                currentPage={currentPage}
+                pageCount={pageCount}
+                isTurning={isTurning}
+                onJumpToPage={onJumpToPage}
+                variant="mobile"
+              />
+              <button
+                type="button"
+                className="button button--ghost button--small issue-view-mobile-fullscreen"
+                onClick={() => void onToggleFullscreen()}
+              >
+                {fullscreenActive ? t('Exit fullscreen') : t('Fullscreen')}
+              </button>
+            </div>
           </div>
 
           {mobilePanelOpen ? (

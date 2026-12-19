@@ -124,7 +124,17 @@ Editing rules:
 - Drafts autosave; `rev` + `409` prevents silent overwrite from a second tab.
   When the browser goes offline the status line explains that edits are kept
   locally, and a save that failed during the outage retries automatically on
-  the browser `online` event.
+  the browser `online` event. Classic editor undo/redo accepts Ctrl/Cmd+Z,
+  Ctrl/Cmd+Shift+Z and Ctrl+Y outside text fields.
+- The account **Default page tone** preference applies to brand-new untouched
+  drafts (never overwriting edits or existing folios) and project template
+  packs inherit the selected page's theme; the account overview lists the tone.
+- Explicit sign-out clears every local draft (classic draft, all guided-studio
+  draft keys and cached guest uploads in IndexedDB), so a shared browser cannot
+  resume the previous account's unsaved work. A failed sign-out on the homepage
+  shows an error instead of pretending the session ended.
+- Template packs keep the selected page's tone when replacing or inserting
+  pages instead of resetting them to warm beige.
 - Deleting a folio removes it from account/admin lists immediately, invalidates
   its editor and share URL, and revalidates any editor tab restored from cache.
 - Export and screen preview share `MagazinePreview`, so pages look consistent.
@@ -310,7 +320,12 @@ canvas/copy now fit inside its frame instead of overlapping.
   page with **Go to page**, and both guests and signed-in visitors get a way
   back (**Back to FinalFolio**, plus **Make my folio** / **Open editor**).
   A transient load failure shows **Try again** and retries without leaving the
-  page; keyboard arrows, Home/End and mobile swipes still work.
+  page; keyboard arrows, Home/End and mobile swipes still work. Phones get a
+  **Fullscreen** button in the reader controls; browsers without the element
+  fullscreen API (iPhone Safari) use the same fixed `.is-fullscreen` overlay
+  with Escape support and locked page scroll. The cover URL in social metadata
+  carries the folio's `updatedAt` version so changing the cover refreshes
+  cached previews.
 - Copy buttons in the editor, account console and reader share one clipboard
   helper with a hidden-textarea fallback for browsers where
   `navigator.clipboard` is unavailable or rejects.
@@ -319,6 +334,9 @@ canvas/copy now fit inside its frame instead of overlapping.
 - Export Center runs preflight checks (page count, binding margin) before output
   and closes on Escape when no export is running.
 - `PublicIssuePayload` intentionally excludes account and storage internals.
+- Every `/api` response defaults to `Cache-Control: no-store` so session-bound
+  payloads never linger in browser or intermediary caches (the UnAlbum preview
+  route can still override for its signed proxy image).
 
 ## 5. Uploads and object storage
 

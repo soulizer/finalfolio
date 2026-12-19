@@ -191,3 +191,14 @@ test('url imports reject private, loopback, and non-http targets', async ({ requ
   expect(anonymous.status()).toBe(401);
   await anonymousContext.dispose();
 });
+
+
+test('API responses are never cacheable and private project lists require auth', async ({ request }) => {
+  const session = await request.get('/api/auth/session');
+  expect(session.ok()).toBe(true);
+  expect(session.headers()['cache-control']).toContain('no-store');
+
+  const projects = await request.get('/api/projects');
+  expect(projects.status()).toBe(401);
+  expect(projects.headers()['cache-control']).toContain('no-store');
+});

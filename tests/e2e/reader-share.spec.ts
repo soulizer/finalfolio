@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 
 const coverFixture = fs.readFileSync(path.resolve('public/icon-192.png'));
@@ -72,7 +72,7 @@ test('public share pages expose per-folio social metadata and a JPEG cover', asy
   expect(html).toContain('property="og:description" content="A week by the sea · 1 page · Shared by e2euser"');
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
   expect(html).toContain('name="robots" content="noindex"');
-  expect(html).toMatch(/property="og:image" content="https?:\/\/[^"]+\/project\/[^/]+\/cover\.jpg"/);
+  expect(html).toMatch(/property="og:image" content="https?:\/\/[^"]+\/project\/[^/]+\/cover\.jpg\?v=[^"]+"/);
   expect(html).toMatch(new RegExp(`rel="canonical" href="https?://[^"]+${sharePath}"`));
   expect((html.match(/property="og:title"/g) ?? []).length).toBe(1);
   expect((html.match(/name="description"/g) ?? []).length).toBe(1);
@@ -142,4 +142,52 @@ test('unknown client routes return a real 404 while known surfaces stay 200', as
   expect((await page.request.get('/editor')).status()).toBe(200);
   await page.goto('/definitely-not-a-real-route');
   await expect(page.getByRole('heading', { name: 'This page is not part of the folio.' })).toBeVisible();
+});
+
+
+test('fullscreen falls back to an in-page overlay when the browser lacks the API', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true });
+      Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { value: undefined, configurable: true });
+      Object.defineProperty(Element.prototype, 'mozRequestFullScreen', { value: undefined, configurable: true });
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor');
+  const { sharePath } = await createShare(page);
+  await page.goto(sharePath);
+  await expect(page.locator('.issue-viewer__turnjs--ready')).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Fullscreen' }).click();
+  const shell = page.locator('.issue-view-shell');
+  await expect(shell).toHaveClass(/is-fullscreen/);
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' }).first()).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(shell).not.toHaveClass(/is-fullscreen/);
+  await expect(page.getByRole('button', { name: 'Fullscreen' })).toBeVisible();
+});
+
+test('the mobile reader offers a fullscreen button and uses the same fallback', async ({ browser }) => {
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    try {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true });
+      Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { value: undefined, configurable: true });
+    } catch {
+      // ignore
+    }
+  });
+  await signIn(page, '/editor');
+  const { sharePath } = await createShare(page);
+  await page.goto(sharePath);
+  await expect(page.locator('.issue-viewer__turnjs--ready')).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Fullscreen' }).click();
+  await expect(page.locator('.issue-view-shell')).toHaveClass(/is-fullscreen/);
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' }).first()).toBeVisible();
+  await context.close();
 });

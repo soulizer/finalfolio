@@ -106,3 +106,41 @@ test('the draft status line does not repeat itself', async ({ page }) => {
   const text = await status.innerText();
   expect(text.match(/Draft only/g)?.length ?? 0).toBeLessThanOrEqual(1);
 });
+
+
+test('classic editor undo/redo supports Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y', async ({ page }) => {
+  await signIn(page, '/editor');
+  const titleInput = page
+    .locator('.editor-panel--project-primary')
+    .getByRole('textbox', { name: 'Title', exact: true });
+  await titleInput.fill('Shortcut folio');
+  await page.locator('.editor-stage').click({ position: { x: 12, y: 12 } });
+
+  await page.keyboard.press('Control+z');
+  await expect(titleInput).not.toHaveValue('Shortcut folio');
+  await page.keyboard.press('Control+y');
+  await expect(titleInput).toHaveValue('Shortcut folio');
+  await page.keyboard.press('Control+z');
+  await expect(titleInput).not.toHaveValue('Shortcut folio');
+  await page.keyboard.press('Control+Shift+z');
+  await expect(titleInput).toHaveValue('Shortcut folio');
+});
+
+
+test('the default page tone preference applies to a new draft and appears in account overview', async ({ page }) => {
+  await signIn(page, '/account');
+  const saved = await page.request.patch('/api/account/preferences', { data: { defaultPageTheme: 'sage-mist' } });
+  expect(saved.ok()).toBe(true);
+  try {
+    await expect(page.getByText('Page tone').first()).toBeVisible();
+    await expect(page.getByText('Sage mist').first()).toBeVisible();
+
+    await page.goto('/editor/new');
+    await expect(page.locator('.magazine-sheet--editor .magazine-page').first()).toHaveClass(
+      /magazine-page--theme-sage-mist/,
+      { timeout: 10_000 },
+    );
+  } finally {
+    await page.request.patch('/api/account/preferences', { data: { defaultPageTheme: null } });
+  }
+});

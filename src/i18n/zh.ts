@@ -2463,6 +2463,8 @@ const zh: Record<string, string> = {
     '当前处于离线状态。编辑会保留在浏览器里，网络恢复后自动保存。',
   'Unable to open this shared folio.': '无法打开这个分享作品。',
   'Go to page': '跳到页面',
+  'Page tone': '页面底色',
+  'Project default': '作品默认',
   'Copy the link from the address bar.': '请从地址栏复制链接。',
   '1 project': '1 个作品',
   '1 recent failure': '最近 1 次失败',

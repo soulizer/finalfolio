@@ -85,6 +85,7 @@ export function createEditorPageActions({
       project,
       selectedPageIndex,
       createPageId,
+      theme: selectedPage?.theme,
     });
 
     updateProject(() => nextState.nextProject);

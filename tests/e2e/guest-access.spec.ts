@@ -103,3 +103,77 @@ test('a guest clicking Save folio is prompted to sign in', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/auth\?next=/);
 });
+
+
+test('signing out clears local drafts and cached guest uploads', async ({ page }) => {
+  await signIn(page, '/account');
+  await page.evaluate(async () => {
+    localStorage.setItem('finalfolio-project-draft-v2', JSON.stringify({ assets: [], pages: [] }));
+    localStorage.setItem('finalfolio-guided-draft-v1:new', JSON.stringify({ version: 1 }));
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('finalfolio-draft-uploads-v1', 1);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains('uploads')) {
+          database.createObjectStore('uploads', { keyPath: 'assetId' });
+        }
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const database = request.result;
+        const transaction = database.transaction('uploads', 'readwrite');
+        transaction.objectStore('uploads').put({
+          assetId: 'guest-test-1',
+          blob: new Blob(['test'], { type: 'image/jpeg' }),
+          name: 'test.jpg',
+          type: 'image/jpeg',
+          width: 10,
+          height: 10,
+          bytes: 4,
+          updatedAt: Date.now(),
+        });
+        transaction.oncomplete = () => {
+          database.close();
+          resolve();
+        };
+        transaction.onerror = () => reject(transaction.error);
+      };
+    });
+  });
+
+  const logoutResponse = page.waitForResponse(
+    (response) => response.url().endsWith('/api/auth/logout') && response.request().method() === 'POST',
+  );
+  await page.locator('.site-page-header').getByRole('button', { name: 'Sign out' }).click();
+  await logoutResponse;
+  await expect(page.locator('.site-page-header').getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+
+  const leftovers = await page.evaluate(async () => {
+    const localKeys = Object.keys(localStorage).filter(
+      (key) => key === 'finalfolio-project-draft-v2' || key.startsWith('finalfolio-guided-draft-v1:'),
+    );
+    const idbKeys = await new Promise<string[]>((resolve, reject) => {
+      const request = indexedDB.open('finalfolio-draft-uploads-v1', 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains('uploads')) {
+          database.close();
+          resolve([]);
+          return;
+        }
+        const transaction = database.transaction('uploads', 'readonly');
+        const keysRequest = transaction.objectStore('uploads').getAllKeys();
+        keysRequest.onsuccess = () => {
+          database.close();
+          resolve(keysRequest.result.map(String));
+        };
+        keysRequest.onerror = () => reject(keysRequest.error);
+      };
+    });
+    return { localKeys, idbKeys };
+  });
+
+  expect(leftovers.localKeys).toEqual([]);
+  expect(leftovers.idbKeys).toEqual([]);
+});

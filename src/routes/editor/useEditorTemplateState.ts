@@ -126,6 +126,7 @@ export function useEditorTemplateState({
   }
 
   return {
+    accountPreferences,
     setTemplateActionBusyId,
     setTemplateComposerOpen,
     setTemplatePreserveCopy,

@@ -473,6 +473,27 @@ export function clearDraftProject() {
   void clearPersistedDraftUploads();
 }
 
+/**
+ * Explicit sign-out ends the local editing session too: remove the classic
+ * draft, every guided-studio draft and cached guest uploads so the next person
+ * on a shared browser cannot resume the previous account's work.
+ */
+export async function clearLocalEditorData() {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      for (const key of Object.keys(window.localStorage)) {
+        if (key.startsWith('finalfolio-guided-draft-v1:')) {
+          window.localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Storage can be unavailable in private modes.
+    }
+  }
+  await clearPersistedDraftUploads().catch(() => null);
+}
+
 function normalizeExportSettings(record: unknown): ExportSettings | null {
   if (!record || typeof record !== 'object') {
     return null;

@@ -5630,10 +5630,14 @@ button.asset-frame {
 .issue-view-shell:fullscreen,
 .issue-view-shell.is-fullscreen {
   --issue-shell-padding: 20px;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
   padding: 0;
+  overflow: hidden;
 }
 
 .issue-view-shell:fullscreen .issue-view-layout,
@@ -6711,6 +6715,18 @@ button.asset-frame {
 .issue-view-mobile-controls__button {
   width: 100%;
   min-width: 0;
+  min-height: var(--touch-target);
+}
+
+.issue-view-mobile-controls__aux {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.issue-view-mobile-fullscreen {
   min-height: var(--touch-target);
 }
 
