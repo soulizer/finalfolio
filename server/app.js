@@ -397,6 +397,13 @@ function replaceMetaTag(html, attribute, key, replacement) {
   return html.replace(pattern, replacement);
 }
 
+function isKnownClientRoute(pathname) {
+  if (['/', '/auth', '/terms', '/privacy', '/account', '/admin', '/editor', '/editor/new'].includes(pathname)) {
+    return true;
+  }
+  return /^\/(?:editor|project)\/[^/]+\/?$/.test(pathname);
+}
+
 function removeManagedMetaTags(html) {
   let next = html;
   for (const key of [
@@ -5620,6 +5627,7 @@ export function createApp({
         ? indexHtml
         : indexHtml.replace('</head>', `<meta name="ff-build" content="${buildId}">\n</head>`);
       let responseHtml = taggedHtml;
+      let responseStatus = 200;
       const shareMatch = /^\/project\/([^/]+)\/?$/.exec(request.path);
       if (shareMatch) {
         let shareMeta;
@@ -5627,6 +5635,7 @@ export function createApp({
           const record = await store.readProjectRecordByShareId(decodeURIComponent(shareMatch[1]));
           shareMeta = await buildShareDocumentMeta(record, request);
         } catch {
+          responseStatus = 404;
           shareMeta = {
             title: 'Shared folio not available | FinalFolio',
             description: 'This share link is unavailable or has been turned off.',
@@ -5635,10 +5644,12 @@ export function createApp({
         }
         responseHtml = injectShareDocumentMeta(taggedHtml, shareMeta);
         response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      } else if (!isKnownClientRoute(request.path)) {
+        responseStatus = 404;
       }
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       response.setHeader('Cache-Control', 'public, max-age=0');
-      response.send(responseHtml);
+      response.status(responseStatus).send(responseHtml);
     } catch (error) {
       next(error);
     }

@@ -86,7 +86,9 @@ test('public share pages expose per-folio social metadata and a JPEG cover', asy
 
   const disabled = await page.request.delete(`/api/projects/${projectId}/share`);
   expect(disabled.ok()).toBe(true);
-  const disabledHtml = await (await page.request.get(sharePath)).text();
+  const disabledResponse = await page.request.get(sharePath);
+  expect(disabledResponse.status()).toBe(404);
+  const disabledHtml = await disabledResponse.text();
   expect(disabledHtml).toContain('<title>Shared folio not available | FinalFolio</title>');
   expect(disabledHtml).toContain('name="robots" content="noindex"');
   expect(disabledHtml).not.toContain('海边的夏天');
@@ -133,4 +135,11 @@ test('a transient reader failure can be retried without leaving the page', async
   await expect(page.getByRole('heading', { name: 'Shared folio not available.' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.issue-viewer__turnjs--ready')).toBeVisible({ timeout: 20_000 });
+});
+
+test('unknown client routes return a real 404 while known surfaces stay 200', async ({ page }) => {
+  expect((await page.request.get('/definitely-not-a-real-route')).status()).toBe(404);
+  expect((await page.request.get('/editor')).status()).toBe(200);
+  await page.goto('/definitely-not-a-real-route');
+  await expect(page.getByRole('heading', { name: 'This page is not part of the folio.' })).toBeVisible();
 });
