@@ -19,6 +19,7 @@ export function useIssueViewShareState({
   const [issue, setIssue] = useState<PublicIssuePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [reloadToken, setReloadToken] = useState(0);
   const loadingShellVisible = useDelayedVisibility(loadState === 'loading');
   const beforeLoadRef = useRef(onBeforeLoad);
   const loadedRef = useRef(onLoaded);
@@ -55,7 +56,7 @@ export function useIssueViewShareState({
     return () => {
       active = false;
     };
-  }, [shareId]);
+  }, [shareId, reloadToken]);
 
   useEffect(() => {
     if (!issue) {
@@ -68,10 +69,13 @@ export function useIssueViewShareState({
     };
   }, [issue]);
 
+  const retry = () => setReloadToken((value) => value + 1);
+
   return {
     issue,
     loadError,
     loadingShellVisible,
     loadState,
+    retry,
   };
 }

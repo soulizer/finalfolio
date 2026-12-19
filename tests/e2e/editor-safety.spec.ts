@@ -62,3 +62,36 @@ test('the share menu supports keyboard navigation and Escape', async ({ page }) 
     .poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label')))
     .toBe('More share actions');
 });
+
+test('an offline autosave failure retries itself when the connection returns', async ({ page, context }) => {
+  await signIn(page, '/editor');
+  await page.getByRole('button', { name: 'Save folio' }).click();
+  await expect(page).toHaveURL(/\/editor\/(?!new$)[a-z0-9_-]+$/);
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+
+  const titleInput = page
+    .locator('.editor-panel--project-primary')
+    .getByRole('textbox', { name: 'Title', exact: true });
+
+  await context.setOffline(true);
+  await titleInput.fill('Offline recovery draft');
+  await expect(
+    page.getByText('You are offline. Edits stay in this browser and will save when the connection returns.'),
+  ).toBeVisible({ timeout: 10_000 });
+  // Let the autosave timer fire while offline so the save ends in an error state.
+  await page.waitForTimeout(1500);
+
+  const savedResponse = page.waitForResponse(
+    (response) =>
+      /\/api\/projects\/[^/]+$/.test(new URL(response.url()).pathname) &&
+      response.request().method() === 'PUT' &&
+      response.ok(),
+    { timeout: 20_000 },
+  );
+  await context.setOffline(false);
+  await savedResponse;
+  await expect(page.getByText('Offline recovery draft')).toHaveCount(0);
+
+  await page.reload();
+  await expect(titleInput).toHaveValue('Offline recovery draft');
+});

@@ -122,6 +122,9 @@ Editing rules:
 - Custom layouts are created from a page's current geometry and can be renamed,
   duplicated and deleted.
 - Drafts autosave; `rev` + `409` prevents silent overwrite from a second tab.
+  When the browser goes offline the status line explains that edits are kept
+  locally, and a save that failed during the outage retries automatically on
+  the browser `online` event.
 - Deleting a folio removes it from account/admin lists immediately, invalidates
   its editor and share URL, and revalidates any editor tab restored from cache.
 - Export and screen preview share `MagazinePreview`, so pages look consistent.
@@ -294,9 +297,27 @@ canvas/copy now fit inside its frame instead of overlapping.
   is **New folio**, opening the full editor with its six-page starter sequence.
 - Public payload includes the folio, its assets, frame radius, fonts and the
   owner's username (never the owner's email).
+- **Link previews are per-folio**: the server injects `<title>`, description,
+  canonical URL, Open Graph and Twitter card metadata into `/project/:shareId`
+  (with the owner's username, page count and subtitle), plus a 1200 × 630 JPEG
+  cover generated once from the first placed photo and served at
+  `/project/:shareId/cover.jpg`. Shared folios carry `noindex` so personal
+  photos stay out of search engines; unavailable links get an explicit
+  “not available” title and no image. The homepage has its own default OG tags
+  and `/robots.txt` keeps the editor, account, admin and API out of crawlers.
+- **The reader is a complete place to land**: viewers can **Copy link** (desktop
+  sidebar, fullscreen controls and mobile details sheet), jump straight to any
+  page with **Go to page**, and both guests and signed-in visitors get a way
+  back (**Back to FinalFolio**, plus **Make my folio** / **Open editor**).
+  A transient load failure shows **Try again** and retries without leaving the
+  page; keyboard arrows, Home/End and mobile swipes still work.
+- Copy buttons in the editor, account console and reader share one clipboard
+  helper with a hidden-textarea fallback for browsers where
+  `navigator.clipboard` is unavailable or rejects.
 - PDF export uses pdf-lib and the print renderer; JPG export supports a page ZIP
   or a stitched image (guarded against canvas limits).
-- Export Center runs preflight checks (page count, binding margin) before output.
+- Export Center runs preflight checks (page count, binding margin) before output
+  and closes on Escape when no export is running.
 - `PublicIssuePayload` intentionally excludes account and storage internals.
 
 ## 5. Uploads and object storage

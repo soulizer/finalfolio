@@ -33,7 +33,7 @@ export function AdminOverviewPanel({
               <p className="eyebrow">{t('Overview')}</p>
               <h2>{t('Operational snapshot')}</h2>
             </div>
-            <span className="panel-tag">{t('%s exports logged').replace('%s', String(summary.counts.exports))}</span>
+            <span className="panel-tag">{summary.counts.exports === 1 ? t('1 export logged') : t('%s exports logged').replace('%s', String(summary.counts.exports))}</span>
                     <PanelCollapseToggle />
           </div>
           <div className="admin-metric-grid">

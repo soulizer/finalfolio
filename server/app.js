@@ -364,7 +364,12 @@ function resolvePublicOrigin(request) {
 
   const protocolHeader = String(request.headers['x-forwarded-proto'] ?? '').split(',')[0].trim();
   const hostHeader = String(request.headers['x-forwarded-host'] ?? request.headers.host ?? '').split(',')[0].trim();
-  const protocol = protocolHeader === 'http' ? 'http' : 'https';
+  const protocol =
+    protocolHeader === 'http' || protocolHeader === 'https'
+      ? protocolHeader
+      : request.protocol === 'http'
+        ? 'http'
+        : 'https';
   const host = hostHeader || 'finalfolio.com';
   const hostname = host.replace(/:\d+$/, '').toLowerCase();
 
@@ -375,6 +380,108 @@ function resolvePublicOrigin(request) {
   }
 
   return `${protocol}://${host}`;
+}
+
+function escapeHtmlText(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function replaceMetaTag(html, attribute, key, replacement) {
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`<meta\\s+${attribute}="${escapedKey}"[\\s\\S]*?/>`, 'i');
+  return html.replace(pattern, replacement);
+}
+
+function removeManagedMetaTags(html) {
+  let next = html;
+  for (const key of [
+    'og:title',
+    'og:description',
+    'og:type',
+    'og:url',
+    'og:image',
+    'og:image:type',
+    'og:image:width',
+    'og:image:height',
+    'og:image:alt',
+    'og:site_name',
+  ]) {
+    next = replaceMetaTag(next, 'property', key, '');
+  }
+  for (const key of ['description', 'robots', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image', 'twitter:image:alt']) {
+    next = replaceMetaTag(next, 'name', key, '');
+  }
+  return next.replace(/\s*<link\s+rel="canonical"[^>]*>/gi, '');
+}
+
+function injectShareDocumentMeta(html, meta) {
+  if (!meta) {
+    return html;
+  }
+
+  const title = escapeHtmlText(meta.title);
+  const description = escapeHtmlText(meta.description);
+  const tags = [`<title>${title}</title>`];
+  tags.push(`<meta name="description" content="${description}" />`);
+  tags.push(`<meta property="og:title" content="${title}" />`);
+  tags.push(`<meta property="og:description" content="${description}" />`);
+  tags.push('<meta property="og:type" content="website" />');
+  if (meta.noindex) {
+    tags.push('<meta name="robots" content="noindex">');
+  }
+  if (meta.canonicalUrl) {
+    tags.push(`<link rel="canonical" href="${escapeHtmlText(meta.canonicalUrl)}">`);
+  }
+  if (meta.url) {
+    tags.push(`<meta property="og:url" content="${escapeHtmlText(meta.url)}">`);
+  }
+  if (meta.ogImage) {
+    tags.push(`<meta property="og:image" content="${escapeHtmlText(meta.ogImage)}">`);
+    tags.push('<meta property="og:image:type" content="image/jpeg">');
+    tags.push('<meta property="og:image:width" content="1200">');
+    tags.push('<meta property="og:image:height" content="630">');
+    tags.push(`<meta property="og:image:alt" content="${escapeHtmlText(meta.ogImageAlt || meta.title)}">`);
+  }
+  tags.push('<meta property="og:site_name" content="FinalFolio">');
+  tags.push(`<meta name="twitter:card" content="${meta.ogImage ? 'summary_large_image' : 'summary'}">`);
+  tags.push(`<meta name="twitter:title" content="${title}">`);
+  tags.push(`<meta name="twitter:description" content="${description}">`);
+  if (meta.ogImage) {
+    tags.push(`<meta name="twitter:image" content="${escapeHtmlText(meta.ogImage)}">`);
+    tags.push(`<meta name="twitter:image:alt" content="${escapeHtmlText(meta.ogImageAlt || meta.title)}">`);
+  }
+
+  const headless = removeManagedMetaTags(html).replace(/<title>[\s\S]*?<\/title>/i, '');
+  return headless.replace('</head>', `    ${tags.join('\n    ')}\n  </head>`);
+}
+
+function findProjectShareCoverAsset(project) {
+  const assets = Array.isArray(project?.assets) ? project.assets : [];
+  const assetsById = new Map(assets.filter((asset) => asset && typeof asset.id === 'string').map((asset) => [asset.id, asset]));
+  for (const page of Array.isArray(project?.pages) ? project.pages : []) {
+    const slots = page && page.slots && typeof page.slots === 'object' ? Object.values(page.slots) : [];
+    for (const assetId of slots) {
+      if (typeof assetId === 'string' && assetsById.has(assetId)) {
+        return assetsById.get(assetId);
+      }
+    }
+  }
+  return null;
+}
+
+function getShareCoverSource(asset) {
+  if (!asset || typeof asset !== 'object') {
+    return '';
+  }
+  if (typeof asset.src === 'string' && asset.src) {
+    return asset.src;
+  }
+  return asset.variants?.original?.src || asset.variants?.preview?.src || '';
 }
 
 function resolveClientIp(request) {
@@ -1621,6 +1728,7 @@ export function createProjectStore({
     collectUploadInventory,
     pruneUnreferencedUploads,
     hydrateStoredUploadAsset,
+    ensureShareCover: (filename) => assetVariantService.ensureShareCover(filename),
     sanitizeProjectState: (payload) => sanitizeProjectState(payload, { maxPageCount, maxAssetCount }),
     validateUploadFile,
     createStoredUpload,
@@ -2232,6 +2340,38 @@ export function createApp({
       fonts: record.project.fonts,
       pages: record.project.pages,
       assets,
+    };
+  }
+
+  async function buildShareDocumentMeta(record, request) {
+    const share = serializeProjectShare(record.share);
+    const project = record.project;
+    const owner = record.ownerUserId ? await authStore.readUser(record.ownerUserId).catch(() => null) : null;
+    const ownerDisplay = typeof owner?.username === 'string' && owner.username.trim() ? owner.username.trim() : null;
+    const origin = resolvePublicOrigin(request);
+    const canonicalUrl = `${origin}${createPublicIssuePath(share.id)}`;
+    const pageCount = Array.isArray(project.pages) ? project.pages.length : 0;
+    const subtitle = typeof project.subtitle === 'string' ? project.subtitle.trim() : '';
+    const descriptionParts = [];
+    if (subtitle) {
+      descriptionParts.push(subtitle);
+    }
+    descriptionParts.push(
+      `${pageCount} page${pageCount === 1 ? '' : 's'}${ownerDisplay ? ` · Shared by ${ownerDisplay}` : ''}`,
+    );
+    const coverAsset = findProjectShareCoverAsset(project);
+    const coverUrl = coverAsset ? `${origin}/project/${share.id}/cover.jpg` : null;
+    const title = `${project.title || 'Shared folio'} | FinalFolio`;
+    return {
+      title,
+      description: descriptionParts.join(' · ').slice(0, 220),
+      canonicalUrl,
+      url: canonicalUrl,
+      ogImage: coverUrl,
+      ogImageAlt: coverAsset ? `Cover of ${project.title || 'shared folio'}` : null,
+      // Shared folios are unlisted: unfurls and direct visits work, but search
+      // engines are asked not to index personal photos.
+      noindex: true,
     };
   }
 
@@ -4208,6 +4348,44 @@ export function createApp({
     }
   });
 
+  app.get('/project/:shareId/cover.jpg', async (request, response, next) => {
+    try {
+      const record = await store.readProjectRecordByShareId(request.params.shareId);
+      const coverAsset = findProjectShareCoverAsset(record.project);
+      const coverSource = getShareCoverSource(coverAsset);
+      if (!coverSource) {
+        response.status(404).end();
+        return;
+      }
+
+      const filename = getUploadFilenameFromPath(coverSource);
+      if (!filename) {
+        if (/^https?:\/\//i.test(coverSource)) {
+          response.redirect(302, coverSource);
+          return;
+        }
+        response.status(404).end();
+        return;
+      }
+
+      const coverPath = await store.ensureShareCover(filename);
+      if (!coverPath) {
+        response.status(404).end();
+        return;
+      }
+
+      response.setHeader('Content-Type', 'image/jpeg');
+      response.setHeader('Cache-Control', 'public, max-age=86400');
+      response.sendFile(path.resolve(coverPath));
+    } catch (error) {
+      if (error?.statusCode === 404) {
+        response.status(404).end();
+        return;
+      }
+      next(error);
+    }
+  });
+
   app.get('/api/projects', async (request, response, next) => {
     try {
       const user = requireAuthenticated(request);
@@ -5441,9 +5619,26 @@ export function createApp({
       const taggedHtml = indexHtml.includes('name="ff-build"')
         ? indexHtml
         : indexHtml.replace('</head>', `<meta name="ff-build" content="${buildId}">\n</head>`);
+      let responseHtml = taggedHtml;
+      const shareMatch = /^\/project\/([^/]+)\/?$/.exec(request.path);
+      if (shareMatch) {
+        let shareMeta;
+        try {
+          const record = await store.readProjectRecordByShareId(decodeURIComponent(shareMatch[1]));
+          shareMeta = await buildShareDocumentMeta(record, request);
+        } catch {
+          shareMeta = {
+            title: 'Shared folio not available | FinalFolio',
+            description: 'This share link is unavailable or has been turned off.',
+            noindex: true,
+          };
+        }
+        responseHtml = injectShareDocumentMeta(taggedHtml, shareMeta);
+        response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       response.setHeader('Cache-Control', 'public, max-age=0');
-      response.send(taggedHtml);
+      response.send(responseHtml);
     } catch (error) {
       next(error);
     }

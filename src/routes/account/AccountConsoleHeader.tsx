@@ -1,4 +1,4 @@
-import { useT } from '../../i18n';
+import { countLabel, useT } from '../../i18n';
 import type { AccountSummary, UserSession } from '../../editor/api';
 import { getUserPrimaryIdentity, getUserSecondaryIdentity } from '../../editor/identity';
 import { ACCOUNT_SECTIONS, type AccountSectionKey } from './accountSections';
@@ -31,7 +31,7 @@ export function AccountConsoleHeader({
           <span className="panel-tag">{`${getUserPrimaryIdentity(session)} · ${t(session.role)}`}</span>
           {getUserSecondaryIdentity(session) ? <span className="panel-tag">{getUserSecondaryIdentity(session)}</span> : null}
           <span className="panel-tag">{session.emailVerifiedAt ? t('Verified') : t('verification pending')}</span>
-          {summary ? <span className="panel-tag">{t('%s projects').replace('%s', String(summary.counts.projects))}</span> : null}
+          {summary ? <span className="panel-tag">{countLabel(summary.counts.projects, '1 project', '%s projects')}</span> : null}
         </div>
             <PanelCollapseToggle />
       </div>

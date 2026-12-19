@@ -12,6 +12,7 @@ import {
 import { getAssetVariant } from '../../editor/assetResources';
 import { createDefaultProject } from '../../editor/demoData';
 import { clearDraftProject, writeDraftProject } from '../../editor/storage';
+import { copyTextToClipboard } from '../../ui/clipboard';
 import { Asset, ProjectRecord, ProjectState } from '../../editor/types';
 import { confirmAction } from '../../ui/confirm';
 import {
@@ -586,12 +587,12 @@ export async function copyProjectShareLink(projectRecord: ProjectRecord | null, 
     return;
   }
 
-  try {
-    await navigator.clipboard.writeText(new URL(projectRecord.share.path, window.location.origin).toString());
+  const copied = await copyTextToClipboard(new URL(projectRecord.share.path, window.location.origin).toString());
+  if (copied) {
     setShareCopyState('copied');
     window.setTimeout(() => setShareCopyState('idle'), 1800);
     setMessage(translate('Public share link copied.'));
-  } catch {
+  } else {
     setShareCopyState('error');
     setMessage(translate('Unable to copy the public share link.'));
   }

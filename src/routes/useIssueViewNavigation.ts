@@ -146,16 +146,21 @@ export function useIssueViewNavigation({
   }
 
   function handleJumpToLastPage() {
-    if (isTurning || !pageCount) {
+    handleJumpToPage(pageCount);
+  }
+
+  function handleJumpToPage(targetPage: number) {
+    if (isTurning || !pageCount || !Number.isFinite(targetPage)) {
       return;
     }
 
+    const normalizedTarget = clamp(Math.round(targetPage), 1, pageCount);
     if (mobileSinglePageActive) {
-      requestMobileTurn(pageCount);
+      requestMobileTurn(normalizedTarget);
       return;
     }
 
-    bookRef.current?.page(pageCount);
+    bookRef.current?.page(normalizedTarget);
   }
 
   function handleBookViewChange(view: VisibleTurnView, page: number) {
@@ -276,6 +281,7 @@ export function useIssueViewNavigation({
     handleBookViewChange,
     handleJumpToFirstPage,
     handleJumpToLastPage,
+    handleJumpToPage,
     handleMobileTouchCancel,
     handleMobileTouchEnd,
     handleMobileTouchStart,

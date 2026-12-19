@@ -304,7 +304,7 @@ export function EditorWorksChooser() {
                         {record.project.issue} · {countLabel(record.project.pages.length, '1 page', '%s pages')} ·{' '}
                         {share.enabled
                           ? views > 0
-                            ? t('Viewed %s times').replace('%s', String(views))
+                            ? countLabel(views, 'Viewed 1 time', 'Viewed %s times')
                             : t('No views yet')
                           : t('Not shared')}
                       </p>

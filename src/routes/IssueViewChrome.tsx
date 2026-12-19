@@ -1,7 +1,8 @@
 import { countLabel, useT } from '../i18n';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useModalFocus } from '../ui/useModalFocus';
 import { CloseIconButton } from '../ui/CloseIconButton';
+import { copyTextToClipboard } from '../ui/clipboard';
 import type { UserSession } from '../editor/api';
 import type { PublicIssuePayload } from '../editor/types';
 import { Link } from 'react-router-dom';
@@ -14,6 +15,7 @@ type IssueCurrentView = {
 };
 
 type IssueViewReaderChromeProps = {
+  currentPage: number;
   currentView: IssueCurrentView;
   fullscreenActive: boolean;
   isTurning: boolean;
@@ -26,11 +28,13 @@ type IssueViewReaderChromeProps = {
   onAdvanceToNextPage: () => void;
   onAdvanceToPreviousPage: () => void;
   onCloseMobilePanel: () => void;
+  onJumpToPage: (page: number) => void;
   onToggleFullscreen: () => void | Promise<void>;
   onToggleMobilePanel: () => void;
 };
 
 type IssueViewSidebarProps = {
+  currentPage: number;
   currentView: IssueCurrentView;
   fullscreenActive: boolean;
   isTurning: boolean;
@@ -42,6 +46,7 @@ type IssueViewSidebarProps = {
   viewerHint: string;
   onAdvanceToNextPage: () => void;
   onAdvanceToPreviousPage: () => void;
+  onJumpToPage: (page: number) => void;
   onToggleFullscreen: () => void | Promise<void>;
 };
 
@@ -52,6 +57,80 @@ type IssueViewSharedFolioSectionProps = {
   session: UserSession | null;
   sessionReady: boolean;
 };
+
+function CopyLinkButton({
+  shareId,
+  className = 'button button--ghost button--small',
+}: {
+  shareId: string;
+  className?: string;
+}) {
+  const t = useT();
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+
+  useEffect(() => {
+    if (copyState === 'idle') {
+      return;
+    }
+    const timer = window.setTimeout(() => setCopyState('idle'), 2400);
+    return () => window.clearTimeout(timer);
+  }, [copyState]);
+
+  async function handleCopy() {
+    const url =
+      typeof window !== 'undefined' ? `${window.location.origin}/project/${shareId}` : `/project/${shareId}`;
+    setCopyState((await copyTextToClipboard(url)) ? 'copied' : 'error');
+  }
+
+  return (
+    <button
+      type="button"
+      className={className}
+      title={copyState === 'error' ? t('Copy the link from the address bar.') : undefined}
+      aria-live="polite"
+      onClick={() => void handleCopy()}
+    >
+      {copyState === 'copied' ? t('Copied') : copyState === 'error' ? t('Copy failed') : t('Copy link')}
+    </button>
+  );
+}
+
+function IssueViewPageJump({
+  currentPage,
+  pageCount,
+  isTurning,
+  onJumpToPage,
+  variant = 'desktop',
+}: {
+  currentPage: number;
+  pageCount: number;
+  isTurning: boolean;
+  onJumpToPage: (page: number) => void;
+  variant?: 'desktop' | 'mobile';
+}) {
+  const t = useT();
+  if (pageCount <= 1) {
+    return null;
+  }
+  const safePage = Math.min(Math.max(1, Math.round(currentPage)), pageCount);
+  return (
+    <label className={`issue-view-jump issue-view-jump--${variant}`}>
+      <span>{t('Go to page')}</span>
+      <select
+        value={safePage}
+        disabled={isTurning}
+        aria-label={t('Go to page')}
+        onChange={(event) => onJumpToPage(Number(event.target.value))}
+      >
+        {Array.from({ length: pageCount }, (_, index) => (
+          <option key={index + 1} value={index + 1}>
+            {index + 1}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 function IssueViewSharedFolioSection({
   className = 'issue-view-copy',
@@ -75,37 +154,52 @@ function IssueViewSharedFolioSection({
         <span className="panel-tag">{countLabel(pageCount, '1 page', '%s pages')}</span>
       </div>
       {issue.subtitle ? <p>{issue.subtitle}</p> : null}
-      {sessionReady && !session ? (
-        <div className="issue-view-copy__actions">
-          <Link to="/" className="button button--ghost button--small">
-            {t('Back to FinalFolio')}</Link>
-          <Link to="/editor" className="button button--primary button--small">
-            {t('Make my folio')}</Link>
-        </div>
-      ) : null}
+      <div className="issue-view-copy__actions">
+        <CopyLinkButton shareId={issue.shareId} />
+        <Link to="/" className="button button--ghost button--small">
+          {t('Back to FinalFolio')}
+        </Link>
+        {sessionReady ? (
+          session ? (
+            <Link to="/editor" className="button button--primary button--small">
+              {t('Open editor')}
+            </Link>
+          ) : (
+            <Link to="/editor" className="button button--primary button--small">
+              {t('Make my folio')}
+            </Link>
+          )
+        ) : null}
+      </div>
     </section>
   );
 }
 
 type IssueViewCurrentViewToolsProps = {
   className?: string;
+  currentPage: number;
   currentView: IssueCurrentView;
   fullscreenActive: boolean;
   isTurning: boolean;
+  pageCount: number;
   viewerHint: string;
   onAdvanceToNextPage: () => void;
   onAdvanceToPreviousPage: () => void;
+  onJumpToPage: (page: number) => void;
   onToggleFullscreen: () => void | Promise<void>;
 };
 
 function IssueViewCurrentViewTools({
   className = 'issue-view-tools',
+  currentPage,
   currentView,
   fullscreenActive,
   isTurning,
+  pageCount,
   viewerHint,
   onAdvanceToNextPage,
   onAdvanceToPreviousPage,
+  onJumpToPage,
   onToggleFullscreen,
 }: IssueViewCurrentViewToolsProps) {
   const t = useT();
@@ -144,6 +238,12 @@ function IssueViewCurrentViewTools({
             </span>
           </button>
         </div>
+        <IssueViewPageJump
+          currentPage={currentPage}
+          pageCount={pageCount}
+          isTurning={isTurning}
+          onJumpToPage={onJumpToPage}
+        />
       </div>
 
       <div className="issue-view-tools__section issue-view-tools__section--aux">
@@ -157,6 +257,7 @@ function IssueViewCurrentViewTools({
 }
 
 export function IssueViewReaderChrome({
+  currentPage,
   currentView,
   fullscreenActive,
   isTurning,
@@ -169,6 +270,7 @@ export function IssueViewReaderChrome({
   onAdvanceToNextPage,
   onAdvanceToPreviousPage,
   onCloseMobilePanel,
+  onJumpToPage,
   onToggleFullscreen,
   onToggleMobilePanel,
 }: IssueViewReaderChromeProps) {
@@ -216,6 +318,13 @@ export function IssueViewReaderChrome({
               >
                 {t('Next')}</button>
             </div>
+            <IssueViewPageJump
+              currentPage={currentPage}
+              pageCount={pageCount}
+              isTurning={isTurning}
+              onJumpToPage={onJumpToPage}
+              variant="mobile"
+            />
           </div>
 
           {mobilePanelOpen ? (
@@ -266,6 +375,10 @@ export function IssueViewReaderChrome({
             onClick={onAdvanceToNextPage}
           >
             {t('Next')}</button>
+          <CopyLinkButton
+            shareId={issue.shareId}
+            className="button button--ghost button--small issue-view-fullscreen-controls__button"
+          />
           <button
             type="button"
             className="button button--ghost button--small issue-view-fullscreen-controls__button"
@@ -279,6 +392,7 @@ export function IssueViewReaderChrome({
 }
 
 export function IssueViewSidebar({
+  currentPage,
   currentView,
   fullscreenActive,
   isTurning,
@@ -290,6 +404,7 @@ export function IssueViewSidebar({
   viewerHint,
   onAdvanceToNextPage,
   onAdvanceToPreviousPage,
+  onJumpToPage,
   onToggleFullscreen,
 }: IssueViewSidebarProps) {
   if (!showDesktopSidebar) {
@@ -301,12 +416,15 @@ export function IssueViewSidebar({
       <div className="issue-view-sidebar__rail">
         <IssueViewSharedFolioSection issue={issue} pageCount={pageCount} session={session} sessionReady={sessionReady} />
         <IssueViewCurrentViewTools
+          currentPage={currentPage}
           currentView={currentView}
           fullscreenActive={fullscreenActive}
           isTurning={isTurning}
+          pageCount={pageCount}
           viewerHint={viewerHint}
           onAdvanceToNextPage={onAdvanceToNextPage}
           onAdvanceToPreviousPage={onAdvanceToPreviousPage}
+          onJumpToPage={onJumpToPage}
           onToggleFullscreen={onToggleFullscreen}
         />
       </div>

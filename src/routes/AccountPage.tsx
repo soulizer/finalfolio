@@ -1,5 +1,6 @@
 
 import { useT } from '../i18n';
+import { copyTextToClipboard } from '../ui/clipboard';
 import { confirmAction } from '../ui/confirm';
 import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -346,12 +347,8 @@ export function AccountPage() {
       return;
     }
 
-    try {
-      await navigator.clipboard.writeText(buildAbsoluteUrl(project.share.path));
-      setMessage(t('Share link copied.'));
-    } catch {
-      setMessage(t('Unable to copy the share link.'));
-    }
+    const copied = await copyTextToClipboard(buildAbsoluteUrl(project.share.path));
+    setMessage(t(copied ? 'Share link copied.' : 'Unable to copy the share link.'));
   }
 
   async function handleOpenTemplate(template: UserTemplateRecord) {

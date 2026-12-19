@@ -75,13 +75,14 @@ test('changing a font role updates the page copy immediately', async ({ page }) 
   await expect(intro).toBeVisible();
 
   const before = await intro.evaluate((element) => getComputedStyle(element).fontFamily);
-  await deck.selectOption({ label: '得意黑' });
+  await expect(deck.locator('option[value="default"]')).toHaveText('Default');
+  await deck.selectOption('smileysans');
   await expect
     .poll(() => intro.evaluate((element) => getComputedStyle(element).fontFamily))
     .not.toBe(before);
   await expect(intro).toContainText('A short line about this series');
 
-  await deck.selectOption({ label: '默认' });
+  await deck.selectOption('default');
   await expect.poll(() => intro.evaluate((element) => getComputedStyle(element).fontFamily)).toBe(before);
 });
 

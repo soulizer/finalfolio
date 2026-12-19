@@ -47,7 +47,7 @@ export function AdminConsoleHeader({
           </span>
           {sessionReady && session && getUserSecondaryIdentity(session) ? <span className="panel-tag">{getUserSecondaryIdentity(session)}</span> : null}
           {summary ? <span className="panel-tag">{t('%s storage').replace('%s', formatBytes(summary.storage.totalBytes))}</span> : null}
-          {summary ? <span className="panel-tag">{t('%s recent failures').replace('%s', String(summary.failures.length))}</span> : null}
+          {summary ? <span className="panel-tag">{summary.failures.length === 1 ? t('1 recent failure') : t('%s recent failures').replace('%s', String(summary.failures.length))}</span> : null}
         </div>
             <PanelCollapseToggle />
       </div>

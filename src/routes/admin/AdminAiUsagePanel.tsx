@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useT } from '../../i18n';
+import { countLabel, useT } from '../../i18n';
 import {
   fetchAdminAiUsage,
   updateAdminAiUsage,
@@ -105,7 +105,7 @@ export function AdminAiUsagePanel() {
           <p className="eyebrow">{t('AI usage')} <ExperimentalBadge /></p>
           <h3>{t('Adjust used credits per account')}</h3>
         </div>
-        <span className="panel-tag">{t('%s accounts').replace('%s', String(users.length))}</span>
+        <span className="panel-tag">{countLabel(users.length, '1 account', '%s accounts')}</span>
       </div>
       <p className="panel-note">
         {t('Use this when an account needs a corrected or manually granted number of AI layouts. Limits still apply.')}

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n';
 import { CloseIconButton } from '../../ui/CloseIconButton';
 import { useModalFocus } from '../../ui/useModalFocus';
@@ -78,6 +78,17 @@ export function EditorExportCenter({
   const t = useT();
   const dialogRef = useRef<HTMLElement | null>(null);
   useModalFocus(dialogRef, { active: true });
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onRequestCloseIfIdle();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onRequestCloseIfIdle]);
   return (
     <div className="editor-modal" role="presentation" onClick={onRequestCloseIfIdle}>
       <section

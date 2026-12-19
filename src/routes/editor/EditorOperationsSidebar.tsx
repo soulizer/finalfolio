@@ -180,7 +180,7 @@ export function EditorOperationsSidebar({
               >
                 {fontOptions.map((font) => (
                   <option key={font.id} value={font.id}>
-                    {font.label}
+                    {locale === 'zh' ? font.label : font.englishLabel}
                   </option>
                 ))}
               </select>

@@ -24,7 +24,7 @@ export function IssueViewPage() {
     },
   });
   const mobileSinglePageActive = useIssueViewReaderMode();
-  const { issue, loadError, loadingShellVisible, loadState } = useIssueViewShareState({
+  const { issue, loadError, loadingShellVisible, loadState, retry } = useIssueViewShareState({
     onBeforeLoad: navigationBridge.handleBeforeIssueLoad,
     onLoaded: navigationBridge.handleIssueLoaded,
     shareId,
@@ -53,6 +53,7 @@ export function IssueViewPage() {
     handleAdvanceToNextPage,
     handleAdvanceToPreviousPage,
     handleBookViewChange,
+    handleJumpToPage,
     handleMobileTouchCancel,
     handleMobileTouchEnd,
     handleMobileTouchStart,
@@ -135,8 +136,16 @@ export function IssueViewPage() {
   }
 
   if (loadState === 'error' || !issue) {
-    return <IssueViewUnavailableState loadError={loadError} shellClassName={shellClassName} />;
+    return <IssueViewUnavailableState loadError={loadError} shellClassName={shellClassName} onRetry={retry} />;
   }
+
+  const currentPageNumber = mobileSinglePageActive
+    ? mobileVisiblePage
+    : currentViewPages[0] > 0
+      ? currentViewPages[0]
+      : currentViewPages[1] > 0
+        ? currentViewPages[1]
+        : 1;
 
   return (
     <div ref={shellRef} className={shellClassName}>
@@ -204,6 +213,7 @@ export function IssueViewPage() {
           </div>
 
           <IssueViewReaderChrome
+            currentPage={currentPageNumber}
             currentView={currentView}
             fullscreenActive={fullscreenActive}
             isTurning={isTurning}
@@ -216,12 +226,14 @@ export function IssueViewPage() {
             onAdvanceToNextPage={handleAdvanceToNextPage}
             onAdvanceToPreviousPage={handleAdvanceToPreviousPage}
             onCloseMobilePanel={closeMobilePanel}
+            onJumpToPage={handleJumpToPage}
             onToggleFullscreen={toggleFullscreen}
             onToggleMobilePanel={toggleMobilePanel}
           />
         </section>
 
         <IssueViewSidebar
+          currentPage={currentPageNumber}
           currentView={currentView}
           fullscreenActive={fullscreenActive}
           isTurning={isTurning}
@@ -233,6 +245,7 @@ export function IssueViewPage() {
           viewerHint={viewerHint}
           onAdvanceToNextPage={handleAdvanceToNextPage}
           onAdvanceToPreviousPage={handleAdvanceToPreviousPage}
+          onJumpToPage={handleJumpToPage}
           onToggleFullscreen={toggleFullscreen}
         />
       </main>

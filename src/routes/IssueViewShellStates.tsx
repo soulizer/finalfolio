@@ -45,9 +45,11 @@ export function IssueViewLoadingState({
 export function IssueViewUnavailableState({
   loadError,
   shellClassName,
+  onRetry,
 }: {
   loadError: string | null;
   shellClassName: string;
+  onRetry?: () => void;
 }) {
   const t = useT();
   return (
@@ -55,10 +57,16 @@ export function IssueViewUnavailableState({
       <section className="editor-empty-state">
         <p className="eyebrow">{t('Unavailable')}</p>
         <h1>{t('Shared folio not available.')}</h1>
-        <p>{loadError ?? t('This share link is unavailable or has been turned off.')}</p>
+        <p>{t(loadError ?? 'This share link is unavailable or has been turned off.')}</p>
         <div className="editor-empty-state__actions">
-          <Link to="/" className="button button--primary">
-            {t('Back home')}</Link>
+          {onRetry ? (
+            <button type="button" className="button button--primary" onClick={onRetry}>
+              {t('Try again')}
+            </button>
+          ) : null}
+          <Link to="/" className={onRetry ? 'button button--ghost' : 'button button--primary'}>
+            {t('Back home')}
+          </Link>
         </div>
       </section>
     </div>

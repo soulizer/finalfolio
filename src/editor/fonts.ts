@@ -3,6 +3,8 @@ import type { ProjectFonts } from './types';
 export interface FontOption {
   id: string;
   label: string;
+  /** Latin display name used in the English interface. */
+  englishLabel: string;
   stack: string;
   /** True when the stack renders Chinese text with a CJK-first face. */
   chinese: boolean;
@@ -12,48 +14,56 @@ export const FONT_OPTIONS: FontOption[] = [
   {
     id: 'default',
     label: '默认',
+    englishLabel: 'Default',
     stack: 'var(--font-display)',
     chinese: true,
   },
   {
     id: 'serif-cn',
     label: '思源宋体',
+    englishLabel: 'Noto Serif SC',
     stack: '"FF Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, "Noto Sans CJK SC", serif',
     chinese: true,
   },
   {
     id: 'sans-cn',
     label: '思源黑体',
+    englishLabel: 'Noto Sans SC',
     stack: '"FF Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "Noto Serif CJK SC", sans-serif',
     chinese: true,
   },
   {
     id: 'wenkai',
     label: '霞鹜文楷',
+    englishLabel: 'LXGW WenKai',
     stack: '"LXGW WenKai Display", "Kaiti SC", "Noto Serif CJK SC", "Songti SC", serif',
     chinese: true,
   },
   {
     id: 'mashanzheng',
     label: '马善政毛笔楷书',
+    englishLabel: 'Ma Shan Zheng',
     stack: '"FF Ma Shan Zheng", "Ma Shan Zheng", "Noto Serif CJK SC", "Songti SC", "Noto Sans CJK SC", cursive, serif',
     chinese: true,
   },
   {
     id: 'zhimangxing',
     label: '志莽行书',
+    englishLabel: 'Zhi Mang Xing',
     stack: '"FF Zhi Mang Xing", "Zhi Mang Xing", "Noto Serif CJK SC", "Songti SC", "Noto Sans CJK SC", cursive, serif',
     chinese: true,
   },
   {
     id: 'longcang',
     label: '龙藏体',
+    englishLabel: 'Long Cang',
     stack: '"FF Long Cang", "Long Cang", "Noto Serif CJK SC", "Songti SC", "Noto Sans CJK SC", cursive, serif',
     chinese: true,
   },
   {
     id: 'smileysans',
     label: '得意黑',
+    englishLabel: 'Smiley Sans',
     stack: '"FF Smiley Sans", "Smiley Sans", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif',
     chinese: true,
   },

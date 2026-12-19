@@ -5809,10 +5809,14 @@ button.asset-frame {
 }
 
 .issue-view-copy__actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 4px;
+}
+
+.issue-view-copy__actions .button {
+  width: 100%;
 }
 
 .issue-view-copy p:last-child {
@@ -14345,4 +14349,34 @@ html[lang='zh-CN'] body {
   color: #7a2e2e;
   font-size: var(--note-font-sm);
   line-height: 1.4;
+}
+
+/* Reader page jump: explicit page control for long folios. */
+.issue-view-jump {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: var(--note-font-sm);
+}
+
+.issue-view-jump select {
+  min-height: var(--control-height-sm);
+  min-width: 76px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.issue-view-jump--mobile {
+  justify-content: center;
+  gap: 8px;
+}
+
+.issue-view-jump--mobile select {
+  min-height: var(--touch-target);
 }

@@ -157,6 +157,50 @@ export function createAssetVariantService({ uploadsDir }) {
     return outputPath;
   }
 
+  /**
+   * 1200 × 630 JPEG used as the social preview card for a public share link.
+   * Cached beside the other derivatives; filenames are content-unique so an
+   * existing cover never goes stale.
+   */
+  async function ensureShareCover(filename) {
+    if (!isDerivativeCompatibleFilename(filename)) {
+      return null;
+    }
+
+    const outputPath = path.join(derivativeDirectory(filename), 'cover.jpg');
+    if (await filePathExists(outputPath)) {
+      return outputPath;
+    }
+
+    const inputPath = originalPath(filename);
+    if (!(await filePathExists(inputPath))) {
+      return null;
+    }
+
+    await fs.mkdir(path.dirname(outputPath), { recursive: true });
+    try {
+      await execFileAsync('ffmpeg', [
+        '-y',
+        '-v',
+        'error',
+        '-i',
+        inputPath,
+        '-vf',
+        'scale=w=1200:h=630:force_original_aspect_ratio=increase,crop=1200:630',
+        '-frames:v',
+        '1',
+        '-q:v',
+        '3',
+        outputPath,
+      ]);
+    } catch {
+      await fs.rm(outputPath, { force: true }).catch(() => null);
+      return null;
+    }
+
+    return outputPath;
+  }
+
   async function ensureUploadVariants(filename, { force = false } = {}) {
     if (!isDerivativeCompatibleFilename(filename)) {
       return { created: [], skipped: derivativeKinds };
@@ -228,6 +272,7 @@ export function createAssetVariantService({ uploadsDir }) {
     derivativeSpecs,
     probeImageDimensions,
     ensureUploadVariants,
+    ensureShareCover,
     readUploadResources,
     removeUploadArtifacts,
   };

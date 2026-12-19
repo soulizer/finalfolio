@@ -229,4 +229,21 @@ export function useEditorProjectLifecycle({
 
     return () => window.clearTimeout(timer);
   }, [loadState, project, projectRecord, saveConflict, saveProject, saveState]);
+
+  // A save that failed while the connection was down should recover by itself
+  // once the browser is back online instead of waiting for another edit.
+  useEffect(() => {
+    if (!projectRecord || loadState !== 'ready' || saveConflict) {
+      return;
+    }
+
+    const handleOnline = () => {
+      if (saveState === 'error' || JSON.stringify(project) !== lastSavedSnapshotRef.current) {
+        void saveProject({ manual: false });
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [loadState, lastSavedSnapshotRef, project, projectRecord, saveConflict, saveProject, saveState]);
 }

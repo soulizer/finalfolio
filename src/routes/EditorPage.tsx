@@ -97,6 +97,7 @@ import { PanelCollapseToggle } from '../ui/PanelCollapseToggle';
 import { CloseIconButton } from '../ui/CloseIconButton';
 import { confirmAction } from '../ui/confirm';
 import { useModalFocus } from '../ui/useModalFocus';
+import { useOnlineStatus } from '../ui/useOnlineStatus';
 import { MenuButton } from '../ui/MenuButton';
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -204,6 +205,7 @@ export function EditorPage() {
   const initialProject = projectId ? createDefaultProject() : initialDraft;
   const [projectRecord, setProjectRecord] = useState<ProjectRecord | null>(null);
   const [loadState, setLoadState] = useState<LoadState>(projectId || initialDraftRequiresRestore ? 'loading' : 'ready');
+  const isOnline = useOnlineStatus();
   const [saveState, setSaveState] = useState<SaveState>(projectId ? 'saving' : 'draft');
   const [message, setMessage] = useState<string | null>(null);
   const {
@@ -1720,13 +1722,15 @@ export function EditorPage() {
       ? session
         ? t('Legacy read-only project. Duplicate it into your account before saving, sharing, or archiving.')
         : t('Legacy read-only project. Sign in to duplicate it into your account before editing.')
-      : saveState === 'saving'
-        ? t('Saving changes to the server...')
-        : saveState === 'dirty'
-          ? t('Changes queued. Autosave will sync this folio shortly.')
-          : saveState === 'error'
-            ? t('Save failed. Retry to keep this URL current.')
-            : formatSavedAt(projectRecord.updatedAt);
+      : !isOnline
+        ? t('You are offline. Edits stay in this browser and will save when the connection returns.')
+        : saveState === 'saving'
+          ? t('Saving changes to the server...')
+          : saveState === 'dirty'
+            ? t('Changes queued. Autosave will sync this folio shortly.')
+            : saveState === 'error'
+              ? t('Save failed. Retry to keep this URL current.')
+              : formatSavedAt(projectRecord.updatedAt);
   // Pending/unsaved state must never be hidden behind an action message such as
   // "Preset applied"; the user needs to see that the folio still has to be saved.
   const showSaveState =
@@ -1859,7 +1863,7 @@ export function EditorPage() {
       const isSelected = templateChoice === 'custom' && activeCustomLayoutId === layout.id;
       const description = layout.summary
         ? t(layout.summary)
-        : t('%s frames').replace('%s', String(layout.template.frames.length));
+        : countLabel(layout.template.frames.length, '1 frame', '%s frames');
       const openPreview = (element: HTMLElement, point?: { x: number; y: number }) =>
         openTemplateHoverPreview('custom', element, point, {
           label: layout.name,
@@ -2134,7 +2138,7 @@ export function EditorPage() {
             {projectRecord?.share.enabled ? (
               <p className="panel-note editor-share-views">
                 {projectRecord.share.views > 0
-                  ? t('Viewed %s times').replace('%s', String(projectRecord.share.views))
+                  ? countLabel(projectRecord.share.views, 'Viewed 1 time', 'Viewed %s times')
                   : t('No views yet')}
               </p>
             ) : null}
